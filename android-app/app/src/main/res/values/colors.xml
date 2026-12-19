@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="agro_sage">#FFC0C78C</color>
+    <color name="agro_olive">#FF707C4A</color>
+    <color name="agro_olive_mid">#FFA6B37D</color>
+    <color name="agro_olive_dark">#FF566037</color>
+    <color name="agro_olive_deep">#FF424A2A</color>
+    <color name="agro_cream">#FFFEFAE0</color>
+    <color name="agro_earth">#FFB99470</color>
+    <color name="agro_text_primary">#FF282D18</color>
+    <color name="agro_surface">#FFFFFDF0</color>
+</resources>

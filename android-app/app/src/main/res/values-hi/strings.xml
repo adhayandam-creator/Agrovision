@@ -1,0 +1,153 @@
+<resources>
+    <string name="app_name">AGROVISION</string>
+    <string name="app_subtitle">किसान कृषि आसूचना मंच</string>
+    <string name="notification_channel_name">एग्रोविज़न लाइव अलर्ट</string>
+    <string name="notification_channel_desc">रीयल-टाइम व्हाट्सएप, एसएमएस और फसल रोग चेतावनी</string>
+
+    <!-- Navigation Tabs -->
+    <string name="nav_dashboard">होम</string>
+    <string name="nav_diagnosis">रोग जांच</string>
+    <string name="nav_geospatial">मानचित्र</string>
+    <string name="nav_analytics">विश्लेषण</string>
+    <string name="nav_advisory">फसलें</string>
+    <string name="nav_assistant">किसान AI</string>
+    <string name="nav_notifications">अलर्ट</string>
+    <string name="nav_profile">प्रोफाइल</string>
+
+    <!-- Languages -->
+    <string name="lang_label">भाषा</string>
+    <string name="lang_en">English</string>
+    <string name="lang_hi">हिन्दी</string>
+    <string name="lang_pa">ਪੰਜਾਬੀ</string>
+
+    <!-- Auth -->
+    <string name="auth_welcome_title">एग्रोविज़न में लॉगिन करें</string>
+    <string name="auth_welcome_sub">एआई पत्ती जांच, लाइव मौसम जोखिम और बहुभाषी किसान सहायता</string>
+    <string name="auth_phone_label">10 अंकों का मोबाइल नंबर</string>
+    <string name="auth_phone_hint">जैसे 9876543210</string>
+    <string name="auth_name_label">किसान का पूरा नाम</string>
+    <string name="auth_farm_name_label">मुख्य खेत का नाम</string>
+    <string name="auth_state_label">राज्य</string>
+    <string name="auth_district_label">जिला</string>
+    <string name="auth_login_btn">लॉगिन करें</string>
+    <string name="auth_signup_btn">खाता बनाएं</string>
+    <string name="auth_demo_btn">डेमो लॉगिन (9876543210)</string>
+    <string name="auth_tab_signin">साइन इन</string>
+    <string name="auth_tab_register">खेत पंजीकरण</string>
+    <string name="auth_switch_signup">नए किसान हैं? खाता बनाएं</string>
+    <string name="auth_switch_login">पहले से पंजीकृत हैं? लॉगिन करें</string>
+    <string name="auth_google_btn">Google से जारी रखें</string>
+    <string name="auth_or_phone">या मोबाइल नंबर से</string>
+    <string name="auth_server_title">लोकल FastAPI सर्वर</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">अपने खेत की जानकारी भरें</string>
+    <string name="onboarding_sub">मौसम, मिट्टी सीमा और फसल रोग अलर्ट को निजीकृत करें</string>
+    <string name="onboarding_step_1">किसान</string>
+    <string name="onboarding_step_2">खेत और जीपीएस</string>
+    <string name="onboarding_step_3">फसल और बुवाई</string>
+    <string name="onboarding_next">आगे</string>
+    <string name="onboarding_back">पीछे</string>
+    <string name="onboarding_detect_gps">जीपीएस लोकेशन पता करें</string>
+    <string name="onboarding_crop_label">वर्तमान फसल</string>
+    <string name="onboarding_stage_label">फसल की अवस्था</string>
+    <string name="onboarding_soil_label">मिट्टी का प्रकार</string>
+    <string name="onboarding_acreage_label">खेत का क्षेत्रफल (एकड़)</string>
+    <string name="onboarding_sowing_label">बुवाई की तारीख (YYYY-MM-DD)</string>
+    <string name="onboarding_save_btn">खेत सहेजें और आगे बढ़ें</string>
+
+    <!-- Dashboard -->
+    <string name="dash_live_telemetry">लाइव सूक्ष्म जलवायु व रोग स्थिति</string>
+    <string name="dash_spray_window">छिड़काव समय</string>
+    <string name="dash_canopy_health">फसल स्वास्थ्य</string>
+    <string name="dash_sgi_label">बीजाणु जोखिम सूचकांक (SGI)</string>
+    <string name="dash_scan_cta">पत्ती स्कैन करें</string>
+    <string name="dash_ask_ai_cta">किसान AI से पूछें</string>
+    <string name="dash_recent_reports">हालिया जांच रिपोर्ट</string>
+    <string name="dash_forecast_7d">7-दिन रोग एवं छिड़काव पूर्वानुमान</string>
+    <string name="dash_no_reports">अभी कोई जांच नहीं हुई है। पहली पत्ती स्कैन करने के लिए बटन दबाएं।</string>
+
+    <!-- Diagnosis Lab -->
+    <string name="diag_title">विज़न एआई पत्ती लैब</string>
+    <string name="diag_sub">रोग पहचान के लिए 1 से 5 पत्ती की तस्वीरें चुनें</string>
+    <string name="diag_camera_btn">कैमरा खोलें</string>
+    <string name="diag_gallery_btn">गैलरी से चुनें</string>
+    <string name="diag_samples_label">त्वरित परीक्षण नमूने</string>
+    <string name="diag_symptoms_label">लक्षण बताएं (लिखें या बोलें)</string>
+    <string name="diag_voice_btn">बोलकर बताएं</string>
+    <string name="diag_gps_btn">जीपीएस जोड़ें</string>
+    <string name="diag_soil_optional">वैकल्पिक मिट्टी जांच (NPK / pH / नमी)</string>
+    <string name="diag_analyze_btn">फसल स्वास्थ्य का विश्लेषण करें</string>
+    <string name="diag_analyzing">एआई रोग एवं जोखिम विश्लेषण जारी है…</string>
+
+    <!-- Report Detail -->
+    <string name="report_title">रोग निदान एवं उपचार रिपोर्ट</string>
+    <string name="report_confidence">विश्वसनीयता</string>
+    <string name="report_severity">गंभीरता</string>
+    <string name="report_risk_score">स्थान जोखिम</string>
+    <string name="report_listen_btn">सलाह सुनें</string>
+    <string name="report_stop_btn">आवाज रोकें</string>
+    <string name="report_immediate">तुरंत उपाय</string>
+    <string name="report_organic">जैविक उपचार</string>
+    <string name="report_chemical">दवा एवं सटीक खुराक</string>
+    <string name="report_phi">कटाई सुरक्षा अंतराल (PHI)</string>
+    <string name="report_telemetry">मिट्टी और मौसम तुलना</string>
+    <string name="report_feedback_title">क्या इस उपाय से आपकी फसल को लाभ हुआ?</string>
+    <string name="report_fb_yes">हाँ, लाभ हुआ</string>
+    <string name="report_fb_partial">आंशिक</string>
+    <string name="report_fb_no">बदलाव चाहिए</string>
+    <string name="report_resend_sms">एसएमएस दोबारा भेजें</string>
+
+    <!-- Geospatial -->
+    <string name="geo_title">जीआईएस खेत मानचित्र</string>
+    <string name="geo_nearest_btn">नजदीकी केंद्र खोजें</string>
+    <string name="geo_filter_all">सभी</string>
+    <string name="geo_filter_high">उच्च जोखिम</string>
+    <string name="geo_filter_mod">मध्यम</string>
+    <string name="geo_filter_opt">सुरक्षित</string>
+    <string name="geo_cadastral_only">सर्वेक्षित सीमाएं</string>
+
+    <!-- Analytics -->
+    <string name="analytics_title">पूर्वानुमान एवं जोखिम विश्लेषण</string>
+    <string name="analytics_tab_synthesis">जोखिम संश्लेषण</string>
+    <string name="analytics_tab_trends">जलवायु रुझान</string>
+    <string name="analytics_tab_sim">SGI सिम्युलेटर</string>
+    <string name="analytics_tab_market">मंडी और भूजल</string>
+    <string name="analytics_run_sim">सिमुलेशन चलाएं</string>
+
+    <!-- Advisory -->
+    <string name="advisory_title">104 फसल कृषि गाइड</string>
+    <string name="advisory_search_hint">गेहूं, धान, आलू, टमाटर खोजें...</string>
+
+    <!-- Assistant -->
+    <string name="assistant_title">किसान एआई वॉयस सहायक</string>
+    <string name="assistant_sub">अपनी भाषा में कीट, खाद, छिड़काव या मौसम पूछें</string>
+    <string name="assistant_input_hint">प्रश्न लिखें या माइक दबाएं...</string>
+    <string name="assistant_send">भेजें</string>
+
+    <!-- Notifications -->
+    <string name="notif_title">लाइव अलर्ट और गेटवे</string>
+    <string name="notif_sse_live">SSE स्ट्रीम लाइव</string>
+    <string name="notif_sse_reconnecting">SSE जुड़ रहा है...</string>
+    <string name="notif_enable_alerts">सिस्टम अलर्ट चालू करें</string>
+    <string name="notif_send_test">टेस्ट अलर्ट भेजें</string>
+    <string name="notif_simulate_inbound">किसान उत्तर सिमुलेट करें</string>
+    <string name="notif_mark_read">सभी पढ़ा हुआ चिह्नित करें</string>
+
+    <!-- Profile -->
+    <string name="profile_title">किसान प्रोफाइल और खेत</string>
+    <string name="profile_add_farm">नया खेत जोड़ें</string>
+    <string name="profile_server_config">FastAPI सर्वर पता</string>
+    <string name="profile_logout">लॉगआउट</string>
+    <string name="profile_delete_account">खाता स्थायी रूप से हटाएं</string>
+    <string name="profile_reauth_title">Google खाता सत्यापित करें</string>
+    <string name="profile_reauth_body">आपका खेत डेटा हटा दिया गया है। Firebase लॉगिन स्थायी रूप से हटाने के लिए कृपया पुनः Google से साइन इन करें।</string>
+    <string name="profile_reauth_btn">सत्यापित करें और हटाएं</string>
+
+    <!-- Common -->
+    <string name="common_refresh">रीफ्रेश</string>
+    <string name="common_retry">पुनः प्रयास करें</string>
+    <string name="common_cancel">रद्द करें</string>
+    <string name="common_save">सहेजें</string>
+    <string name="common_loading">लोड हो रहा है...</string>
+</resources>

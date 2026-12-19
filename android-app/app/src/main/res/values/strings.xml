@@ -1,0 +1,153 @@
+<resources>
+    <string name="app_name">AGROVISION</string>
+    <string name="app_subtitle">Farmer Crop Health Intelligence</string>
+    <string name="notification_channel_name">AGROVISION Live Alerts</string>
+    <string name="notification_channel_desc">Real-time WhatsApp, SMS, and crop disease telemetry alerts</string>
+
+    <!-- Navigation Tabs -->
+    <string name="nav_dashboard">Home</string>
+    <string name="nav_diagnosis">Scan Lab</string>
+    <string name="nav_geospatial">GIS Map</string>
+    <string name="nav_analytics">Analytics</string>
+    <string name="nav_advisory">Crops</string>
+    <string name="nav_assistant">Kisan AI</string>
+    <string name="nav_notifications">Alerts</string>
+    <string name="nav_profile">Profile</string>
+
+    <!-- Languages -->
+    <string name="lang_label">Language</string>
+    <string name="lang_en">English</string>
+    <string name="lang_hi">हिन्दी</string>
+    <string name="lang_pa">ਪੰਜਾਬੀ</string>
+
+    <!-- Auth -->
+    <string name="auth_welcome_title">Sign in to AGROVISION</string>
+    <string name="auth_welcome_sub">AI leaf diagnosis, live Open-Meteo risk, and multilingual Kisan guidance</string>
+    <string name="auth_phone_label">10-Digit Mobile Number</string>
+    <string name="auth_phone_hint">e.g. 9876543210</string>
+    <string name="auth_name_label">Farmer Full Name</string>
+    <string name="auth_farm_name_label">Primary Farm Name</string>
+    <string name="auth_state_label">State</string>
+    <string name="auth_district_label">District</string>
+    <string name="auth_login_btn">Sign In</string>
+    <string name="auth_signup_btn">Create Account</string>
+    <string name="auth_demo_btn">Quick Demo (9876543210)</string>
+    <string name="auth_tab_signin">Sign In</string>
+    <string name="auth_tab_register">Register Farm</string>
+    <string name="auth_switch_signup">New farmer? Create an account</string>
+    <string name="auth_switch_login">Already registered? Sign in</string>
+    <string name="auth_google_btn">Continue with Google</string>
+    <string name="auth_or_phone">OR MOBILE NUMBER</string>
+    <string name="auth_server_title">Local FastAPI Server</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">Configure Your Farm Parcel</string>
+    <string name="onboarding_sub">Personalize live weather, soil thresholds, and disease alerts</string>
+    <string name="onboarding_step_1">Farmer</string>
+    <string name="onboarding_step_2">Parcel &amp; GPS</string>
+    <string name="onboarding_step_3">Crop &amp; Sowing</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_detect_gps">Detect GPS Coordinates</string>
+    <string name="onboarding_crop_label">Current Crop</string>
+    <string name="onboarding_stage_label">Growth Stage</string>
+    <string name="onboarding_soil_label">Soil Type</string>
+    <string name="onboarding_acreage_label">Acreage (Acres)</string>
+    <string name="onboarding_sowing_label">Sowing Date (YYYY-MM-DD)</string>
+    <string name="onboarding_save_btn">Save Farm &amp; Continue</string>
+
+    <!-- Dashboard -->
+    <string name="dash_live_telemetry">Live Microclimate &amp; Epidemiology</string>
+    <string name="dash_spray_window">Spray Window</string>
+    <string name="dash_canopy_health">Canopy Health</string>
+    <string name="dash_sgi_label">Sporulation Index (SGI)</string>
+    <string name="dash_scan_cta">Scan Crop Leaf</string>
+    <string name="dash_ask_ai_cta">Ask Kisan AI</string>
+    <string name="dash_recent_reports">Recent Diagnosis Reports</string>
+    <string name="dash_forecast_7d">7-Day Disease &amp; Spray Forecast</string>
+    <string name="dash_no_reports">No leaf scans yet. Tap Scan Crop Leaf to analyze your first sample.</string>
+
+    <!-- Diagnosis Lab -->
+    <string name="diag_title">Vision AI Leaf Lab</string>
+    <string name="diag_sub">Upload 1 to 5 leaf photos for multi-slice SAHI pathogen detection</string>
+    <string name="diag_camera_btn">Take Photo</string>
+    <string name="diag_gallery_btn">Pick from Gallery</string>
+    <string name="diag_samples_label">Quick Test Samples</string>
+    <string name="diag_symptoms_label">Describe Symptoms (Type or Speak)</string>
+    <string name="diag_voice_btn">Voice Input</string>
+    <string name="diag_gps_btn">Attach GPS</string>
+    <string name="diag_soil_optional">Optional In-Situ Soil Probe (NPK / pH / Moisture)</string>
+    <string name="diag_analyze_btn">Analyze Crop Health &amp; Risk</string>
+    <string name="diag_analyzing">Running Vision AI &amp; Risk Synthesis…</string>
+
+    <!-- Report Detail -->
+    <string name="report_title">Diagnosis &amp; Treatment Report</string>
+    <string name="report_confidence">Confidence</string>
+    <string name="report_severity">Severity</string>
+    <string name="report_risk_score">Location Risk</string>
+    <string name="report_listen_btn">Listen Advisory</string>
+    <string name="report_stop_btn">Stop Audio</string>
+    <string name="report_immediate">Immediate Action</string>
+    <string name="report_organic">Organic / Bio-IPM</string>
+    <string name="report_chemical">Targeted Chemical &amp; Dosage</string>
+    <string name="report_phi">Pre-Harvest Safety Interval (PHI)</string>
+    <string name="report_telemetry">Soil &amp; Microclimate Comparison</string>
+    <string name="report_feedback_title">Did this treatment help your crop?</string>
+    <string name="report_fb_yes">Yes, Worked</string>
+    <string name="report_fb_partial">Partially</string>
+    <string name="report_fb_no">Need Change</string>
+    <string name="report_resend_sms">Resend SMS Dispatch</string>
+
+    <!-- Geospatial -->
+    <string name="geo_title">Geospatial Farm Intelligence</string>
+    <string name="geo_nearest_btn">Locate Nearest Node</string>
+    <string name="geo_filter_all">All</string>
+    <string name="geo_filter_high">High Risk</string>
+    <string name="geo_filter_mod">Moderate</string>
+    <string name="geo_filter_opt">Optimal</string>
+    <string name="geo_cadastral_only">Surveyed Boundaries</string>
+
+    <!-- Analytics -->
+    <string name="analytics_title">Predictive Analytics &amp; Risk</string>
+    <string name="analytics_tab_synthesis">Risk Synthesis</string>
+    <string name="analytics_tab_trends">Climate Trends</string>
+    <string name="analytics_tab_sim">SGI Simulator</string>
+    <string name="analytics_tab_market">Mandi &amp; Aquifer</string>
+    <string name="analytics_run_sim">Simulate Sporulation</string>
+
+    <!-- Advisory -->
+    <string name="advisory_title">104 Crops Agronomic Guide</string>
+    <string name="advisory_search_hint">Search wheat, paddy, potato, tomato...</string>
+
+    <!-- Assistant -->
+    <string name="assistant_title">Kisan AI Voice Assistant</string>
+    <string name="assistant_sub">Ask about pests, fertilizers, spray timing, or weather in your language</string>
+    <string name="assistant_input_hint">Ask or tap mic to speak...</string>
+    <string name="assistant_send">Send</string>
+
+    <!-- Notifications -->
+    <string name="notif_title">Live Alerts &amp; Gateways</string>
+    <string name="notif_sse_live">SSE Stream Live</string>
+    <string name="notif_sse_reconnecting">Connecting SSE...</string>
+    <string name="notif_enable_alerts">Enable System Alerts</string>
+    <string name="notif_send_test">Send Test Alert</string>
+    <string name="notif_simulate_inbound">Simulate Farmer Reply</string>
+    <string name="notif_mark_read">Mark All Read</string>
+
+    <!-- Profile -->
+    <string name="profile_title">Farmer Profile &amp; Parcels</string>
+    <string name="profile_add_farm">Add Farm Parcel</string>
+    <string name="profile_server_config">FastAPI Server Endpoint</string>
+    <string name="profile_logout">Sign Out</string>
+    <string name="profile_delete_account">Delete Account Permanently</string>
+    <string name="profile_reauth_title">Verify Google Account</string>
+    <string name="profile_reauth_body">Your farm data was removed. Firebase requires a fresh Google Sign-In to permanently delete your Firebase login.</string>
+    <string name="profile_reauth_btn">Re-authenticate &amp; Delete</string>
+
+    <!-- Common -->
+    <string name="common_refresh">Refresh</string>
+    <string name="common_retry">Retry</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+    <string name="common_loading">Loading...</string>
+</resources>

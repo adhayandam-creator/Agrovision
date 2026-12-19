@@ -42,3 +42,15 @@ Data/dataset/
 Data/dataset_v3/
 Data/trusted_sources/
 Data/pest_vision_v3_best.keras
+
+# Android App Secrets & Build Artifacts
+android-app/.gradle/
+android-app/.kotlin/
+android-app/local.properties
+android-app/build/
+android-app/app/build/
+android-app/captures/
+android-app/.cxx/
+**/google-services.json
+**/*.jks
+**/*.keystore

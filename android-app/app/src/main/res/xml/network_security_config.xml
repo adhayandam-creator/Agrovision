@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Disallow cleartext HTTP globally (Open-Meteo and external endpoints remain HTTPS-only). -->
+    <base-config cleartextTrafficPermitted="false" />
+
+    <!-- Permit cleartext HTTP strictly for local FastAPI development servers. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <!-- Android Studio Emulator host loopback -->
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <!-- Physical Android phone via `adb reverse tcp:8000 tcp:8000` -->
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <!-- Host PC LAN IPs for optional Wi-Fi debugging -->
+        <domain includeSubdomains="false">192.168.1.35</domain>
+        <domain includeSubdomains="false">192.168.137.1</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Agro" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/agro_cream</item>
+        <item name="colorPrimary">@color/agro_olive</item>
+        <item name="colorPrimaryDark">@color/agro_olive_deep</item>
+        <item name="colorAccent">@color/agro_earth</item>
+    </style>
+</resources>

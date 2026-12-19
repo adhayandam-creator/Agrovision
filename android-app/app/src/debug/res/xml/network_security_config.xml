@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Debug overlay: permit HTTP to any DHCP Wi-Fi LAN IP when disconnected from USB. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
