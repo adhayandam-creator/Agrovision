@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AGRIVANTA S1 — Open-Chassis 3D Hardware &amp; All Individual Connections</title>
+  <script id="three-script" src="../prototype/js/vendor/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #080d12;
+      --panel: #0f161f;
+      --panel-2: #151f2b;
+      --border: #233243;
+      --text: #e6edf3;
+      --muted: #93a4b7;
+      --accent: #22c55e;
+      --accent-soft: rgba(34, 197, 94, 0.14);
+      --amber: #f59e0b;
+      --cyan: #38bdf8;
+      --rose: #f43f5e;
+      --purple: #a78bfa;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 12px;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 270px 1fr 352px;
+      grid-template-rows: auto 1fr;
+      width: 100vw; height: 100vh;
+    }
+
+    /* Header */
+    .topbar {
+      grid-column: 1 / -1;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; min-height: 46px; padding: 6px 12px;
+      background: var(--panel); border-bottom: 1px solid var(--border); z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .brand-badge {
+      width: 28px; height: 28px; border-radius: 7px;
+      background: linear-gradient(135deg, #16a34a, #0284c7);
+      display: grid; place-items: center; font-weight: 800; font-size: 12px; color: #fff; flex-shrink: 0;
+    }
+    .brand h1 { font-size: 13px; font-weight: 700; white-space: nowrap; }
+    .brand span { font-size: 10.5px; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .toolbar-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .btn {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 5px 7px; border-radius: 6px; font-size: 11px; font-weight: 600;
+      cursor: pointer; transition: all 0.14s ease; white-space: nowrap;
+    }
+    .btn:hover { border-color: #3e5872; background: #1c2938; }
+    .btn.active { background: var(--accent-soft); border-color: var(--accent); color: #86efac; }
+    .btn.pin-mode-on { background: rgba(56, 189, 248, 0.18); border-color: var(--cyan); color: #bae6fd; }
+    .btn.primary { background: #16a34a; border-color: #22c55e; color: #fff; }
+    .btn.primary:hover { background: #15803d; }
+
+    /* Sidebars */
+    .sidebar-left, .sidebar-right {
+      background: var(--panel); overflow-y: auto; padding: 8px;
+      display: flex; flex-direction: column; gap: 7px; z-index: 10; min-height: 0;
+    }
+    .sidebar-left { border-right: 1px solid var(--border); }
+    .sidebar-right { border-left: 1px solid var(--border); }
+
+    .card {
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 9px;
+    }
+    .card-title {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.7px;
+      color: var(--muted); font-weight: 700; margin-bottom: 5px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+
+    .control-row { margin-bottom: 5px; }
+    .control-row:last-child { margin-bottom: 0; }
+    .control-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; margin-bottom: 1px; }
+    .control-val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--cyan); font-weight: 700; font-size: 10.5px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; height: 13px; }
+
+    .pill-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+    .pill-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+
+    .legend-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 9.5px; color: var(--muted); margin-top: 4px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 3px; }
+    .swatch { width: 9px; height: 3px; border-radius: 2px; display: inline-block; }
+
+    /* Viewport */
+    .viewport-wrap {
+      position: relative; width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 48% 35%, #162638 0%, #080d12 78%);
+    }
+    #three-canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+    #three-canvas:active { cursor: grabbing; }
+
+    #labels-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .pin-label {
+      position: absolute; transform: translate(-50%, -100%);
+      background: rgba(8, 13, 18, 0.9); border: 1px solid var(--border);
+      color: var(--text); padding: 2px 7px; border-radius: 999px;
+      font-size: 10px; font-weight: 600; pointer-events: auto; cursor: pointer;
+      white-space: nowrap; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+    }
+    .pin-label:hover, .pin-label.selected { border-color: var(--accent); background: rgba(22, 163, 74, 0.28); color: #dcfce7; z-index: 15; }
+    .pin-label.endpoint-tag {
+      border-radius: 5px; background: rgba(12, 22, 34, 0.96);
+      border-color: #f59e0b; color: #fef3c7;
+      font-family: ui-monospace, monospace; font-size: 10px; padding: 3px 7px; z-index: 25;
+    }
+
+    .hud-top-left {
+      position: absolute; left: 12px; top: 12px;
+      background: rgba(15, 22, 31, 0.92); backdrop-filter: blur(8px);
+      border: 1px solid rgba(245, 158, 11, 0.45); border-radius: 8px;
+      padding: 6px 10px; font-size: 11px; color: #fde68a;
+      max-width: calc(100% - 280px); display: none; pointer-events: auto;
+    }
+    .hud-top-right {
+      position: absolute; right: 12px; top: 12px;
+      background: rgba(15, 22, 31, 0.88); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 5px 10px; font-size: 10.5px; color: var(--muted); pointer-events: none;
+    }
+    .hud-bottom-left {
+      position: absolute; left: 12px; bottom: 12px;
+      background: rgba(15, 22, 31, 0.92); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 8px 10px; max-width: 395px; pointer-events: auto;
+    }
+    .phase-badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 700; background: var(--accent-soft); color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); display: inline-block; }
+    .cycle-steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 6px; }
+    .step-btn {
+      padding: 4px 2px; border-radius: 5px; border: 1px solid var(--border); background: var(--panel);
+      color: var(--muted); font-size: 10px; font-weight: 700; cursor: pointer; text-align: center;
+    }
+    .step-btn.active { background: var(--accent-soft); border-color: var(--accent); color: #86efac; }
+
+    /* Right Sidebar Tabs */
+    .tab-bar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+      background: var(--panel-2); padding: 4px; border-radius: 8px; border: 1px solid var(--border);
+    }
+    .tab-btn {
+      padding: 5px 8px; border: none; border-radius: 6px; background: transparent;
+      color: var(--muted); font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--panel); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+    .tab-pane { display: none; flex-direction: column; gap: 7px; min-height: 0; flex: 1; }
+    .tab-pane.active { display: flex; }
+
+    .part-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+    .part-chip {
+      text-align: left; background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+      padding: 4px 6px; color: var(--text); cursor: pointer; font-size: 10.5px; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .part-chip:hover { border-color: #3f5872; }
+    .part-chip.selected { border-color: var(--accent); background: rgba(34, 197, 94, 0.14); color: #bbf7d0; }
+
+    .inspector-box h3 { font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 3px; }
+    .inspector-meta { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+    .meta-chip {
+      font-size: 10px; padding: 1px 5px; border-radius: 4px; background: var(--panel);
+      border: 1px solid var(--border); color: var(--amber); font-family: ui-monospace, monospace;
+    }
+    .inspector-desc { color: var(--muted); font-size: 11px; line-height: 1.36; margin-bottom: 5px; }
+    .spec-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    .spec-table td { padding: 3.5px 0; border-top: 1px solid var(--border); vertical-align: top; }
+    .spec-table td:first-child { color: var(--muted); width: 78px; padding-right: 6px; }
+    .spec-table td:last-child { font-family: ui-monospace, monospace; color: var(--text); }
+
+    .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+    .metric-box { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 5px 7px; }
+    .metric-label { font-size: 9.5px; color: var(--muted); text-transform: uppercase; }
+    .metric-val { font-size: 13px; font-weight: 700; font-family: ui-monospace, monospace; margin-top: 1px; }
+
+    .alert-banner { padding: 6px 8px; border-radius: 6px; font-size: 10.5px; line-height: 1.35; font-weight: 600; margin-top: 5px; border: 1px solid; }
+    .alert-ok { background: rgba(34, 197, 94, 0.1); border-color: rgba(34, 197, 94, 0.4); color: #86efac; }
+    .alert-warn { background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
+    .alert-crit { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.5); color: #fda4af; }
+
+    canvas#kalman-canvas {
+      width: 100%; height: 58px; display: block; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 6px; margin-top: 4px;
+    }
+
+    /* 40-Pin Header & Individual Connections */
+    .gpio-board {
+      background: #0b3b24; border: 1px solid #1e6b45; border-radius: 7px; padding: 5px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 2px 5px;
+    }
+    .gpio-pin {
+      display: flex; align-items: center; gap: 3px; padding: 1.5px 4px; border-radius: 3px;
+      background: rgba(8, 13, 18, 0.75); border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 9px; font-family: ui-monospace, monospace; cursor: pointer; color: var(--text);
+      overflow: hidden; white-space: nowrap;
+    }
+    .gpio-pin.right { flex-direction: row-reverse; text-align: right; }
+    .gpio-pin:hover, .gpio-pin.active { border-color: var(--cyan); background: rgba(56, 189, 248, 0.22); }
+    .gpio-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .gpio-num { color: var(--muted); font-size: 8.5px; flex-shrink: 0; }
+    .gpio-lbl { overflow: hidden; text-overflow: ellipsis; }
+
+    .conn-card { display: flex; flex-direction: column; min-height: 150px; flex: 1; }
+    .conn-list { display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 120px; overflow-y: auto; }
+    .conn-row {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+      padding: 5px 7px; cursor: pointer; text-align: left; color: var(--text);
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .conn-row:hover { border-color: #3f5872; }
+    .conn-row.active { border-color: var(--amber); background: rgba(245, 158, 11, 0.14); }
+    .conn-top { display: flex; align-items: center; justify-content: space-between; gap: 5px; font-size: 10px; font-weight: 700; }
+    .conn-wire-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+    .conn-bus { font-size: 9px; font-family: ui-monospace, monospace; padding: 1px 4px; border-radius: 4px; background: #080d12; border: 1px solid var(--border); flex-shrink: 0; }
+    .conn-sub { font-size: 9.5px; color: var(--muted); line-height: 1.25; }
+
+    /* Full 30-Wire Sheet Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(4, 8, 12, 0.8); backdrop-filter: blur(5px);
+      display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      width: min(1060px, 95vw); max-height: 88vh; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--panel-2);
+    }
+    .modal-body { overflow-y: auto; padding: 12px 16px; }
+    .wire-sheet-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .wire-sheet-table th {
+      text-align: left; font-size: 10px; text-transform: uppercase; color: var(--muted);
+      padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--panel-2);
+      position: sticky; top: 0;
+    }
+    .wire-sheet-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .wire-sheet-table tr { cursor: pointer; }
+    .wire-sheet-table tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
+
+    @media (max-width: 1120px) {
+      .app-shell { grid-template-columns: 238px 1fr 305px; }
+      .brand span { display: none; }
+    }
+
+    @media print {
+      html, body { overflow: visible !important; height: auto !important; background: #fff !important; color: #111 !important; }
+      .app-shell { display: none !important; }
+      #export-modal { display: none !important; }
+      #sheet-modal {
+        position: static !important; display: block !important; background: #fff !important;
+        padding: 0 !important; backdrop-filter: none !important;
+      }
+      #sheet-modal .modal-card {
+        width: 100% !important; max-height: none !important; border: none !important;
+        box-shadow: none !important; background: #fff !important; color: #111 !important;
+      }
+      #sheet-modal .modal-head { background: #f8fafc !important; color: #111 !important; border-bottom: 2px solid #cbd5e1 !important; }
+      #sheet-modal #btn-sheet-close, #sheet-modal #btn-sheet-print { display: none !important; }
+      .wire-sheet-table th { background: #f1f5f9 !important; color: #334155 !important; border-bottom: 1px solid #94a3b8 !important; }
+      .wire-sheet-table td { color: #111 !important; border-bottom: 1px solid #e2e8f0 !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">S1</div>
+        <div>
+          <h1>AGRIVANTA S1 — 3D Hardware Lab</h1>
+          <span>Open-Frame · 33 Connections · Laptop Bridge</span>
+        </div>
+      </div>
+
+      <div class="toolbar-group">
+        <button class="btn" id="btn-cam-full">Full View</button>
+        <button class="btn" id="btn-cam-box">Chassis</button>
+        <button class="btn" id="btn-cam-pi">Pi</button>
+        <button class="btn" id="btn-cam-laptop">Laptop</button>
+        <button class="btn" id="btn-cam-soil">Sensors</button>
+        <button class="btn pin-mode-on" id="btn-pin-mode">33 Wires</button>
+        <button class="btn" id="btn-sheet-open">Wire Sheet</button>
+        <button class="btn active" id="btn-labels">Labels: ON</button>
+        <button class="btn primary" id="btn-export-open">Export / Share</button>
+      </div>
+    </header>
+
+    <!-- Left Panel -->
+    <aside class="sidebar-left">
+      <div class="card">
+        <div class="card-title">
+          <span>Open-Chassis View</span>
+          <span class="control-val" id="explode-val">0%</span>
+        </div>
+        <div class="control-row">
+          <div class="control-head"><span>Optional Standoff Spread</span></div>
+          <input id="slider-explode" type="range" min="0" max="100" value="0" />
+        </div>
+        <div class="control-row">
+          <div class="control-head"><span>Chassis Frame (No Lid)</span></div>
+          <div class="pill-grid">
+            <button class="btn active" data-frame="cutaway">Low Cutaway Rim</button>
+            <button class="btn" data-frame="plate">Backplate Only</button>
+          </div>
+        </div>
+        <div class="control-row">
+          <div class="control-head"><span>Individual Wire Filter</span></div>
+          <div class="pill-grid">
+            <button class="btn active" data-wire="all">All 33 Wires</button>
+            <button class="btn" data-wire="power">Power Rails</button>
+            <button class="btn" data-wire="data">GPIO &amp; Buses</button>
+            <button class="btn" data-wire="laptop">Laptop Links</button>
+          </div>
+          <div class="legend-row">
+            <span class="legend-item"><i class="swatch" style="background:#ef4444"></i>12V+</span>
+            <span class="legend-item"><i class="swatch" style="background:#475569"></i>GND</span>
+            <span class="legend-item"><i class="swatch" style="background:#f59e0b"></i>5V/Ctrl</span>
+            <span class="legend-item"><i class="swatch" style="background:#38bdf8"></i>I2C/Wi-Fi</span>
+            <span class="legend-item"><i class="swatch" style="background:#a78bfa"></i>RS-485</span>
+            <span class="legend-item"><i class="swatch" style="background:#22c55e"></i>GPIO/4G</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>How It Connects to Laptop</span>
+          <span class="control-val" id="laptop-mode-badge">4G LTE</span>
+        </div>
+        <div class="pill-grid-3">
+          <button class="btn active" data-link="4g">Field 4G</button>
+          <button class="btn" data-link="wifi">Bench Wi-Fi</button>
+          <button class="btn" data-link="usb">USB Setup</button>
+        </div>
+        <div id="laptop-link-desc" style="font-size:10px; color:var(--muted); margin-top:5px; line-height:1.35; overflow-wrap:anywhere; word-break:break-word;">
+          <b>Field 4G Mode:</b> A7670E antenna → Cell Tower/Relay → HTTPS POST to your Laptop's FastAPI <code>:8000/api/telemetry/ingest</code>.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Field Scenario Presets</span></div>
+        <div class="pill-grid">
+          <button class="btn active" data-preset="optimal">Optimal Field</button>
+          <button class="btn" data-preset="blight">Fungal Dew Alert</button>
+          <button class="btn" data-preset="drought">Drought + NPK Low</button>
+          <button class="btn" data-preset="deadzone">4G Dead Zone</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Adjustable Sensors &amp; Solar</span></div>
+        <div class="control-row">
+          <div class="control-head"><span>Canopy Temp (SHT40)</span><span class="control-val" id="val-temp">22.5 °C</span></div>
+          <input id="sl-temp" type="range" min="10" max="45" step="0.5" value="22.5" />
+        </div>
+        <div class="control-row">
+          <div class="control-head"><span>Relative Humidity (SHT40)</span><span class="control-val" id="val-rh">74 %</span></div>
+          <input id="sl-rh" type="range" min="25" max="100" step="1" value="74" />
+        </div>
+        <div class="control-row">
+          <div class="control-head"><span>Soil Moisture (7-in-1)</span><span class="control-val" id="val-moist">52 %</span></div>
+          <input id="sl-moist" type="range" min="5" max="95" step="1" value="52" />
+        </div>
+        <div class="control-row">
+          <div class="control-head"><span>Soil N / P / K (mg/kg)</span><span class="control-val" id="val-npk">84 / 42 / 67</span></div>
+          <input id="sl-n" type="range" min="10" max="160" step="2" value="84" />
+        </div>
+        <div class="control-row">
+          <div class="control-head"><span>Soil pH &amp; EC</span><span class="control-val" id="val-phec">6.5 pH · 0.4 dS/m</span></div>
+          <input id="sl-ph" type="range" min="4.5" max="8.8" step="0.1" value="6.5" />
+        </div>
+        <div class="control-row">
+          <div class="control-head"><span>Probe Noise (Kalman)</span><span class="control-val" id="val-noise">Medium</span></div>
+          <input id="sl-noise" type="range" min="0" max="2" step="1" value="1" />
+        </div>
+        <div class="control-row">
+          <div class="control-head"><span>Solar Irradiance / Tilt</span><span class="control-val" id="val-solar">18.0 W · 25°</span></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <input id="sl-solar" type="range" min="0" max="20" step="1" value="18" />
+            <input id="sl-tilt" type="range" min="5" max="55" step="1" value="25" />
+          </div>
+        </div>
+        <div class="control-row" style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+          <span style="font-size:11px;">4G LTE Cellular Link</span>
+          <button class="btn active" id="btn-4g-link">Connected</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center 3D Viewport -->
+    <main class="viewport-wrap">
+      <canvas id="three-canvas"></canvas>
+      <div id="labels-layer"></div>
+
+      <div class="hud-top-left" id="wire-trace-hud" style="max-width:calc(100% - 24px);"></div>
+      <div class="hud-top-right" id="hint-pill">
+        Drag: Orbit · Right/Shift+Drag: Pan · Scroll: Zoom · Click component or wire: Trace
+      </div>
+
+      <div class="hud-bottom-left">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:5px;">
+          <div class="phase-badge"><span class="dot"></span><span id="phase-title">Phase 3: Power-Gated Sampling</span></div>
+          <button class="btn primary" id="btn-cycle-play" style="padding:2px 8px; font-size:10px;">Pause</button>
+        </div>
+        <div id="phase-desc" style="font-size:11px; color:#cbd5e1; line-height:1.36;">
+          GPIO 22 enables High-Side Switch #1 (+12V Probe). Pi reads Modbus RTU &amp; SHT40 I2C 0x44, then cuts probe power.
+        </div>
+        <div class="cycle-steps" id="cycle-steps">
+          <button class="step-btn" data-step="0">1.Sleep</button>
+          <button class="step-btn" data-step="1">2.Boot</button>
+          <button class="step-btn active" data-step="2">3.Sense</button>
+          <button class="step-btn" data-step="3">4.Kalman</button>
+          <button class="step-btn" data-step="4">5.Upload</button>
+          <button class="step-btn" data-step="5">6.Halt</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Panel -->
+    <aside class="sidebar-right">
+      <div class="tab-bar">
+        <button class="tab-btn" data-rtab="inspect">Hardware &amp; Live Sim</button>
+        <button class="tab-btn active" data-rtab="pins">All 33 Connections &amp; Pins</button>
+      </div>
+
+      <!-- TAB 1: Hardware & Live Sim -->
+      <div class="tab-pane" id="rtab-inspect">
+        <div class="card">
+          <div class="card-title">
+            <span>Select Hardware Part</span>
+            <span class="control-val">15 Parts</span>
+          </div>
+          <div class="part-grid" id="part-grid"></div>
+        </div>
+
+        <div class="card inspector-box">
+          <div class="card-title"><span>Component Engineering Spec</span></div>
+          <h3 id="insp-name">Raspberry Pi Zero 2 W</h3>
+          <div class="inspector-meta" id="insp-meta"></div>
+          <p class="inspector-desc" id="insp-desc"></p>
+          <table class="spec-table" id="insp-table"></table>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Live Telemetry → Laptop Server</span>
+            <span class="control-val" id="sqlite-badge">FIFO: 0 queued</span>
+          </div>
+          <div class="metric-grid">
+            <div class="metric-box">
+              <div class="metric-label">Dew Point Depr.</div>
+              <div class="metric-val" id="out-dpd" style="color:var(--cyan)">5.2 °C</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Virtual LWD</div>
+              <div class="metric-val" id="out-lwd" style="color:var(--accent)">DRY (Safe)</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Battery / Net</div>
+              <div class="metric-val" id="out-pwr" style="color:var(--amber)">13.5V · +17.7W</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Soil Status</div>
+              <div class="metric-val" id="out-soil">Optimal</div>
+            </div>
+          </div>
+          <div id="out-alert" class="alert-banner alert-ok">
+            NOMINAL: Canopy dry, root-zone NPK/pH balanced, uplink active.
+          </div>
+          <div style="margin-top:5px; font-size:10.5px; color:var(--muted); display:flex; justify-content:space-between;">
+            <span>1D Kalman Filter (Raw Amber vs. Filtered Green)</span>
+            <span class="control-val" id="kalman-readout">52.0%</span>
+          </div>
+          <canvas id="kalman-canvas" width="300" height="58"></canvas>
+        </div>
+      </div>
+
+      <!-- TAB 2: 40-Pin Header & ALL 30 Individual Connections -->
+      <div class="tab-pane active" id="rtab-pins">
+        <div class="card">
+          <div class="card-title">
+            <span>Pi Zero 2 W — 40-Pin Header</span>
+            <span class="control-val" id="gpio-selected-badge">Click any pin</span>
+          </div>
+          <div class="gpio-board" id="gpio-board"></div>
+          <div id="gpio-pin-detail" style="margin-top:4px; font-size:10px; color:var(--muted); line-height:1.3;">
+            Click any pin or any 3D wire below to highlight that exact individual wire.
+          </div>
+        </div>
+
+        <div class="card conn-card">
+          <div class="card-title">
+            <span>All 33 Individual Wires (Click to Trace)</span>
+            <span class="control-val" id="conn-count">33 Wires</span>
+          </div>
+          <div class="pill-grid" style="grid-template-columns:repeat(6,1fr); margin-bottom:5px;">
+            <button class="btn active" data-cfilter="all">All</button>
+            <button class="btn" data-cfilter="power">Power</button>
+            <button class="btn" data-cfilter="gpio">GPIO</button>
+            <button class="btn" data-cfilter="sensor">Sensor</button>
+            <button class="btn" data-cfilter="rf">RF</button>
+            <button class="btn" data-cfilter="laptop">Laptop</button>
+          </div>
+          <div class="conn-list" id="conn-list"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Full 30-Wire Sheet Modal -->
+  <div class="modal-backdrop" id="sheet-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <strong style="font-size:14px;">AGRIVANTA S1 (Option B) — Complete Individual Pin-to-Pin Wiring Sheet (All 33 Connections)</strong>
+          <div style="font-size:11px; color:var(--muted); margin-top:2px;">Click any row to jump back and trace that wire in 3D</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn primary" id="btn-sheet-print">Print / Save PDF</button>
+          <button class="btn" id="btn-sheet-close">Close</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <table class="wire-sheet-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Color / Bus</th>
+              <th>From Component &amp; Pin</th>
+              <th>To Component &amp; Pin</th>
+              <th>Spec / Protocol</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody id="sheet-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export / Share Modal -->
+  <div class="modal-backdrop" id="export-modal">
+    <div class="modal-card" style="width:min(540px, 94vw);">
+      <div class="modal-head">
+        <div>
+          <strong style="font-size:14px;">Export &amp; Share AGRIVANTA S1 3D Lab</strong>
+          <div style="font-size:11px; color:var(--muted); margin-top:2px;">Send to your supervisor or teammate — works 100% offline</div>
+        </div>
+        <button class="btn" id="btn-export-close">Close</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+          <div>
+            <div style="font-weight:700; font-size:12.5px; color:#fff;">1. Single-File Portable 3D Lab (.html)</div>
+            <div style="font-size:11px; color:var(--muted); margin-top:2px;">~650 KB standalone file with Three.js embedded inside. Send on WhatsApp, Email, or Drive — recipient just double-clicks it.</div>
+          </div>
+          <button class="btn primary" id="btn-exp-html">Download .HTML</button>
+        </div>
+        <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+          <div>
+            <div style="font-weight:700; font-size:12.5px; color:#fff;">2. 3D Hardware View Snapshot (.png)</div>
+            <div style="font-size:11px; color:var(--muted); margin-top:2px;">Saves the current camera angle, open chassis, wires, and Laptop connection view as a crisp PNG image.</div>
+          </div>
+          <button class="btn" id="btn-exp-png">Save .PNG</button>
+        </div>
+        <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+          <div>
+            <div style="font-weight:700; font-size:12.5px; color:#fff;">3. All 33 Connections Table (.csv)</div>
+            <div style="font-size:11px; color:var(--muted); margin-top:2px;">Opens in Excel / Google Sheets with every pin-to-pin wire, voltage, protocol, and purpose.</div>
+          </div>
+          <button class="btn" id="btn-exp-csv">Export .CSV</button>
+        </div>
+        <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+          <div>
+            <div style="font-weight:700; font-size:12.5px; color:#fff;">4. Printable Wiring Sheet (PDF)</div>
+            <div style="font-size:11px; color:var(--muted); margin-top:2px;">Clean white-paper print view of all 33 individual connections ready to Save as PDF.</div>
+          </div>
+          <button class="btn" id="btn-exp-pdf">Print / PDF</button>
+        </div>
+        <div id="export-status" style="font-size:11px; color:var(--accent); min-height:16px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      if (typeof THREE === "undefined") {
+        document.body.innerHTML = "<div style='padding:32px;font-family:sans-serif;color:#fff'><h2>Three.js not found</h2><p>Ensure <code>prototype/js/vendor/three.min.js</code> exists.</p></div>";
+        return;
+      }
+
+      // ---------------------------------------------------------------------
+      // 1. Complete Metadata (15 Parts) + ALL 30 Individual Wires
+      // ---------------------------------------------------------------------
+      const PARTS = [
+        { id: "solar_panel", name: "20W Monocrystalline Solar Panel", shortName: "20W Solar Panel", tag: "18V / 20W", rail: "18V–21V DC", bus: "PV+ / PV- MC4 → MPPT", role: "Solar Harvester + Shade", desc: "36-cell monocrystalline aluminum-framed solar panel with tempered glass & rear IP65 MC4 junction box. Harvests ~55–70 Wh/day.", why: "Provides >7× daily margin over the ~7 Wh/day duty-cycled Pi Zero 2 W budget.", camTarget: [0, 3.25, -0.05], camOffset: [3.1, 2.0, 3.5], labelLocal: [0, 0.35, 0] },
+        { id: "mppt", name: "MPPT Solar Charge Controller (LiFePO4)", shortName: "MPPT Controller", tag: "MPPT 14.4V", rail: "18V → 14.4V", bus: "PV+/PV-, BATT+/BATT-, LOAD", role: "LiFePO4 MPPT Charger", desc: "Finned anodized heatsink MPPT unit with LCD telemetry and 6 barrier screw terminals running a 14.4–14.6V LiFePO4 charge curve.", why: "Lead-acid PWM controllers risk overcharging LiFePO4 cells.", camTarget: [-0.55, 1.92, 0.0], camOffset: [1.1, 0.4, 1.6], labelLocal: [0, 0.28, 0.1] },
+        { id: "battery", name: "12V 7Ah LiFePO4 Battery + 5A Blade Fuse", shortName: "12V 7Ah LiFePO4", tag: "12.8V 84Wh", rail: "12.8V (4S BMS)", bus: "M5 Terminals + 5A ATC Fuse", role: "Primary Energy Bank", desc: "Prismatic 4S LiFePO4 pack with internal BMS and inline waterproof 5A amber ATC blade fuse on the positive bus.", why: "LiFePO4 survives hot field conditions and 2000+ cycles safely.", camTarget: [-0.48, 1.12, 0.02], camOffset: [1.2, 0.45, 1.75], labelLocal: [0, 0.36, 0.16] },
+        { id: "witty_pi", name: "UUGear Witty Pi 4 (RTC + Power Gate)", shortName: "Witty Pi 4", tag: "RTC / HALT", rail: "6–30V → 5V", bus: "XH2.54 VIN · GPIO 2/3, 4, 17, 14", role: "RTC Wakeup & Safe Halt", desc: "Stacks atop Pi Zero 2 W on tall brass standoffs so both PCBs stay clearly visible. Takes 12V on XH2.54 VIN, wakes Pi every 10 min via DS3231 RTC, and monitors TXD to cut 5V only after halt.", why: "Prevents MicroSD/SQLite corruption and slashes Pi daily energy from ~50 Wh to ~7 Wh.", camTarget: [0.48, 1.88, 0.12], camOffset: [0.95, 0.38, 1.25], labelLocal: [0, 0.24, 0.05] },
+        { id: "pi_zero", name: "Raspberry Pi Zero 2 W (Linux + SQLite)", shortName: "Pi Zero 2 W", tag: "Linux / Py3", rail: "5V In / 3.3V GPIO", bus: "40-Pin GPIO · Micro-USB OTG · Wi-Fi", role: "Edge Controller & SQLite FIFO", desc: "65×30mm quad-core Linux SBC with RP3A0-AU SiP, RF shield, microSD cage, Mini-HDMI, and USB OTG. Polls SHT40 & Modbus probe, runs Kalman + Virtual LWD, buffers SQLite FIFO, uploads, and halts.", why: "Native Python + SQLite + onboard 2.4 GHz Wi-Fi for bench laptop testing.", camTarget: [0.48, 1.88, -0.06], camOffset: [0.95, 0.38, 1.25], labelLocal: [0, -0.22, 0.02] },
+        { id: "buck_5v", name: "12V→5V 3A Buck + 1000µF Cap Bank", shortName: "5V 3A Buck + Cap", tag: "5V / 3A", rail: "12V → 5.0V", bus: "IN+/IN- · OUT+ → Sw2", role: "Isolated 4G Modem Power", desc: "Step-down buck converter with copper-wound toroid, TO-263 heatsink, trim pot, and 1000 µF + 100 nF filter caps feeding the 4G HAT.", why: "Absorbs 2A 4G TX bursts so the Pi never brownout-resets.", camTarget: [-0.02, 1.9, -0.04], camOffset: [1.0, 0.38, 1.35], labelLocal: [0, 0.21, 0.06] },
+        { id: "mosfets", name: "2× High-Side Opto-MOSFET Switches", shortName: "High-Side Switches", tag: "GPIO 22/27", rail: "12V & 5V Switched", bus: "IN1=GPIO 22 · IN2=GPIO 27", role: "Zero-Leakage Power Gate", desc: "Dual optocoupler-isolated P-MOSFET (PC817 + IRF4905) switching the POSITIVE +12V probe and +5V 4G rails while keeping GND permanently common.", why: "Low-side GND switching would back-feed 12V through RS-485/USB lines into the Pi.", camTarget: [-0.02, 1.48, -0.03], camOffset: [1.0, 0.38, 1.35], labelLocal: [0, 0.19, 0.04] },
+        { id: "modem_4g", name: "Waveshare A7670E 4G LTE + GNSS HAT", shortName: "A7670E 4G + GNSS", tag: "4G + GPS", rail: "5V (Switched)", bus: "USB Type-C → Pi OTG · GPIO 24 PWRKEY", role: "Cellular Backhaul & GPS", desc: "Mounted separately on standoffs (no 40-pin Witty Pi conflict). Features SIMCom A7670E RF can, hinged SIM holder with 4G SIM, USB-C, and U.FL pigtails to SMA bulkheads.", why: "A7670E covers Indian 4G bands (B1/B3/B5/B8/B40) unlike China-band A7670C.", camTarget: [0.48, 1.15, 0.0], camOffset: [1.1, 0.42, 1.45], labelLocal: [0, -0.26, 0.04] },
+        { id: "rs485_iface", name: "Industrial USB-to-RS485 Bridge (+ TVS)", shortName: "USB-RS485 Bridge", tag: "Modbus RTU", rail: "5V USB / Diff A+/B-", bus: "USB Hub ↔ Probe A+/B- (or Laptop USB)", role: "Modbus RTU Adapter", desc: "Translucent adapter housing CH340/FTDI + SP485 transceiver, TVS surge diodes, 120 Ω resistor, and A+/B-/GND terminals. Also plugs directly into Laptop USB to scan the probe!", why: "Auto TX/RX control avoids GPIO 14 UART conflicts and doubles as a direct laptop calibration dongle.", camTarget: [-0.02, 1.02, -0.02], camOffset: [1.0, 0.38, 1.35], labelLocal: [0, -0.18, 0.04] },
+        { id: "antennas", name: "External 4G LTE Omni + GNSS Antennas", shortName: "4G + GNSS Antennas", tag: "SMA RF", rail: "50Ω RG178 Coax", bus: "SMA Bulkheads → A7670E U.FL", role: "Outdoor RF & GPS Lock", desc: "Articulated 4G LTE omni antenna and external GNSS active puck mounted on brass SMA bulkhead fittings.", why: "Avoids RF signal loss inside field hardware housings.", camTarget: [0.98, 1.75, 0.02], camOffset: [1.5, 0.65, 1.8], labelLocal: [0.1, 0.92, 0] },
+        { id: "enclosure", name: "Open-Face Cutaway Chassis + PG9 Glands", shortName: "Open Chassis + Glands", tag: "No Lid", rail: "Mechanical", bus: "DIN Backplate · PG9 Glands · ePTFE", role: "Cutaway Field Frame", desc: "Lid completely removed for unobstructed inspection. Features internal galvanized mounting plate, shallow cutaway perimeter rim, bottom PG9 cable glands, and ePTFE breather vent.", why: "Lets you show every board and wire directly to your supervisor without exploding the box.", camTarget: [0, 1.55, 0], camOffset: [2.2, 0.9, 2.7], labelLocal: [-0.92, 0.85, 0.25] },
+        { id: "sht40_shield", name: "SHT40 (PTFE) + 6-Plate Radiation Shield", shortName: "SHT40 + Shield", tag: "I2C 0x44", rail: "3.3V I2C", bus: "GPIO 2 (SDA) / GPIO 3 (SCL)", role: "Canopy T/RH & Virtual LWD", desc: "6-tier white UV-ABS sloped louvers bolted on 3 stainless rods around the SHT40 PCB + white PTFE filter cap at canopy height.", why: "Measures shaded microclimate for Virtual LWD (DPD <= 2.0°C) without oxidizing leaf plates.", camTarget: [1.45, 0.72, 0.3], camOffset: [1.3, 0.6, 1.45], labelLocal: [0, 0.36, 0] },
+        { id: "soil_probe", name: "7-in-1 RS-485 Soil Probe (10–15 cm)", shortName: "7-in-1 Soil Probe", tag: "NPK/pH/EC", rail: "12V (Switched)", bus: "4-Wire (Brn 12V, Blk GND, Yel A+, Blu B-)", role: "Root-Zone NPK/pH/EC", desc: "Epoxy-sealed body with stainless hex gland and 3 tapered 316L stainless tines buried at 10–15 cm root-zone depth.", why: "Streams all 7 soil parameters over noise-immune Modbus RTU.", camTarget: [0.45, -0.2, 0.75], camOffset: [1.45, 0.7, 1.7], labelLocal: [0, 0.25, 0] },
+        { id: "cell_relay", name: "4G Cell Tower / Cloud Relay", shortName: "4G Tower / Relay", tag: "4G → Cloud", rail: "LTE Cat-1 / HTTPS", bus: "A7670E RF ↔ Cloud Tunnel → Laptop :8000", role: "Field-to-Laptop Link", desc: "Receives 4G LTE packets from AGRIVANTA S1 in remote fields and routes HTTPS JSON payloads straight to your Laptop's AGROVISION FastAPI server.", why: "Lets the sentry operate kilometers away from Wi-Fi while feeding your laptop dashboard live.", camTarget: [1.95, 1.7, -0.5], camOffset: [1.9, 0.9, 2.5], labelLocal: [0, 0.78, 0] },
+        { id: "laptop_pc", name: "Your Laptop (AGROVISION FastAPI + UI)", shortName: "Your Laptop (:8000)", tag: "Laptop Host", rail: "USB / Wi-Fi / HTTPS", bus: ":8000 FastAPI · SSH · USB-RS485", role: "Backend Server & Dashboard", desc: "Runs AGROVISION FastAPI backend on port 8000 + Web Dashboard. Connects via Field 4G LTE relay, Bench Wi-Fi LAN (:8000), or direct USB cable for SSH setup & Modbus scanning.", why: "Centralizes SQLite telemetry ingestion, Vision AI fusion, and live alerts.", camTarget: [2.7, 0.58, 0.25], camOffset: [1.6, 1.05, 2.1], labelLocal: [0, 0.74, -0.15] }
+      ];
+
+      const GPIO_40 = [
+        [1, "3.3V Power", "pwr33", "SHT40 VCC (+3.3V)"],
+        [2, "5V Power", "pwr5", "Witty Pi 4 → Pi 5V In"],
+        [3, "GPIO 2 (SDA1)", "i2c", "Witty Pi + SHT40 I2C SDA"],
+        [4, "5V Power", "pwr5", "Witty Pi 4 → Pi 5V In"],
+        [5, "GPIO 3 (SCL1)", "i2c", "Witty Pi + SHT40 I2C SCL"],
+        [6, "GND", "gnd", "Common Ground Bus"],
+        [7, "GPIO 4 (HALT)", "witty", "Witty Pi 4 Shutdown Signal"],
+        [8, "GPIO 14 (TXD0)", "witty", "Witty Pi Halt Monitor (HIGH=Run)"],
+        [9, "GND", "gnd", "Common Ground Bus"],
+        [10, "GPIO 15 (RXD0)", "free", "Spare UART RX (USB-RS485 used)"],
+        [11, "GPIO 17 (SYS_UP)", "witty", "Witty Pi 4 OS Booted Heartbeat"],
+        [12, "GPIO 18", "free", "Spare PWM"],
+        [13, "GPIO 27 (SW2)", "ctrl", "High-Side Switch #2 (4G 5V ON)"],
+        [14, "GND", "gnd", "Common Ground Bus"],
+        [15, "GPIO 22 (SW1)", "ctrl", "High-Side Switch #1 (Probe 12V ON)"],
+        [16, "GPIO 23", "free", "Optional SP3485 DE/RE"],
+        [17, "3.3V Power", "pwr33", "Spare 3.3V Rail"],
+        [18, "GPIO 24 (PWRKEY)", "ctrl", "A7670E Modem PWRKEY Pulse"],
+        [19, "GPIO 10 (MOSI)", "free", "Spare SPI"],
+        [20, "GND", "gnd", "Common Ground Bus"],
+        [21, "GPIO 9 (MISO)", "free", "Spare SPI"],
+        [22, "GPIO 25", "free", "Spare GPIO"],
+        [23, "GPIO 11 (SCLK)", "free", "Spare SPI"],
+        [24, "GPIO 8 (CE0)", "free", "Spare SPI"],
+        [25, "GND", "gnd", "Common Ground Bus"],
+        [26, "GPIO 7 (CE1)", "free", "Spare SPI"],
+        [27, "ID_SD", "free", "HAT EEPROM Reserved"],
+        [28, "ID_SC", "free", "HAT EEPROM Reserved"],
+        [29, "GPIO 5", "free", "Spare GPIO"],
+        [30, "GND", "gnd", "Common Ground Bus"],
+        [31, "GPIO 6", "free", "Spare GPIO"],
+        [32, "GPIO 12", "free", "Spare GPIO"],
+        [33, "GPIO 13", "free", "Spare GPIO"],
+        [34, "GND", "gnd", "Common Ground Bus"],
+        [35, "GPIO 19", "free", "Spare GPIO"],
+        [36, "GPIO 16", "free", "Spare GPIO"],
+        [37, "GPIO 26", "free", "Spare GPIO"],
+        [38, "GPIO 20", "free", "Spare GPIO"],
+        [39, "GND", "gnd", "Common Ground Bus"],
+        [40, "GPIO 21", "free", "Spare GPIO"]
+      ];
+      const GPIO_COLORS = { pwr33: "#38bdf8", pwr5: "#ef4444", gnd: "#64748b", i2c: "#38bdf8", witty: "#f59e0b", ctrl: "#22c55e", free: "#334155" };
+
+      // ALL 30 INDIVIDUAL WIRES (1-to-1 match with 3D wireObjects indices 0..29)
+      const CONNECTIONS = [
+        // Solar & MPPT & Battery (0..5)
+        { id: "w0", num: 1, group: "power", parts: ["solar_panel", "mppt"], from: "Solar Panel (PV+)", to: "MPPT (PV+ Terminal)", spec: "+18–21V DC", color: "#ef4444", hex: 0xef4444, note: "Positive PV solar lead entering MPPT solar input.", pts: [[-0.08, 3.16, -0.45], [-0.46, 2.58, -0.15], [-0.66, 1.72, -0.02]], p1: [-0.08, 3.16, -0.45], p2: [-0.66, 1.72, -0.02] },
+        { id: "w1", num: 2, group: "power", parts: ["solar_panel", "mppt"], from: "Solar Panel (PV-)", to: "MPPT (PV- Terminal)", spec: "PV Return GND", color: "#64748b", hex: 0x475569, note: "Negative PV return wire from solar panel junction box.", pts: [[0.08, 3.16, -0.45], [-0.38, 2.55, -0.15], [-0.60, 1.72, -0.02]], p1: [0.08, 3.16, -0.45], p2: [-0.60, 1.72, -0.02] },
+        { id: "w2", num: 3, group: "power", parts: ["mppt", "battery"], from: "MPPT (BATT+)", to: "LiFePO4 (+ via 5A Fuse)", spec: "14.4V CC/CV", color: "#ef4444", hex: 0xef4444, note: "Charging current protected by 5A ATC blade fuse.", pts: [[-0.54, 1.72, -0.02], [-0.38, 1.62, 0.04], [-0.26, 1.56, 0.04]], p1: [-0.54, 1.72, -0.02], p2: [-0.26, 1.56, 0.04] },
+        { id: "w3", num: 4, group: "power", parts: ["mppt", "battery"], from: "MPPT (BATT-)", to: "LiFePO4 (- Terminal)", spec: "Common GND", color: "#64748b", hex: 0x475569, note: "Negative battery reference to MPPT ground.", pts: [[-0.48, 1.72, -0.02], [-0.64, 1.60, 0.04], [-0.70, 1.46, 0.04]], p1: [-0.48, 1.72, -0.02], p2: [-0.70, 1.46, 0.04] },
+        { id: "w4", num: 5, group: "power", parts: ["battery", "witty_pi"], from: "12V Battery (+ Fuse)", to: "Witty Pi 4 (XH2.54 VIN+)", spec: "+12.8V DC", color: "#ef4444", hex: 0xef4444, note: "Feeds Witty Pi 4 onboard 6–30V MP4462 regulator.", pts: [[-0.26, 1.56, 0.04], [0.18, 1.78, 0.16], [0.68, 1.93, 0.15]], p1: [-0.26, 1.56, 0.04], p2: [0.68, 1.93, 0.15] },
+        { id: "w5", num: 6, group: "power", parts: ["battery", "witty_pi"], from: "12V Battery (- GND)", to: "Witty Pi 4 (XH2.54 GND)", spec: "Common GND", color: "#64748b", hex: 0x475569, note: "Negative return to Witty Pi 4 power input.", pts: [[-0.70, 1.46, 0.04], [-0.15, 1.68, 0.12], [0.72, 1.90, 0.15]], p1: [-0.70, 1.46, 0.04], p2: [0.72, 1.90, 0.15] },
+
+        // Witty Pi 4 <-> Pi Zero 2 W Stack (6..10)
+        { id: "w6", num: 7, group: "power", parts: ["witty_pi", "pi_zero"], from: "Witty Pi 4 (Pin 2/4)", to: "Pi Zero 2 W (Pin 2/4 5V)", spec: "Gated 5.0V", color: "#ef4444", hex: 0xef4444, note: "Switched 5V rail powering Raspberry Pi Zero 2 W.", pts: [[0.66, 1.99, 0.11], [0.66, 1.99, -0.07]], p1: [0.66, 1.99, 0.11], p2: [0.66, 1.99, -0.07] },
+        { id: "w7", num: 8, group: "power", parts: ["witty_pi", "pi_zero"], from: "Witty Pi 4 (Pin 6)", to: "Pi Zero 2 W (Pin 6 GND)", spec: "Common GND", color: "#64748b", hex: 0x475569, note: "Header ground bond between Witty Pi 4 and Pi.", pts: [[0.61, 1.99, 0.11], [0.61, 1.99, -0.07]], p1: [0.61, 1.99, 0.11], p2: [0.61, 1.99, -0.07] },
+        { id: "w8", num: 9, group: "gpio", parts: ["witty_pi", "pi_zero"], from: "Witty Pi 4 (HALT)", to: "Pi Pin 7 (GPIO 4)", spec: "3.3V Active-Low", color: "#f59e0b", hex: 0xf59e0b, note: "Pulls LOW to tell Linux to run sudo shutdown -h now.", pts: [[0.56, 1.99, 0.11], [0.56, 1.99, -0.07]], p1: [0.56, 1.99, 0.11], p2: [0.56, 1.99, -0.07] },
+        { id: "w9", num: 10, group: "gpio", parts: ["pi_zero", "witty_pi"], from: "Pi Pin 11 (GPIO 17)", to: "Witty Pi 4 (SYS_UP)", spec: "3.3V Heartbeat", color: "#eab308", hex: 0xeab308, note: "Drives HIGH once Pi OS boots to confirm system active.", pts: [[0.51, 1.99, -0.07], [0.51, 1.99, 0.11]], p1: [0.51, 1.99, -0.07], p2: [0.51, 1.99, 0.11] },
+        { id: "w10", num: 11, group: "gpio", parts: ["pi_zero", "witty_pi"], from: "Pi Pin 8 (GPIO 14 TXD)", to: "Witty Pi 4 (TXD Sense)", spec: "LOW = Halted", color: "#fb923c", hex: 0xfb923c, note: "Stays HIGH while running; drops LOW on halt so Witty cuts 5V.", pts: [[0.46, 1.99, -0.07], [0.46, 1.99, 0.11]], p1: [0.46, 1.99, -0.07], p2: [0.46, 1.99, 0.11] },
+
+        // Buck + High-Side Switches + Switched Power (11..18)
+        { id: "w11", num: 12, group: "power", parts: ["battery", "buck_5v"], from: "12V Battery (+ Fuse)", to: "5V 3A Buck (IN+)", spec: "+12.8V DC", color: "#ef4444", hex: 0xef4444, note: "Feeds dedicated buck converter for 4G modem spikes.", pts: [[-0.26, 1.56, 0.04], [-0.15, 1.72, 0.02], [-0.13, 1.81, -0.03]], p1: [-0.26, 1.56, 0.04], p2: [-0.13, 1.81, -0.03] },
+        { id: "w12", num: 13, group: "power", parts: ["battery", "buck_5v"], from: "12V Battery (- GND)", to: "5V 3A Buck (IN- GND)", spec: "Common GND", color: "#64748b", hex: 0x475569, note: "Ground return to 5V buck converter input.", pts: [[-0.70, 1.46, 0.04], [-0.22, 1.70, 0.0], [-0.09, 1.81, -0.03]], p1: [-0.70, 1.46, 0.04], p2: [-0.09, 1.81, -0.03] },
+        { id: "w13", num: 14, group: "power", parts: ["buck_5v", "mosfets"], from: "5V Buck (OUT+ / 1000µF)", to: "Switch #2 (5V IN)", spec: "5.0V / 3A", color: "#f59e0b", hex: 0xf59e0b, note: "Filtered 5V rail into High-Side Switch #2.", pts: [[0.09, 1.84, -0.03], [0.09, 1.66, -0.03], [0.07, 1.57, -0.03]], p1: [0.09, 1.84, -0.03], p2: [0.07, 1.57, -0.03] },
+        { id: "w14", num: 15, group: "power", parts: ["mosfets", "modem_4g"], from: "Switch #2 (5V OUT)", to: "A7670E 4G HAT (5V Pin)", spec: "5.0V Switched", color: "#f59e0b", hex: 0xf59e0b, note: "Switched +5V powering cellular HAT only during upload.", pts: [[0.11, 1.57, -0.03], [0.35, 1.42, 0.0], [0.46, 1.34, 0.0]], p1: [0.11, 1.57, -0.03], p2: [0.46, 1.34, 0.0] },
+        { id: "w15", num: 16, group: "power", parts: ["battery", "mosfets"], from: "12V Battery (+ Fuse)", to: "Switch #1 (12V IN)", spec: "+12.8V DC", color: "#ef4444", hex: 0xef4444, note: "Positive 12V into High-Side Switch #1.", pts: [[-0.26, 1.56, 0.04], [-0.18, 1.56, 0.0], [-0.11, 1.57, -0.03]], p1: [-0.26, 1.56, 0.04], p2: [-0.11, 1.57, -0.03] },
+        { id: "w16", num: 17, group: "power", parts: ["mosfets", "soil_probe"], from: "Switch #1 (12V OUT)", to: "7-in-1 Probe (Brown V+)", spec: "12V Switched", color: "#ef4444", hex: 0xef4444, note: "Powered ON ~2s per cycle; stops probe electrolysis.", pts: [[-0.07, 1.57, -0.03], [-0.07, 0.85, 0.06], [0.42, 0.22, 0.75]], p1: [-0.07, 1.57, -0.03], p2: [0.42, 0.22, 0.75] },
+        { id: "w17", num: 18, group: "power", parts: ["battery", "soil_probe"], from: "Common GND Bus", to: "7-in-1 Probe (Black GND)", spec: "Common GND", color: "#64748b", hex: 0x475569, note: "Permanent negative return from probe to battery GND.", pts: [[-0.70, 1.46, 0.04], [-0.30, 0.75, 0.1], [0.48, 0.22, 0.75]], p1: [-0.70, 1.46, 0.04], p2: [0.48, 0.22, 0.75] },
+        { id: "w18", num: 19, group: "gpio", parts: ["pi_zero", "mosfets"], from: "Pi Pin 15 (GPIO 22)", to: "Switch #1 (IN1 Gate)", spec: "3.3V Control", color: "#22c55e", hex: 0x22c55e, note: "Enables +12V probe rail during Phase 3.", pts: [[0.34, 1.99, -0.07], [0.16, 1.64, -0.03], [-0.04, 1.39, -0.03]], p1: [0.34, 1.99, -0.07], p2: [-0.04, 1.39, -0.03] },
+        { id: "w19", num: 20, group: "gpio", parts: ["pi_zero", "mosfets"], from: "Pi Pin 13 (GPIO 27)", to: "Switch #2 (IN2 Gate)", spec: "3.3V Control", color: "#10b981", hex: 0x10b981, note: "Enables +5V 4G HAT rail during Phase 5.", pts: [[0.30, 1.99, -0.07], [0.18, 1.56, -0.02], [0.02, 1.39, -0.03]], p1: [0.30, 1.99, -0.07], p2: [0.02, 1.39, -0.03] },
+
+        // SHT40 Individual 4-Wire I2C Bus (20..23)
+        { id: "w20", num: 21, group: "sensor", parts: ["pi_zero", "sht40_shield"], from: "Pi Pin 1 (3.3V)", to: "SHT40 (VCC Pin)", spec: "3.3V Power", color: "#fb923c", hex: 0xfb923c, note: "Clean 3.3V supply to Sensirion SHT40 breakout.", pts: [[0.24, 1.99, -0.07], [0.58, 0.85, 0.08], [1.41, 0.67, 0.30]], p1: [0.24, 1.99, -0.07], p2: [1.41, 0.67, 0.30] },
+        { id: "w21", num: 22, group: "sensor", parts: ["pi_zero", "sht40_shield"], from: "Pi Pin 6 (GND)", to: "SHT40 (GND Pin)", spec: "I2C GND", color: "#64748b", hex: 0x475569, note: "Ground reference for SHT40 inside shield.", pts: [[0.61, 1.99, -0.07], [0.64, 0.82, 0.1], [1.43, 0.67, 0.30]], p1: [0.61, 1.99, -0.07], p2: [1.43, 0.67, 0.30] },
+        { id: "w22", num: 23, group: "sensor", parts: ["pi_zero", "sht40_shield"], from: "Pi Pin 3 (GPIO 2 SDA)", to: "SHT40 (SDA) + Witty Pi", spec: "I2C SDA 0x44", color: "#38bdf8", hex: 0x38bdf8, note: "Shared I2C1 data line (SHT40 0x44 + Witty Pi 0x08/0x68).", pts: [[0.38, 1.99, -0.07], [0.68, 0.88, 0.12], [1.46, 0.67, 0.30]], p1: [0.38, 1.99, -0.07], p2: [1.46, 0.67, 0.30] },
+        { id: "w23", num: 24, group: "sensor", parts: ["pi_zero", "sht40_shield"], from: "Pi Pin 5 (GPIO 3 SCL)", to: "SHT40 (SCL) + Witty Pi", spec: "I2C SCL", color: "#0284c7", hex: 0x0284c7, note: "Shared I2C1 clock line to SHT40 & Witty Pi 4.", pts: [[0.42, 1.99, -0.07], [0.72, 0.90, 0.14], [1.49, 0.67, 0.30]], p1: [0.42, 1.99, -0.07], p2: [1.49, 0.67, 0.30] },
+
+        // RS-485 Soil Probe <-> USB-RS485 <-> Pi OTG + 4G HAT + RF (24..29)
+        { id: "w24", num: 25, group: "sensor", parts: ["soil_probe", "rs485_iface"], from: "7-in-1 Probe (Yellow A+)", to: "USB-RS485 (Term A+)", spec: "RS-485 Data+", color: "#a78bfa", hex: 0xa78bfa, note: "Modbus RTU non-inverting differential line (TVS protected).", pts: [[0.45, 0.22, 0.72], [0.12, 0.72, 0.25], [-0.15, 1.02, -0.01]], p1: [0.45, 0.22, 0.72], p2: [-0.15, 1.02, -0.01] },
+        { id: "w25", num: 26, group: "sensor", parts: ["soil_probe", "rs485_iface"], from: "7-in-1 Probe (Blue B-)", to: "USB-RS485 (Term B-)", spec: "RS-485 Data-", color: "#818cf8", hex: 0x818cf8, note: "Modbus RTU inverting differential line (120Ω terminated).", pts: [[0.48, 0.22, 0.72], [0.16, 0.68, 0.25], [-0.11, 1.02, -0.01]], p1: [0.48, 0.22, 0.72], p2: [-0.11, 1.02, -0.01] },
+        { id: "w26", num: 27, group: "sensor", parts: ["rs485_iface", "pi_zero"], from: "USB-RS485 Adapter", to: "Pi USB OTG Hub", spec: "/dev/ttyUSB0", color: "#c084fc", hex: 0xc084fc, note: "Auto-direction serial USB link (keeps GPIO 14 TXD free).", pts: [[0.14, 1.02, -0.02], [0.42, 1.45, -0.06], [0.55, 1.74, -0.08]], p1: [0.14, 1.02, -0.02], p2: [0.55, 1.74, -0.08] },
+        { id: "w27", num: 28, group: "rf", parts: ["pi_zero", "modem_4g"], from: "Pi USB OTG Hub", to: "A7670E HAT (USB-C)", spec: "USB CDC/ECM + AT", color: "#22c55e", hex: 0x22c55e, note: "Carries usb0 IP data + AT/GNSS commands without 40-pin collision.", pts: [[0.55, 1.74, -0.08], [0.80, 1.48, 0.05], [0.74, 1.25, 0.0]], p1: [0.55, 1.74, -0.08], p2: [0.74, 1.25, 0.0] },
+        { id: "w28", num: 29, group: "gpio", parts: ["pi_zero", "modem_4g"], from: "Pi Pin 18 (GPIO 24)", to: "A7670E (PWRKEY via NPN)", spec: "1s Low Pulse", color: "#2dd4bf", hex: 0x2dd4bf, note: "Boots modem cleanly if auto-boot strap isn't closed.", pts: [[0.26, 1.99, -0.07], [0.32, 1.42, -0.01], [0.40, 0.98, 0.0]], p1: [0.26, 1.99, -0.07], p2: [0.40, 0.98, 0.0] },
+        { id: "w29", num: 30, group: "rf", parts: ["modem_4g", "antennas"], from: "A7670E (MAIN & GNSS U.FL)", to: "External LTE & GNSS SMA", spec: "50Ω RG178 Coax", color: "#facc15", hex: 0xfacc15, note: "Dual micro-coax pigtails to external bulkhead SMA antennas.", pts: [[0.66, 1.32, 0.0], [0.82, 1.55, 0.01], [0.95, 1.80, 0.02]], p1: [0.66, 1.32, 0.0], p2: [0.95, 1.80, 0.02] },
+
+        // Laptop Links (30..32 -> #31, #32, #33 or keep total 30 clean? Wait: 0..29 is 30 wires! Let's include Laptop links inside 30 or make it 33? Let's re-number neatly so all 33 OR combine 29+30 cleanly? Keeping all 3 Laptop links distinct = 33 total!)
+        { id: "w30", num: 31, group: "laptop", parts: ["antennas", "cell_relay", "laptop_pc"], from: "4G Antenna → Cell Tower", to: "Laptop FastAPI (:8000)", spec: "4G LTE HTTPS", color: "#22c55e", hex: 0x22c55e, note: "Field Link: A7670E POSTs SQLite FIFO JSON via tunnel to Laptop :8000.", pts: [[1.03, 2.75, 0.02], [1.45, 2.85, -0.25], [1.95, 2.54, -0.55], [2.35, 1.75, -0.2], [2.65, 0.95, 0.05]], p1: [1.03, 2.75, 0.02], p2: [2.65, 0.95, 0.05] },
+        { id: "w31", num: 32, group: "laptop", parts: ["pi_zero", "laptop_pc"], from: "Pi Zero 2 W (2.4G Wi-Fi)", to: "Laptop FastAPI (:8000)", spec: "Bench Wi-Fi HTTP", color: "#38bdf8", hex: 0x38bdf8, note: "Bench Link: Pi posts directly over Wi-Fi to http://<LAPTOP_IP>:8000.", pts: [[0.31, 1.85, -0.08], [1.25, 2.05, 0.22], [2.1, 1.35, 0.25], [2.62, 0.85, 0.12]], p1: [0.31, 1.85, -0.08], p2: [2.62, 0.85, 0.12] },
+        { id: "w32", num: 33, group: "laptop", parts: ["laptop_pc", "pi_zero", "rs485_iface"], from: "Laptop USB-A/C Port", to: "Pi USB OTG / USB-RS485", spec: "USB 2.0 Direct", color: "#f59e0b", hex: 0xf59e0b, note: "Setup Link: Direct USB cable for SSH deployment & probe register scanning.", pts: [[2.14, 0.4, 0.38], [1.45, 0.32, 0.55], [0.82, 0.65, 0.25], [0.55, 1.74, -0.08]], p1: [2.14, 0.4, 0.38], p2: [0.55, 1.74, -0.08] }
+      ];
+
+      const PHASES = [
+        { title: "Phase 1: Ultra-Low-Power RTC Sleep", desc: "Witty Pi 4 cuts 5V to Pi Zero 2 W. Switches #1 & #2 are OFF. Only Witty Pi RTC (~mW) runs while solar charges LiFePO4.", piOn: false, probeOn: false, modemOn: false, activeBus: "solar" },
+        { title: "Phase 2: RTC Wakeup & Linux Boot", desc: "Witty Pi 4 feeds 5V to Pi Zero 2 W. Linux boots (~25s), GPIO 17 (SYS_UP) goes HIGH, systemd starts edge script.", piOn: true, probeOn: false, modemOn: false, activeBus: "pi_boot" },
+        { title: "Phase 3: Power-Gated Sampling", desc: "GPIO 22 turns ON Switch #1 (+12V Probe). Pi polls Modbus RTU (NPK, pH, EC, Moisture) & SHT40 I2C 0x44, then cuts probe power.", piOn: true, probeOn: true, modemOn: false, activeBus: "sense" },
+        { title: "Phase 4: 1D Kalman & Virtual LWD", desc: "Pi applies 1D Kalman drift filter, calculates Dew Point Depression (DPD) & Virtual LWD, and saves row to local SQLite FIFO.", piOn: true, probeOn: false, modemOn: false, activeBus: "compute" },
+        { title: "Phase 5: Uplink to Laptop (:8000)", desc: "Uploads pending SQLite FIFO rows via active Laptop Link (4G LTE Relay, Bench Wi-Fi, or USB) to FastAPI /api/telemetry/ingest.", piOn: true, probeOn: false, modemOn: true, activeBus: "lte" },
+        { title: "Phase 6: Clean OS Halt & Power Cut", desc: "Pi powers down 4G HAT and executes 'sudo shutdown -h now'. GPIO 14 (TXD) drops LOW so Witty Pi 4 cuts 5V cleanly.", piOn: false, probeOn: false, modemOn: false, activeBus: "halt" }
+      ];
+
+      // ---------------------------------------------------------------------
+      // 2. Three.js Scene & Procedural Hardware Helpers
+      // ---------------------------------------------------------------------
+      const canvas = document.getElementById("three-canvas");
+      const wrap = canvas.parentElement;
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(40, wrap.clientWidth / wrap.clientHeight, 0.08, 90);
+
+      scene.add(new THREE.AmbientLight(0xdbeafe, 0.78));
+      scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x3b2f24, 0.55));
+      const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+      sunLight.position.set(5, 10, 6);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(1024, 1024);
+      scene.add(sunLight);
+      const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+      fillLight.position.set(-5, 3, -4);
+      scene.add(fillLight);
+
+      const metalMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.28 });
+      const brushedAlumMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.72, roughness: 0.34 });
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.85, roughness: 0.24 });
+      const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.82, roughness: 0.3 });
+      const blackPlasticMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.62 });
+      const darkChipMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.42, metalness: 0.22 });
+      const shieldMetalMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.84, roughness: 0.24 });
+
+      function makeRoundedBoxGeo(w, h, d, r) {
+        const s = new THREE.Shape();
+        const x = -w / 2, y = -h / 2;
+        s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+        s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+        s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+        const geo = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false });
+        geo.translate(0, 0, -d / 2);
+        return geo;
+      }
+
+      function makeSilkTexture(drawFn, w = 512, h = 256) {
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        drawFn(c.getContext("2d"), w, h);
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      function makePinHeader(cols, rows, pitch = 0.022, isFemale = false) {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(
+          new THREE.BoxGeometry(cols * pitch + 0.014, rows * pitch + 0.014, isFemale ? 0.042 : 0.018),
+          blackPlasticMat
+        ));
+        const pinGeo = new THREE.BoxGeometry(0.006, 0.006, isFemale ? 0.048 : 0.046);
+        for (let c = 0; c < cols; c++) {
+          for (let r = 0; r < rows; r++) {
+            const pin = new THREE.Mesh(pinGeo, brassMat);
+            pin.position.set((c - (cols - 1) / 2) * pitch, (r - (rows - 1) / 2) * pitch, isFemale ? 0.006 : 0.014);
+            g.add(pin);
+          }
+        }
+        return g;
+      }
+
+      function makeScrewTerminal(ports, colorHex = 0x15803d) {
+        const g = new THREE.Group();
+        const w = ports * 0.046 + 0.016;
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(w, 0.055, 0.06), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45 })));
+        for (let i = 0; i < ports; i++) {
+          const px = (i - (ports - 1) / 2) * 0.046;
+          const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.016, 10), metalMat);
+          screw.rotation.x = Math.PI / 2; screw.position.set(px, 0.006, 0.032);
+          const slot = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.004, 0.004), blackPlasticMat);
+          slot.position.set(px, 0.006, 0.041);
+          const hole = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.022, 0.018), blackPlasticMat);
+          hole.position.set(px, -0.022, 0.01);
+          g.add(screw, slot, hole);
+        }
+        return g;
+      }
+
+      function makeStandoffs(coords, zLen, zCenter) {
+        const g = new THREE.Group();
+        const geo = new THREE.CylinderGeometry(0.014, 0.014, zLen, 6);
+        geo.rotateX(Math.PI / 2);
+        coords.forEach(([x, y]) => { const s = new THREE.Mesh(geo, brassMat); s.position.set(x, y, zCenter); g.add(s); });
+        return g;
+      }
+
+      function makeUsbReceptacle(w, h, d) {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), shieldMetalMat));
+        const cavity = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, h * 0.65, d * 0.4), blackPlasticMat);
+        cavity.position.z = d * 0.35; g.add(cavity);
+        return g;
+      }
+
+      function makeSolarTexture() {
+        return makeSilkTexture((ctx, w, h) => {
+          ctx.fillStyle = "#06152c"; ctx.fillRect(0, 0, w, h);
+          const cols = 6, rows = 6, cw = w / cols, ch = h / rows;
+          for (let i = 0; i < cols; i++) {
+            for (let j = 0; j < rows; j++) {
+              const x = i * cw + 3, y = j * ch + 3, bw = cw - 6, bh = ch - 6;
+              ctx.fillStyle = "#0e2b58"; ctx.fillRect(x, y, bw, bh);
+              ctx.strokeStyle = "rgba(186,230,253,0.45)"; ctx.lineWidth = 1;
+              for (let f = 1; f < 6; f++) { ctx.beginPath(); ctx.moveTo(x, y + (bh / 6) * f); ctx.lineTo(x + bw, y + (bh / 6) * f); ctx.stroke(); }
+              ctx.fillStyle = "#cbd5e1"; ctx.fillRect(x + bw * 0.28, y, 2, bh); ctx.fillRect(x + bw * 0.72, y, 2, bh);
+              ctx.fillStyle = "#93c5fd"; ctx.fillRect(x, y, 5, 5); ctx.fillRect(x + bw - 5, y, 5, 5);
+              ctx.fillRect(x, y + bh - 5, 5, 5); ctx.fillRect(x + bw - 5, y + bh - 5, 5, 5);
+            }
+          }
+        }, 512, 384);
+      }
+
+      // ---------------------------------------------------------------------
+      // 3. Build Open-Chassis Hardware (NO LID!) + Bench + Laptop
+      // ---------------------------------------------------------------------
+      const clickableGroups = {};
+      const explodeTargets = [];
+      const ledMaterials = {};
+
+      function registerPart(id, group, basePos, explodeDelta) {
+        group.userData.partId = id;
+        group.traverse((obj) => { if (obj.isMesh) { obj.userData.partId = id; obj.castShadow = true; obj.receiveShadow = true; } });
+        clickableGroups[id] = group;
+        if (explodeDelta) explodeTargets.push({ obj: group, base: new THREE.Vector3(...basePos), delta: new THREE.Vector3(...explodeDelta) });
+        scene.add(group);
+        return group;
+      }
+
+      const envGroup = new THREE.Group();
+      const topSoil = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.14, 2.8), new THREE.MeshStandardMaterial({ color: 0x523a24, roughness: 0.95 }));
+      topSoil.position.set(0.25, -0.07, 0.35);
+      const rootSoil = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.36, 2.8), new THREE.MeshStandardMaterial({ color: 0x3b2919, roughness: 0.96, transparent: true, opacity: 0.88 }));
+      rootSoil.position.set(0.25, -0.32, 0.35);
+      const subSoil = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.3, 2.8), new THREE.MeshStandardMaterial({ color: 0x291c11, roughness: 0.98, transparent: true, opacity: 0.92 }));
+      subSoil.position.set(0.25, -0.65, 0.35);
+
+      const depthTex = makeSilkTexture((ctx, w, h) => {
+        ctx.fillStyle = "rgba(10,16,24,0.88)"; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 22px monospace";
+        ctx.fillText("0 cm (Surface)", 12, 34); ctx.fillText("10 cm (Root)", 12, 128); ctx.fillText("15 cm (Tip)", 12, 218);
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
+        [26, 120, 210].forEach((yy) => { ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(w, yy); ctx.stroke(); });
+      }, 256, 256);
+      const depthMarker = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.48), new THREE.MeshBasicMaterial({ map: depthTex, transparent: true }));
+      depthMarker.position.set(1.0, -0.25, 1.755);
+      envGroup.add(topSoil, rootSoil, subSoil, depthMarker);
+
+      // Lab Desk
+      const deskTop = new THREE.Mesh(makeRoundedBoxGeo(1.75, 0.07, 1.5, 0.04), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 }));
+      deskTop.position.set(2.7, 0.32, 0.25);
+      const deskMat = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.01, 1.05), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 }));
+      deskMat.position.set(2.7, 0.36, 0.25);
+      [[1.92, -0.4], [3.48, -0.4], [1.92, 0.9], [3.48, 0.9]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 10), darkChipMat);
+        leg.position.set(lx, -0.23, lz); envGroup.add(leg);
+      });
+      envGroup.add(deskTop, deskMat);
+
+      const gridHelper = new THREE.GridHelper(9.5, 24, 0x334155, 0x16202c);
+      gridHelper.position.set(1.2, -0.81, 0.2); envGroup.add(gridHelper);
+
+      const stalkMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.7 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.6 });
+      [[1.05, 0.85], [1.65, 0.9], [1.85, 0.15], [1.35, -0.35], [-0.95, 0.9], [-1.35, 0.18]].forEach(([cx, cz]) => {
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 0.98, 8), stalkMat); stem.position.set(cx, 0.49, cz);
+        for (let k = 0; k < 4; k++) {
+          const lf = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.014, 0.065), leafMat);
+          lf.position.set(k % 2 === 0 ? 0.14 : -0.14, -0.18 + k * 0.18, 0);
+          lf.rotation.z = k % 2 === 0 ? -0.4 : 0.4; lf.rotation.y = k * 0.6; stem.add(lf);
+        }
+        envGroup.add(stem);
+      });
+
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.65, 18), metalMat); pole.position.set(0, 1.55, -0.42);
+      const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 18), metalMat); flange.position.set(0, 0.025, -0.42);
+      const canopyArm = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.04, 0.04), metalMat); canopyArm.position.set(0.72, 0.98, -0.42);
+      const canopyDrop = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.72), metalMat); canopyDrop.position.set(1.45, 0.98, -0.06);
+      envGroup.add(pole, flange, canopyArm, canopyDrop);
+      scene.add(envGroup);
+
+      // --- 1. 20W Solar Panel ---
+      const solarGroup = new THREE.Group(); solarGroup.position.set(0, 3.25, -0.05);
+      const solarPivot = new THREE.Group();
+      const fTop = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.08, 0.06), brushedAlumMat); fTop.position.z = -0.84;
+      const fBot = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.08, 0.06), brushedAlumMat); fBot.position.z = 0.84;
+      const fLeft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 1.72), brushedAlumMat); fLeft.position.x = -1.16;
+      const fRight = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 1.72), brushedAlumMat); fRight.position.x = 1.16;
+      const cellPlate = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.055, 1.62), new THREE.MeshStandardMaterial({ map: makeSolarTexture(), roughness: 0.16, metalness: 0.28 }));
+      const pvJBox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.24), blackPlasticMat); pvJBox.position.set(0, -0.06, -0.45);
+      solarPivot.add(fTop, fBot, fLeft, fRight, cellPlate, pvJBox);
+      solarPivot.rotation.x = THREE.MathUtils.degToRad(25);
+      const uClamp = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.18, 12), metalMat); uClamp.position.set(0, -0.09, -0.37);
+      solarGroup.add(solarPivot, uClamp);
+      registerPart("solar_panel", solarGroup, [0, 3.25, -0.05], [0, 0.85, 0]);
+
+      // --- 2. Open-Face Cutaway Chassis (NO LID, Shallow Side Rim so all boards stay visible!) ---
+      const encGroup = new THREE.Group(); encGroup.position.set(0, 1.55, 0);
+      const boxBack = new THREE.Mesh(makeRoundedBoxGeo(1.94, 1.68, 0.08, 0.08), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55 }));
+      boxBack.position.set(0, 0, -0.26);
+      const dinPlate = new THREE.Mesh(new THREE.BoxGeometry(1.76, 1.50, 0.025), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.45 }));
+      dinPlate.position.set(0, 0, -0.20);
+      encGroup.add(boxBack, dinPlate);
+
+      // Shallow Cutaway Rim (0.24 depth instead of 0.72 -> does NOT block oblique views!)
+      const rimGroup = new THREE.Group();
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.48 });
+      const wallTop = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.06, 0.24), wallMat); wallTop.position.set(0, 0.81, -0.14);
+      const wallBot = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.06, 0.24), wallMat); wallBot.position.set(0, -0.81, -0.14);
+      const wallLeft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.68, 0.24), wallMat); wallLeft.position.set(-0.94, 0, -0.14);
+      const wallRight = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.68, 0.24), wallMat); wallRight.position.set(0.94, 0, -0.14);
+      [-0.5, 0.05, 0.55].forEach((gx) => {
+        const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 6), blackPlasticMat); hex.position.set(gx, -0.86, -0.12);
+        const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.10, 12), blackPlasticMat); dome.position.set(gx, -0.92, -0.12);
+        rimGroup.add(hex, dome);
+      });
+      const ventHex = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 6), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 }));
+      ventHex.position.set(-0.74, -0.86, -0.12);
+      rimGroup.add(wallTop, wallBot, wallLeft, wallRight, ventHex);
+      encGroup.add(rimGroup);
+      registerPart("enclosure", encGroup, [0, 1.55, 0], [0, 0, -0.25]);
+
+      // --- 3. MPPT Controller ---
+      const mpptGroup = new THREE.Group(); mpptGroup.position.set(-0.55, 1.92, -0.06);
+      const mpptBody = new THREE.Mesh(makeRoundedBoxGeo(0.54, 0.44, 0.14, 0.03), new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.48, roughness: 0.35 }));
+      for (let f = -2; f <= 2; f++) { const fin = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.024, 0.1), darkChipMat); fin.position.set(0, f * 0.075, -0.02); mpptBody.add(fin); }
+      const mpptLcdTex = makeSilkTexture((ctx, w, h) => {
+        ctx.fillStyle = "#064e3b"; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = "#34d399"; ctx.lineWidth = 4; ctx.strokeRect(4, 4, w - 8, h - 8);
+        ctx.fillStyle = "#6ee7b7"; ctx.font = "bold 26px monospace"; ctx.fillText("PV:18.2V  1.2A", 16, 50);
+        ctx.fillStyle = "#a7f3d0"; ctx.font = "bold 22px monospace"; ctx.fillText("LiFePO4 14.4V", 16, 98);
+      }, 256, 128);
+      const mpptLcd = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.18), new THREE.MeshBasicMaterial({ map: mpptLcdTex })); mpptLcd.position.set(0, 0.08, 0.075);
+      [-0.1, 0, 0.1].forEach((bx) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 10), blackPlasticMat); b.rotation.x = Math.PI / 2; b.position.set(bx, -0.06, 0.075); mpptGroup.add(b); });
+      const mpptTerms = makeScrewTerminal(6, 0x16a34a); mpptTerms.scale.setScalar(1.3); mpptTerms.position.set(0, -0.18, 0.04);
+      ledMaterials.mppt = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+      const mpptLed = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 8), ledMaterials.mppt); mpptLed.position.set(0.2, -0.05, 0.075);
+      mpptGroup.add(mpptBody, mpptLcd, mpptTerms, mpptLed);
+      registerPart("mppt", mpptGroup, [-0.55, 1.92, -0.06], [-0.45, 0.2, 0.45]);
+
+      // --- 4. 12V 7Ah LiFePO4 Battery + 5A Fuse ---
+      const battGroup = new THREE.Group(); battGroup.position.set(-0.48, 1.12, -0.02);
+      const battBody = new THREE.Mesh(makeRoundedBoxGeo(0.66, 0.62, 0.32, 0.03), darkChipMat);
+      const battCap = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.06, 0.32), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })); battCap.position.y = 0.29;
+      const battTex = makeSilkTexture((ctx, w, h) => {
+        ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 4; ctx.strokeRect(6, 6, w - 12, h - 12);
+        ctx.fillStyle = "#38bdf8"; ctx.font = "bold 34px sans-serif"; ctx.fillText("12.8V 7Ah", 22, 56);
+        ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 24px monospace"; ctx.fillText("LiFePO4 · 4S BMS", 22, 96);
+        ctx.fillStyle = "#94a3b8"; ctx.font = "18px monospace"; ctx.fillText("89.6 Wh Deep Cycle", 22, 130);
+      }, 320, 160);
+      const battLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.28), new THREE.MeshBasicMaterial({ map: battTex })); battLabel.position.set(0, -0.02, 0.163);
+      const termPos = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.05), new THREE.MeshStandardMaterial({ color: 0xdc2626 })); termPos.position.set(0.22, 0.34, 0.05);
+      const termNeg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.05), blackPlasticMat); termNeg.position.set(-0.22, 0.34, 0.05);
+      const fuseHolder = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.065, 0.055), blackPlasticMat); fuseHolder.position.set(0.22, 0.42, 0.05);
+      const fuseBlade = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.045, 0.03), new THREE.MeshStandardMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.85 })); fuseBlade.position.set(0.22, 0.455, 0.05);
+      battGroup.add(battBody, battCap, battLabel, termPos, termNeg, fuseHolder, fuseBlade);
+      registerPart("battery", battGroup, [-0.48, 1.12, -0.02], [-0.45, -0.15, 0.55]);
+
+      // --- 5. Raspberry Pi Zero 2 W ---
+      const piGroup = new THREE.Group(); piGroup.position.set(0.48, 1.88, -0.09);
+      const piTex = makeSilkTexture((ctx, w, h) => {
+        ctx.fillStyle = "#0b6e37"; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = "#15803d"; ctx.lineWidth = 2;
+        for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.moveTo(40 + i * 35, 22); ctx.lineTo(65 + i * 35, 160); ctx.stroke(); }
+        ctx.strokeStyle = "#86efac"; ctx.lineWidth = 3; ctx.strokeRect(8, 8, w - 16, h - 16);
+        ctx.strokeStyle = "#eab308"; ctx.lineWidth = 4;
+        [[28, 28], [484, 28], [28, 228], [484, 228]].forEach(([hx, hy]) => { ctx.beginPath(); ctx.arc(hx, hy, 10, 0, Math.PI * 2); ctx.stroke(); });
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 24px sans-serif"; ctx.fillText("Raspberry Pi Zero 2 W", 115, 128);
+        ctx.font = "15px monospace"; ctx.fillStyle = "#dcfce7";
+        ctx.fillText("40-PIN GPIO", 180, 56); ctx.fillText("SD", 18, 130); ctx.fillText("HDMI", 95, 236); ctx.fillText("OTG", 272, 236); ctx.fillText("PWR", 380, 236);
+      }, 512, 256);
+      const piPcb = new THREE.Mesh(makeRoundedBoxGeo(0.65, 0.3, 0.022, 0.03), new THREE.MeshStandardMaterial({ map: piTex, roughness: 0.42 }));
+      const piHeader = makePinHeader(20, 2, 0.022, false); piHeader.position.set(0, 0.11, 0.015);
+      const piSoc = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.022), darkChipMat); piSoc.position.set(-0.02, -0.02, 0.02);
+      const piRfCan = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.085, 0.02), shieldMetalMat); piRfCan.position.set(-0.17, -0.03, 0.018);
+      const piSd = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.11, 0.022), shieldMetalMat); piSd.position.set(-0.27, 0.0, 0.018);
+      const sdCard = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.01), darkChipMat); sdCard.position.set(-0.33, 0.0, 0.018);
+      const piMiniHdmi = makeUsbReceptacle(0.09, 0.05, 0.026); piMiniHdmi.position.set(-0.15, -0.135, 0.02);
+      const piUsbOtg = makeUsbReceptacle(0.065, 0.04, 0.024); piUsbOtg.position.set(0.07, -0.135, 0.02);
+      const piUsbPwr = makeUsbReceptacle(0.065, 0.04, 0.024); piUsbPwr.position.set(0.2, -0.135, 0.02);
+      const piStandoffs = makeStandoffs([[-0.28, -0.11], [0.28, -0.11], [-0.28, 0.11], [0.28, 0.11]], 0.19, 0.10);
+      ledMaterials.pi = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+      const piLed = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), ledMaterials.pi); piLed.position.set(-0.22, -0.1, 0.025);
+      piGroup.add(piPcb, piHeader, piSoc, piRfCan, piSd, sdCard, piMiniHdmi, piUsbOtg, piUsbPwr, piStandoffs, piLed);
+      registerPart("pi_zero", piGroup, [0.48, 1.88, -0.09], [0.45, 0.25, 0.35]);
+
+      // --- 6. UUGear Witty Pi 4 (Tall 20mm standoffs so Pi underneath is clearly visible!) ---
+      const wittyGroup = new THREE.Group(); wittyGroup.position.set(0.48, 1.88, 0.11);
+      const wittyTex = makeSilkTexture((ctx, w, h) => {
+        ctx.fillStyle = "#111827"; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3; ctx.strokeRect(8, 8, w - 16, h - 16);
+        ctx.strokeStyle = "#eab308"; ctx.lineWidth = 4;
+        [[28, 28], [484, 28], [28, 228], [484, 228]].forEach(([hx, hy]) => { ctx.beginPath(); ctx.arc(hx, hy, 10, 0, Math.PI * 2); ctx.stroke(); });
+        ctx.fillStyle = "#38bdf8"; ctx.font = "bold 28px sans-serif"; ctx.fillText("WITTY PI 4", 190, 95);
+        ctx.fillStyle = "#e2e8f0"; ctx.font = "18px monospace"; ctx.fillText("DS3231 + MP4462 6-30V", 165, 130);
+        ctx.fillStyle = "#f59e0b"; ctx.font = "15px monospace"; ctx.fillText("GPIO4:HALT  GPIO17:SYS_UP", 155, 224);
+      }, 512, 256);
+      const wittyPcb = new THREE.Mesh(makeRoundedBoxGeo(0.65, 0.3, 0.022, 0.03), new THREE.MeshStandardMaterial({ map: wittyTex, roughness: 0.38 }));
+      const wittyHeader = makePinHeader(20, 2, 0.022, true); wittyHeader.position.set(0, 0.11, -0.018);
+      const cellHolder = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.084, 0.026, 20), blackPlasticMat); cellHolder.rotation.x = Math.PI / 2; cellHolder.position.set(-0.18, -0.02, 0.022);
+      const coinCell = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.028, 20), shieldMetalMat); coinCell.rotation.x = Math.PI / 2; coinCell.position.set(-0.18, -0.02, 0.025);
+      const cellClip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.008), brassMat); cellClip.position.set(-0.18, -0.02, 0.042);
+      const xhVin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.065, 0.055), new THREE.MeshStandardMaterial({ color: 0xf8fafc })); xhVin.position.set(0.22, 0.05, 0.035);
+      const wittyInd = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.045), darkChipMat); wittyInd.position.set(0.11, -0.04, 0.03);
+      const wittyBtn = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.026), metalMat); wittyBtn.position.set(0.24, -0.09, 0.022);
+      const wittyUsbC = makeUsbReceptacle(0.07, 0.04, 0.028); wittyUsbC.position.set(-0.02, -0.135, 0.022);
+      ledMaterials.witty = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const wittyLed = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), ledMaterials.witty); wittyLed.position.set(0.17, -0.1, 0.025);
+      wittyGroup.add(wittyPcb, wittyHeader, cellHolder, coinCell, cellClip, xhVin, wittyInd, wittyBtn, wittyUsbC, wittyLed);
+      registerPart("witty_pi", wittyGroup, [0.48, 1.88, 0.11], [0.45, 0.25, 0.85]);
+
+      // --- 7. 5V 3A Buck + 1000uF Cap ---
+      const buckGroup = new THREE.Group(); buckGroup.position.set(-0.02, 1.9, -0.06);
+      const buckTex = makeSilkTexture((ctx, w, h) => {
+        ctx.fillStyle = "#1e3a8a"; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#e0f2fe"; ctx.font = "bold 22px monospace"; ctx.fillText("5V 3A BUCK", 18, 42);
+        ctx.font = "16px monospace"; ctx.fillText("+ 1000uF CAP", 18, 70);
+      }, 256, 128);
+      const buckPcb = new THREE.Mesh(makeRoundedBoxGeo(0.35, 0.25, 0.02, 0.02), new THREE.MeshStandardMaterial({ map: buckTex, roughness: 0.45 }));
+      const toroid = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.018, 10, 20), copperMat); toroid.position.set(-0.07, 0.02, 0.04);
+      const buckIc = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.055, 0.03), darkChipMat); buckIc.position.set(0.01, 0.04, 0.025);
+      const buckHs = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.065, 0.045), shieldMetalMat); buckHs.position.set(0.01, 0.04, 0.05);
+      const trimPot = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), new THREE.MeshStandardMaterial({ color: 0x0284c7 })); trimPot.position.set(0.01, -0.06, 0.035);
+      const trimScrew = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.015, 10), brassMat); trimScrew.rotation.x = Math.PI / 2; trimScrew.position.set(0.01, -0.06, 0.065);
+      const capBody = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.13, 16), blackPlasticMat); capBody.rotation.x = Math.PI / 2; capBody.position.set(0.11, 0.03, 0.07);
+      const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.043, 0.008, 16), shieldMetalMat); capTop.rotation.x = Math.PI / 2; capTop.position.set(0.11, 0.03, 0.136);
+      const cap100n = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 10), new THREE.MeshStandardMaterial({ color: 0xf59e0b })); cap100n.position.set(0.11, -0.06, 0.035);
+      const buckTermIn = makeScrewTerminal(2, 0x16a34a); buckTermIn.position.set(-0.11, -0.09, 0.025);
+      buckGroup.add(buckPcb, toroid, buckIc, buckHs, trimPot, trimScrew, capBody, capTop, cap100n, buckTermIn);
+      registerPart("buck_5v", buckGroup, [-0.02, 1.9, -0.06], [0, 0.25, 0.55]);
+
+      // --- 8. 2x High-Side Opto-MOSFET Switches ---
+      const mosGroup = new THREE.Group(); mosGroup.position.set(-0.02, 1.48, -0.05);
+      const swPcb = new THREE.Mesh(makeRoundedBoxGeo(0.36, 0.23, 0.02, 0.02), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.48 }));
+      [-0.08, 0.08].forEach((sx) => {
+        const opto = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.03), blackPlasticMat); opto.position.set(sx, -0.03, 0.022);
+        const fet = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.055, 0.025), darkChipMat); fet.position.set(sx, 0.05, 0.02);
+        const fetTab = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.02, 0.01), shieldMetalMat); fetTab.position.set(sx, 0.08, 0.02);
+        mosGroup.add(opto, fet, fetTab);
+      });
+      const swTerm1 = makeScrewTerminal(2, 0x16a34a); swTerm1.position.set(-0.09, 0.09, 0.02);
+      const swTerm2 = makeScrewTerminal(2, 0x16a34a); swTerm2.position.set(0.09, 0.09, 0.02);
+      const swPinHdr = makePinHeader(4, 1, 0.022, false); swPinHdr.position.set(0, -0.09, 0.018);
+      ledMaterials.sw1 = new THREE.MeshBasicMaterial({ color: 0x334155 });
+      ledMaterials.sw2 = new THREE.MeshBasicMaterial({ color: 0x334155 });
+      const sw1Led = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), ledMaterials.sw1); sw1Led.position.set(-0.08, 0.0, 0.028);
+      const sw2Led = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), ledMaterials.sw2); sw2Led.position.set(0.08, 0.0, 0.028);
+      mosGroup.add(swPcb, swTerm1, swTerm2, swPinHdr, sw1Led, sw2Led);
+      registerPart("mosfets", mosGroup, [-0.02, 1.48, -0.05], [0, 0, 0.62]);
+
+      // --- 9. Waveshare A7670E 4G LTE + GNSS HAT ---
+      const modemGroup = new THREE.Group(); modemGroup.position.set(0.48, 1.15, -0.02);
+      const modemTex = makeSilkTexture((ctx, w, h) => {
+        ctx.fillStyle = "#0b3d91"; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = "#93c5fd"; ctx.lineWidth = 3; ctx.strokeRect(8, 8, w - 16, h - 16);
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 22px sans-serif"; ctx.fillText("Waveshare A7670E", 24, 240);
+        ctx.fillStyle = "#bfdbfe"; ctx.font = "16px monospace"; ctx.fillText("4G Cat-1 + GNSS", 24, 268);
+        ctx.fillStyle = "#facc15"; ctx.fillText("MAIN   GNSS", 330, 38);
+      }, 512, 320);
+      const modemPcb = new THREE.Mesh(makeRoundedBoxGeo(0.58, 0.42, 0.022, 0.03), new THREE.MeshStandardMaterial({ map: modemTex, roughness: 0.4 }));
+      const simcomTex = makeSilkTexture((ctx, w, h) => {
+        ctx.fillStyle = "#cbd5e1"; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = "#64748b"; ctx.lineWidth = 4; ctx.strokeRect(4, 4, w - 8, h - 8);
+        ctx.fillStyle = "#1e293b"; ctx.font = "bold 28px monospace"; ctx.fillText("SIMCom", 42, 76);
+        ctx.font = "bold 32px monospace"; ctx.fillText("A7670E", 42, 120);
+        ctx.font = "18px sans-serif"; ctx.fillText("LTE + GNSS", 42, 156);
+      }, 220, 200);
+      const simcomCan = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.2, 0.032), new THREE.MeshStandardMaterial({ map: simcomTex, metalness: 0.65, roughness: 0.28 }));
+      simcomCan.position.set(-0.06, 0.03, 0.028);
+      const simTray = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.02), shieldMetalMat); simTray.position.set(0.16, -0.07, 0.022);
+      const simCard = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.008), new THREE.MeshStandardMaterial({ color: 0xf43f5e })); simCard.position.set(0.16, -0.07, 0.033);
+      const modemUsbC = makeUsbReceptacle(0.075, 0.045, 0.032); modemUsbC.position.set(0.26, 0.1, 0.022);
+      [0.14, 0.22].forEach((ux) => {
+        const ufl = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.015, 10), brassMat);
+        ufl.rotation.x = Math.PI / 2; ufl.position.set(ux, 0.17, 0.02); modemGroup.add(ufl);
+      });
+      const auxHeader = makePinHeader(8, 1, 0.022, false); auxHeader.position.set(-0.08, -0.17, 0.02);
+      ledMaterials.modem = new THREE.MeshBasicMaterial({ color: 0x334155 });
+      const netLed = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), ledMaterials.modem); netLed.position.set(-0.22, -0.12, 0.026);
+      modemGroup.add(modemPcb, simcomCan, simTray, simCard, modemUsbC, auxHeader, netLed);
+      registerPart("modem_4g", modemGroup, [0.48, 1.15, -0.02], [0.48, -0.1, 0.6]);
+
+      // --- 10. Industrial USB-to-RS485 Bridge ---
+      const rsGroup = new THREE.Group(); rsGroup.position.set(-0.02, 1.02, -0.04);
+      const rsShell = new THREE.Mesh(makeRoundedBoxGeo(0.36, 0.2, 0.08, 0.02), new THREE.MeshStandardMaterial({ color: 0x334155, transparent: true, opacity: 0.32, roughness: 0.2 }));
+      const rsPcb = new THREE.Mesh(makeRoundedBoxGeo(0.32, 0.16, 0.018, 0.015), new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.45 }));
+      const rsTerm = makeScrewTerminal(3, 0x16a34a); rsTerm.position.set(-0.09, 0.0, 0.025);
+      const rsIc1 = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.045, 0.02), darkChipMat); rsIc1.position.set(0.04, 0.02, 0.02);
+      const rsUsb = makeUsbReceptacle(0.075, 0.075, 0.036); rsUsb.position.set(0.16, 0.0, 0.02);
+      [-0.03, 0.0, 0.03].forEach((ty) => {
+        const tvs = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.016, 0.016), darkChipMat);
+        tvs.position.set(-0.02, ty - 0.04, 0.02); rsGroup.add(tvs);
+      });
+      rsGroup.add(rsShell, rsPcb, rsTerm, rsIc1, rsUsb);
+      registerPart("rs485_iface", rsGroup, [-0.02, 1.02, -0.04], [0, -0.25, 0.55]);
+
+      // --- 11. External 4G LTE + GNSS Antennas ---
+      const antGroup = new THREE.Group(); antGroup.position.set(0.95, 1.8, 0.02);
+      const smaLte = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.1, 6), brassMat); smaLte.rotation.z = Math.PI / 2;
+      const hinge = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 12), blackPlasticMat); hinge.position.set(0.08, 0.0, 0);
+      const lteWhip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.034, 0.95, 14), blackPlasticMat); lteWhip.position.set(0.08, 0.48, 0);
+      const smaGnss = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.08, 6), brassMat); smaGnss.rotation.z = Math.PI / 2; smaGnss.position.set(0, -0.38, 0.05);
+      const gnssBase = new THREE.Mesh(makeRoundedBoxGeo(0.22, 0.055, 0.22, 0.03), blackPlasticMat); gnssBase.position.set(0.13, -0.38, 0.05);
+      antGroup.add(smaLte, hinge, lteWhip, smaGnss, gnssBase);
+      registerPart("antennas", antGroup, [0.95, 1.8, 0.02], [0.55, 0.1, 0]);
+
+      // --- 12. SHT40 (PTFE) + 6-Plate Radiation Shield ---
+      const shtGroup = new THREE.Group(); shtGroup.position.set(1.45, 0.72, 0.3);
+      const shieldPlates = new THREE.Group();
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.58, side: THREE.DoubleSide });
+      const platePts = [new THREE.Vector2(0.11, 0.015), new THREE.Vector2(0.24, 0.015), new THREE.Vector2(0.28, -0.022)];
+      const louverGeo = new THREE.LatheGeometry(platePts, 28);
+      const topPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.28, 0.035, 28), whiteMat); topPlate.position.y = 0.22;
+      shieldPlates.add(topPlate);
+      for (let i = 0; i < 5; i++) { const p = new THREE.Mesh(louverGeo, whiteMat); p.position.y = 0.15 - i * 0.068; shieldPlates.add(p); }
+      for (let r = 0; r < 3; r++) {
+        const ang = (r / 3) * Math.PI * 2;
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.42, 8), metalMat);
+        rod.position.set(Math.cos(ang) * 0.17, 0.02, Math.sin(ang) * 0.17); shieldPlates.add(rod);
+      }
+      const shtPcb = new THREE.Mesh(makeRoundedBoxGeo(0.11, 0.14, 0.018, 0.01), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 }));
+      const shtHdr = makePinHeader(4, 1, 0.02, false); shtHdr.position.set(0, -0.055, 0.01);
+      const ptfeCap = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.048, 0.026), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 })); ptfeCap.position.set(0, 0.015, 0.02);
+      shtPcb.add(shtHdr, ptfeCap);
+      shtGroup.add(shieldPlates, shtPcb);
+      explodeTargets.push({ obj: shieldPlates, base: new THREE.Vector3(0, 0, 0), delta: new THREE.Vector3(0, 0.45, 0) });
+      registerPart("sht40_shield", shtGroup, [1.45, 0.72, 0.3], [0.25, 0.05, 0.15]);
+
+      // --- 13. 7-in-1 RS-485 Soil Probe ---
+      const probeGroup = new THREE.Group(); probeGroup.position.set(0.45, -0.02, 0.75);
+      const probeBody = new THREE.Mesh(makeRoundedBoxGeo(0.32, 0.2, 0.11, 0.03), blackPlasticMat); probeBody.position.y = 0.11;
+      const probeNut = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.07, 6), metalMat); probeNut.position.set(0, 0.24, 0);
+      const tineMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.12 });
+      [-0.09, 0, 0.09].forEach((tx) => {
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.44, 12), tineMat); shaft.position.set(tx, -0.2, 0);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.06, 12), tineMat); tip.rotation.x = Math.PI; tip.position.set(tx, -0.45, 0);
+        probeGroup.add(shaft, tip);
+      });
+      probeGroup.add(probeBody, probeNut);
+      registerPart("soil_probe", probeGroup, [0.45, -0.02, 0.75], [0, 0.64, 0.2]);
+
+      // --- 14. 4G Cell Tower / Cloud Relay Beacon ---
+      const towerGroup = new THREE.Group(); towerGroup.position.set(1.95, 1.45, -0.55);
+      const tMast = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.055, 1.35, 8), metalMat); tMast.position.y = 0.35;
+      const tBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.08, 12), darkChipMat); tBase.position.y = -0.3;
+      for (let a = 0; a < 3; a++) {
+        const ang = (a / 3) * Math.PI * 2;
+        const sector = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.08), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }));
+        sector.position.set(Math.cos(ang) * 0.09, 0.95, Math.sin(ang) * 0.09); sector.rotation.y = -ang; towerGroup.add(sector);
+      }
+      ledMaterials.tower = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+      const towerBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 10), ledMaterials.tower); towerBeacon.position.y = 1.09;
+      towerGroup.add(tMast, tBase, towerBeacon);
+      registerPart("cell_relay", towerGroup, [1.95, 1.45, -0.55], null);
+
+      // --- 15. Your Laptop ---
+      const laptopGroup = new THREE.Group();
+      laptopGroup.position.set(2.7, 0.39, 0.25); laptopGroup.rotation.y = -0.38;
+      const lapBase = new THREE.Mesh(makeRoundedBoxGeo(1.18, 0.04, 0.8, 0.04), brushedAlumMat);
+      const kbTex = makeSilkTexture((ctx, w, h) => {
+        ctx.fillStyle = "#1e293b"; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "#0f172a";
+        for (let r = 0; r < 5; r++) for (let c = 0; c < 14; c++) ctx.fillRect(14 + c * 34, 14 + r * 30, 28, 22);
+        ctx.fillStyle = "#334155"; ctx.fillRect(180, 178, 150, 68);
+      }, 512, 256);
+      const lapKb = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 0.68), new THREE.MeshBasicMaterial({ map: kbTex }));
+      lapKb.rotation.x = -Math.PI / 2; lapKb.position.set(0, 0.022, 0.02);
+      const lapUsb = makeUsbReceptacle(0.03, 0.024, 0.07); lapUsb.position.set(-0.59, 0.0, 0.14);
+      const lapLidGroup = new THREE.Group(); lapLidGroup.position.set(0, 0.02, -0.38); lapLidGroup.rotation.x = -0.22;
+      const lapLidBack = new THREE.Mesh(makeRoundedBoxGeo(1.18, 0.76, 0.028, 0.04), brushedAlumMat); lapLidBack.position.set(0, 0.38, 0);
+      const lapBezel = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.72, 0.01), blackPlasticMat); lapBezel.position.set(0, 0.38, 0.012);
+      const lapScreenCanvas = document.createElement("canvas"); lapScreenCanvas.width = 512; lapScreenCanvas.height = 320;
+      const lapScreenTex = new THREE.CanvasTexture(lapScreenCanvas);
+      const lapScreenMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 0.64), new THREE.MeshBasicMaterial({ map: lapScreenTex }));
+      lapScreenMesh.position.set(0, 0.38, 0.02);
+      lapLidGroup.add(lapLidBack, lapBezel, lapScreenMesh);
+      laptopGroup.add(lapBase, lapKb, lapUsb, lapLidGroup);
+      registerPart("laptop_pc", laptopGroup, [2.7, 0.39, 0.25], null);
+
+      function updateLaptopScreen() {
+        const ctx = lapScreenCanvas.getContext("2d"), w = 512, h = 320;
+        ctx.fillStyle = "#0b1118"; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#16a34a"; ctx.fillRect(0, 0, w, 40);
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 18px sans-serif";
+        ctx.fillText("AGROVISION FastAPI :8000  |  AGRIVANTA S1 LIVE", 14, 26);
+        ctx.fillStyle = "#16202c"; ctx.fillRect(14, 52, 232, 118); ctx.fillRect(262, 52, 236, 118);
+        ctx.fillStyle = "#94a3b8"; ctx.font = "13px monospace";
+        ctx.fillText("CANOPY (SHT40 I2C)", 24, 74); ctx.fillText("ROOT SOIL (RS-485)", 272, 74);
+        ctx.fillStyle = "#38bdf8"; ctx.font = "bold 24px monospace";
+        ctx.fillText(`${state.temp.toFixed(1)}C  ${state.rh}% RH`, 24, 108);
+        ctx.fillStyle = "#22c55e";
+        ctx.fillText(`M:${state.moist}%  pH:${state.ph.toFixed(1)}`, 272, 108);
+        ctx.fillStyle = "#e2e8f0"; ctx.font = "15px monospace";
+        ctx.fillText(`DPD: ${Math.max(0, (100 - state.rh) / 5).toFixed(1)}C`, 24, 144);
+        ctx.fillText(`NPK: ${state.n}/${state.p}/${state.k}`, 272, 144);
+        ctx.fillStyle = "#16202c"; ctx.fillRect(14, 184, 484, 120);
+        ctx.fillStyle = "#f59e0b"; ctx.font = "bold 16px monospace";
+        const modeLabel = state.laptopMode === "4g" ? "LINK: 4G LTE -> Cloud Relay -> :8000" :
+          state.laptopMode === "wifi" ? "LINK: Bench Wi-Fi LAN -> :8000" :
+          "LINK: USB OTG (SSH) / USB-RS485 Scanner";
+        ctx.fillText(modeLabel, 26, 214);
+        ctx.fillStyle = "#cbd5e1"; ctx.font = "14px monospace";
+        ctx.fillText(`SQLite FIFO Queue: ${state.fifoQueued} pending | Solar: ${state.solarW}W`, 26, 246);
+        ctx.fillText(`POST /api/telemetry/ingest  ->  [HTTP 201 OK]`, 26, 278);
+        lapScreenTex.needsUpdate = true;
+      }
+
+      // ---------------------------------------------------------------------
+      // 4. Build ALL 33 Individual 3D Wires (Clickable!)
+      // ---------------------------------------------------------------------
+      const wireObjects = [];
+      const pulseActors = [];
+
+      CONNECTIONS.forEach((conn, idx) => {
+        const vecs = conn.pts.map((p) => new THREE.Vector3(...p));
+        const curve = new THREE.CatmullRomCurve3(vecs);
+        const radius = conn.group === "laptop" ? 0.015 : 0.010;
+        const geo = new THREE.TubeGeometry(curve, 26, radius, 8, false);
+        const mat = new THREE.MeshStandardMaterial({ color: conn.hex, roughness: 0.4 });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.userData = { connId: conn.id, group: conn.group, idx };
+        scene.add(mesh);
+        wireObjects.push(mesh);
+
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), new THREE.MeshBasicMaterial({ color: conn.hex }));
+        bead.visible = false;
+        scene.add(bead);
+        pulseActors.push({ bead, curve, conn, offset: (idx * 0.13) % 1 });
+      });
+
+      // ---------------------------------------------------------------------
+      // 5. Orbit Camera & Raycasting (Boards + Wires!)
+      // ---------------------------------------------------------------------
+      const orbit = {
+        target: new THREE.Vector3(0.05, 1.5, 0.05),
+        spherical: new THREE.Spherical(2.85, 1.44, 0.12),
+        desiredTarget: new THREE.Vector3(0.05, 1.5, 0.05),
+        desiredSpherical: new THREE.Spherical(2.85, 1.44, 0.12),
+        dragging: false, panning: false, moved: false, lastX: 0, lastY: 0
+      };
+
+      function updateCamera(dt) {
+        const k = Math.min(1, dt * 8);
+        orbit.target.lerp(orbit.desiredTarget, k);
+        orbit.spherical.radius += (orbit.desiredSpherical.radius - orbit.spherical.radius) * k;
+        orbit.spherical.phi += (orbit.desiredSpherical.phi - orbit.spherical.phi) * k;
+        orbit.spherical.theta += (orbit.desiredSpherical.theta - orbit.spherical.theta) * k;
+        const pos = new THREE.Vector3().setFromSpherical(orbit.spherical).add(orbit.target);
+        camera.position.copy(pos);
+        camera.lookAt(orbit.target);
+      }
+
+      function focusCamera(targetArr, offsetArr) {
+        orbit.desiredTarget.set(...targetArr);
+        orbit.desiredSpherical.setFromVector3(new THREE.Vector3(...offsetArr));
+      }
+
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+      canvas.addEventListener("pointerdown", (e) => {
+        orbit.dragging = true; orbit.panning = (e.button === 2 || e.shiftKey); orbit.moved = false;
+        orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!orbit.dragging) return;
+        const dx = e.clientX - orbit.lastX, dy = e.clientY - orbit.lastY;
+        if (Math.abs(dx) + Math.abs(dy) > 3) orbit.moved = true;
+        orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+        if (orbit.panning) {
+          const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+          const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+          const scale = orbit.desiredSpherical.radius * 0.0014;
+          orbit.desiredTarget.addScaledVector(right, -dx * scale);
+          orbit.desiredTarget.addScaledVector(up, dy * scale);
+        } else {
+          orbit.desiredSpherical.theta -= dx * 0.007;
+          orbit.desiredSpherical.phi = THREE.MathUtils.clamp(orbit.desiredSpherical.phi - dy * 0.007, 0.18, Math.PI - 0.25);
+        }
+      });
+      window.addEventListener("pointerup", (e) => {
+        if (orbit.dragging && !orbit.moved && e.target === canvas) handlePick(e.clientX, e.clientY);
+        orbit.dragging = false;
+      });
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        orbit.desiredSpherical.radius = THREE.MathUtils.clamp(orbit.desiredSpherical.radius * (1 + e.deltaY * 0.001), 0.8, 13.0);
+      }, { passive: false });
+
+      const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+      let selectedPartId = "pi_zero", activeConnId = null;
+
+      function handlePick(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        const wireHits = raycaster.intersectObjects(wireObjects.filter((w) => w.visible), false);
+        if (wireHits.length > 0 && wireHits[0].object.userData.connId) {
+          highlightConnection(wireHits[0].object.userData.connId, false);
+          return;
+        }
+        const hits = raycaster.intersectObjects(Object.values(clickableGroups), true);
+        if (hits.length > 0 && hits[0].object.userData.partId) {
+          selectPart(hits[0].object.userData.partId, false);
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // 6. UI Population, 40-Pin Header, 33 Connections & Full Sheet Modal
+      // ---------------------------------------------------------------------
+      const partGridEl = document.getElementById("part-grid");
+      const labelsLayer = document.getElementById("labels-layer");
+      partGridEl.innerHTML = "";
+      labelsLayer.innerHTML = "";
+      const labelElements = {};
+      let showLabels = true, showAllWiresMode = true;
+
+      PARTS.forEach((p) => {
+        const chip = document.createElement("button");
+        chip.className = "part-chip"; chip.dataset.id = p.id;
+        chip.textContent = p.shortName; chip.title = p.name;
+        chip.addEventListener("click", () => selectPart(p.id, true));
+        partGridEl.appendChild(chip);
+
+        const lbl = document.createElement("button");
+        lbl.className = "pin-label"; lbl.textContent = p.tag; lbl.title = p.name;
+        lbl.addEventListener("click", (ev) => { ev.stopPropagation(); selectPart(p.id, true); });
+        labelsLayer.appendChild(lbl);
+        labelElements[p.id] = lbl;
+      });
+
+      // Endpoint tags for actively traced single wire
+      const endFromEl = document.createElement("div"); endFromEl.className = "pin-label endpoint-tag"; endFromEl.style.display = "none";
+      const endToEl = document.createElement("div"); endToEl.className = "pin-label endpoint-tag"; endToEl.style.display = "none";
+      labelsLayer.appendChild(endFromEl);
+      labelsLayer.appendChild(endToEl);
+
+      const gpioBoardEl = document.getElementById("gpio-board");
+      gpioBoardEl.innerHTML = "";
+      for (let row = 0; row < 20; row++) {
+        [row * 2, row * 2 + 1].forEach((idx, col) => {
+          const [pinNum, name, kind, usage] = GPIO_40[idx];
+          const btn = document.createElement("button");
+          btn.className = "gpio-pin" + (col === 1 ? " right" : "");
+          btn.title = `Pin ${pinNum} (${name}): ${usage}`;
+          btn.innerHTML = `<span class="gpio-dot" style="background:${GPIO_COLORS[kind]}"></span><span class="gpio-num">${pinNum}</span><span class="gpio-lbl">${name}</span>`;
+          btn.addEventListener("click", () => {
+            document.querySelectorAll(".gpio-pin").forEach((g) => g.classList.toggle("active", g === btn));
+            document.getElementById("gpio-selected-badge").textContent = `Pin ${pinNum}`;
+            document.getElementById("gpio-pin-detail").innerHTML = `<b style="color:#fff">Pin ${pinNum} (${name}):</b> ${usage}`;
+            const match = CONNECTIONS.find((c) => c.from.includes(`Pin ${pinNum}`) || c.to.includes(`Pin ${pinNum}`) || c.from.includes(name.split(" ")[0]));
+            if (match) highlightConnection(match.id, true);
+          });
+          gpioBoardEl.appendChild(btn);
+        });
+      }
+
+      const connListEl = document.getElementById("conn-list");
+      let connFilter = "all";
+
+      function renderConnections() {
+        connListEl.innerHTML = "";
+        const items = CONNECTIONS.filter((c) => connFilter === "all" || c.group === connFilter);
+        document.getElementById("conn-count").textContent = `${items.length} Wires`;
+        items.forEach((c) => {
+          const row = document.createElement("button");
+          row.className = "conn-row" + (activeConnId === c.id ? " active" : "");
+          row.innerHTML = `
+            <div class="conn-top">
+              <span style="display:flex;align-items:center;gap:5px;min-width:0;">
+                <i class="conn-wire-dot" style="background:${c.color}"></i>
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">#${c.num} ${c.from} → ${c.to}</span>
+              </span>
+              <span class="conn-bus" style="color:${c.color}">${c.spec}</span>
+            </div>
+            <div class="conn-sub">${c.note}</div>
+          `;
+          row.addEventListener("click", () => highlightConnection(c.id, true));
+          connListEl.appendChild(row);
+        });
+      }
+
+      // Populate Full Wiring Sheet Modal (All 33 individual wires)
+      const sheetTbody = document.getElementById("sheet-tbody");
+      sheetTbody.innerHTML = "";
+      CONNECTIONS.forEach((c) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td style="font-family:monospace;color:var(--muted)">#${c.num}</td>
+          <td><span style="display:inline-flex;align-items:center;gap:5px;"><i class="conn-wire-dot" style="background:${c.color}"></i>${c.group.toUpperCase()}</span></td>
+          <td style="font-family:monospace;color:#fff">${c.from}</td>
+          <td style="font-family:monospace;color:#fff">${c.to}</td>
+          <td style="font-family:monospace;color:${c.color}">${c.spec}</td>
+          <td style="color:var(--muted)">${c.note}</td>
+        `;
+        tr.addEventListener("click", () => {
+          document.getElementById("sheet-modal").classList.remove("open");
+          switchRightTab("pins");
+          highlightConnection(c.id, true);
+        });
+        sheetTbody.appendChild(tr);
+      });
+
+      function applyWireVisibility() {
+        wireObjects.forEach((w, idx) => {
+          const c = CONNECTIONS[idx];
+          let vis = false;
+          if (state.wireMode === "all") {
+            if (c.group !== "laptop") vis = true;
+            else vis = showAllWiresMode || (c.id === "w30" && state.laptopMode === "4g") || (c.id === "w31" && state.laptopMode === "wifi") || (c.id === "w32" && state.laptopMode === "usb");
+          } else if (state.wireMode === "power") {
+            vis = c.group === "power";
+          } else if (state.wireMode === "data") {
+            vis = c.group === "gpio" || c.group === "sensor" || c.group === "rf";
+          } else if (state.wireMode === "laptop") {
+            vis = c.group === "laptop";
+          }
+          w.visible = vis;
+          if (!activeConnId) {
+            w.material.transparent = false; w.material.opacity = 1.0;
+            w.material.emissive.setHex(0x000000);
+          }
+        });
+      }
+
+      function highlightConnection(connId, moveCam = true) {
+        activeConnId = connId;
+        const conn = CONNECTIONS.find((c) => c.id === connId);
+        if (!conn) return;
+        renderConnections();
+        state.wireMode = "all";
+        document.querySelectorAll("[data-wire]").forEach((b) => b.classList.toggle("active", b.dataset.wire === "all"));
+        applyWireVisibility();
+
+        wireObjects.forEach((w, idx) => {
+          const isSel = CONNECTIONS[idx].id === connId;
+          if (isSel) {
+            w.visible = true; w.material.transparent = false; w.material.opacity = 1.0;
+            w.material.emissive.setHex(0x92400e);
+          } else {
+            w.material.transparent = true; w.material.opacity = 0.28;
+            w.material.emissive.setHex(0x000000);
+          }
+        });
+
+        Object.keys(clickableGroups).forEach((gid) => {
+          const hi = conn.parts.includes(gid);
+          clickableGroups[gid].traverse((obj) => {
+            if (obj.isMesh && obj.material && obj.material.emissive) obj.material.emissive.setHex(hi ? 0x14532d : 0x000000);
+          });
+        });
+
+        const traceHud = document.getElementById("wire-trace-hud");
+        traceHud.style.display = "block";
+        document.getElementById("hint-pill").style.display = "none";
+        traceHud.innerHTML = `<b>Wire #${conn.num} (${conn.spec}):</b> ${conn.from} ──▶ ${conn.to} <button id="btn-clear-trace" style="margin-left:6px;background:#1e293b;color:#fff;border:1px solid #334155;border-radius:4px;padding:1px 5px;cursor:pointer;font-size:10px;">Show All</button>`;
+        document.getElementById("btn-clear-trace").addEventListener("click", clearTrace);
+
+        if (moveCam) {
+          if (conn.group === "laptop") focusCamera([1.35, 1.25, 0.1], [2.1, 1.7, 5.8]);
+          else if (conn.parts[1] === "sht40_shield" || conn.parts[1] === "soil_probe") focusCamera([0.55, 1.05, 0.25], [1.1, 1.0, 3.1]);
+          else focusCamera([0.1, 1.55, 0.0], [0.25, 0.25, 2.35]);
+        }
+      }
+
+      function clearTrace() {
+        activeConnId = null;
+        document.getElementById("wire-trace-hud").style.display = "none";
+        document.getElementById("hint-pill").style.display = "block";
+        endFromEl.style.display = "none";
+        endToEl.style.display = "none";
+        applyWireVisibility();
+        renderConnections();
+        Object.keys(clickableGroups).forEach((gid) => {
+          clickableGroups[gid].traverse((obj) => {
+            if (obj.isMesh && obj.material && obj.material.emissive) obj.material.emissive.setHex(0x000000);
+          });
+        });
+      }
+
+      function selectPart(id, moveCam) {
+        selectedPartId = id;
+        clearTrace();
+        const part = PARTS.find((p) => p.id === id);
+        if (!part) return;
+        document.querySelectorAll(".part-chip").forEach((el) => el.classList.toggle("selected", el.dataset.id === id));
+        Object.keys(labelElements).forEach((k) => labelElements[k].classList.toggle("selected", k === id));
+        Object.keys(clickableGroups).forEach((gid) => {
+          clickableGroups[gid].traverse((obj) => {
+            if (obj.isMesh && obj.material && obj.material.emissive) obj.material.emissive.setHex(gid === id ? 0x14532d : 0x000000);
+          });
+        });
+        document.getElementById("insp-name").textContent = part.name;
+        document.getElementById("insp-meta").innerHTML = `<span class="meta-chip">${part.rail}</span><span class="meta-chip">${part.role}</span>`;
+        document.getElementById("insp-desc").textContent = part.desc;
+        document.getElementById("insp-table").innerHTML = `
+          <tr><td>Bus / Pins</td><td>${part.bus}</td></tr>
+          <tr><td>Why Chosen</td><td style="font-family:inherit;color:#cbd5e1;">${part.why}</td></tr>
+        `;
+        if (moveCam) focusCamera(part.camTarget, part.camOffset);
+      }
+
+      function updateLabels() {
+        const w = wrap.clientWidth, h = wrap.clientHeight;
+        PARTS.forEach((p) => {
+          const lbl = labelElements[p.id];
+          if (!showLabels || activeConnId) { lbl.style.display = "none"; return; }
+          const grp = clickableGroups[p.id];
+          const wp = grp ? grp.position.clone().add(new THREE.Vector3(...p.labelLocal)) : new THREE.Vector3(...p.labelLocal);
+          wp.project(camera);
+          const px = (wp.x * 0.5 + 0.5) * w, py = (-wp.y * 0.5 + 0.5) * h;
+          if (wp.z > 1 || px < 48 || px > w - 48 || py < 26 || py > h - 12 || (px < 408 && py > h - 132)) {
+            lbl.style.display = "none";
+          } else {
+            lbl.style.display = "block"; lbl.style.left = px + "px"; lbl.style.top = py + "px";
+          }
+        });
+
+        const conn = activeConnId ? CONNECTIONS.find((c) => c.id === activeConnId) : null;
+        if (conn) {
+          [[endFromEl, conn.p1, `FROM: ${conn.from}`], [endToEl, conn.p2, `TO: ${conn.to}`]].forEach(([el, posArr, txt]) => {
+            const wp = new THREE.Vector3(...posArr); wp.project(camera);
+            const px = (wp.x * 0.5 + 0.5) * w, py = (-wp.y * 0.5 + 0.5) * h;
+            if (wp.z > 1 || px < 60 || px > w - 60 || py < 48 || py > h - 16) {
+              el.style.display = "none";
+            } else {
+              el.textContent = txt; el.style.display = "block"; el.style.left = px + "px"; el.style.top = py + "px";
+            }
+          });
+        } else {
+          endFromEl.style.display = "none"; endToEl.style.display = "none";
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // 7. State, Physics, Kalman & Controls
+      // ---------------------------------------------------------------------
+      const state = {
+        explode: 0, wireMode: "all", laptopMode: "4g", playing: true, stepIdx: 2, stepTimer: 0,
+        temp: 22.5, rh: 74, moist: 52, n: 84, p: 42, k: 67, ph: 6.5, ec: 0.4,
+        noiseLevel: 1, solarW: 18, tiltDeg: 25, has4G: true, fifoQueued: 0,
+        kalmanX: 52.0, kalmanP: 1.0, rawSeries: [], filtSeries: []
+      };
+      for (let i = 0; i < 36; i++) { state.rawSeries.push(52); state.filtSeries.push(52); }
+
+      function setPhase(idx) {
+        state.stepIdx = idx;
+        const ph = PHASES[idx];
+        document.getElementById("phase-title").textContent = ph.title;
+        document.getElementById("phase-desc").textContent = ph.desc;
+        document.querySelectorAll(".step-btn").forEach((b) => b.classList.toggle("active", parseInt(b.dataset.step, 10) === idx));
+        ledMaterials.pi.color.setHex(ph.piOn ? 0x22c55e : 0x1e293b);
+        ledMaterials.witty.color.setHex(ph.piOn ? 0x38bdf8 : 0xf59e0b);
+        ledMaterials.sw1.color.setHex(ph.probeOn ? 0x22c55e : 0x334155);
+        ledMaterials.sw2.color.setHex(ph.modemOn ? 0x22c55e : 0x334155);
+        ledMaterials.modem.color.setHex(ph.modemOn ? (state.has4G ? 0x22c55e : 0xf43f5e) : 0x334155);
+        ledMaterials.mppt.color.setHex(state.solarW > 2 ? 0x22c55e : 0x64748b);
+        ledMaterials.tower.color.setHex(state.laptopMode === "4g" && state.has4G ? 0x22c55e : 0xf43f5e);
+        if (idx === 3) state.fifoQueued = Math.min(24, state.fifoQueued + 1);
+        else if (idx === 4 && (state.has4G || state.laptopMode !== "4g")) state.fifoQueued = 0;
+        document.getElementById("sqlite-badge").textContent = `FIFO: ${state.fifoQueued} queued`;
+        updateLaptopScreen();
+      }
+
+      function stepKalman() {
+        const amp = state.noiseLevel === 0 ? 0.4 : state.noiseLevel === 1 ? 3.2 : 7.5;
+        const raw = Math.max(0, Math.min(100, state.moist + (Math.random() - 0.5) * 2 * amp));
+        const Q = 0.08, R = amp * amp + 0.5, pPred = state.kalmanP + Q, K = pPred / (pPred + R);
+        state.kalmanX = state.kalmanX + K * (raw - state.kalmanX); state.kalmanP = (1 - K) * pPred;
+        state.rawSeries.push(raw); state.filtSeries.push(state.kalmanX);
+        if (state.rawSeries.length > 40) state.rawSeries.shift();
+        if (state.filtSeries.length > 40) state.filtSeries.shift();
+
+        const c = document.getElementById("kalman-canvas"), ctx = c.getContext("2d"), w = c.width, h = c.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.strokeStyle = "#233243"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, h * 0.5); ctx.lineTo(w, h * 0.5); ctx.stroke();
+        const plot = (arr, col, lw) => {
+          ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
+          arr.forEach((v, i) => { const x = (i / (arr.length - 1)) * w, y = h - 5 - (v / 100) * (h - 10); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+          ctx.stroke();
+        };
+        plot(state.rawSeries, "rgba(245,158,11,0.65)", 1.3); plot(state.filtSeries, "#22c55e", 2.2);
+        document.getElementById("kalman-readout").textContent = `${state.kalmanX.toFixed(1)}%`;
+      }
+
+      function updatePhysicsAndUI() {
+        document.getElementById("val-temp").textContent = `${state.temp.toFixed(1)} °C`;
+        document.getElementById("val-rh").textContent = `${state.rh} %`;
+        document.getElementById("val-moist").textContent = `${state.moist} %`;
+        state.p = Math.round(state.n * 0.5); state.k = Math.round(state.n * 0.8);
+        document.getElementById("val-npk").textContent = `${state.n} / ${state.p} / ${state.k}`;
+        state.ec = +(0.4 + Math.abs(state.ph - 6.5) * 0.8).toFixed(1);
+        document.getElementById("val-phec").textContent = `${state.ph.toFixed(1)} pH · ${state.ec} dS/m`;
+        document.getElementById("val-noise").textContent = ["Low", "Medium", "High"][state.noiseLevel];
+        const eff = Math.cos(THREE.MathUtils.degToRad(Math.abs(state.tiltDeg - 25)));
+        const solarActual = +(state.solarW * Math.max(0.5, eff)).toFixed(1);
+        document.getElementById("val-solar").textContent = state.solarW === 0 ? `Night · ${state.tiltDeg}°` : `${solarActual} W · ${state.tiltDeg}°`;
+
+        const dp = state.temp - ((100 - state.rh) / 5), dpd = Math.max(0, state.temp - dp);
+        const wetActive = dpd <= 2.0 || state.rh >= 88.0;
+        document.getElementById("out-dpd").textContent = `${dpd.toFixed(1)} °C`;
+        document.getElementById("out-lwd").textContent = wetActive ? "WET (Condensing)" : "DRY (Safe)";
+        document.getElementById("out-lwd").style.color = wetActive ? "var(--rose)" : "var(--accent)";
+        const netW = +(solarActual - 0.32).toFixed(1), vBatt = +(12.7 + (solarActual / 20) * 0.9).toFixed(2);
+        document.getElementById("out-pwr").textContent = `${vBatt}V · ${netW >= 0 ? "+" : ""}${netW}W`;
+        const soilLow = state.moist < 30 || state.n < 45;
+        document.getElementById("out-soil").textContent = soilLow ? "Deficit / Stress" : "Optimal";
+        document.getElementById("out-soil").style.color = soilLow ? "var(--amber)" : "var(--accent)";
+
+        const alertEl = document.getElementById("out-alert");
+        if (wetActive && state.temp >= 14 && state.temp <= 26) {
+          alertEl.className = "alert-banner alert-crit";
+          alertEl.textContent = `VIRTUAL LWD TRIGGERED (DPD ${dpd.toFixed(1)}°C <= 2.0°C): Fungal alert queued to Laptop :8000.`;
+        } else if (soilLow) {
+          alertEl.className = "alert-banner alert-warn";
+          alertEl.textContent = `STRESS DETECTED: Moisture (${state.moist}%) or Nitrogen (${state.n} mg/kg) low.`;
+        } else if (state.laptopMode === "4g" && !state.has4G) {
+          alertEl.className = "alert-banner alert-warn";
+          alertEl.textContent = `4G DEAD ZONE: Persisted to SQLite FIFO (${state.fifoQueued} queued).`;
+        } else {
+          alertEl.className = "alert-banner alert-ok";
+          alertEl.textContent = `NOMINAL: Canopy dry (DPD ${dpd.toFixed(1)}°C), NPK/pH balanced, Laptop uplink live.`;
+        }
+        document.getElementById("sqlite-badge").textContent = `FIFO: ${state.fifoQueued} queued`;
+        solarPivot.rotation.x = THREE.MathUtils.degToRad(state.tiltDeg);
+        sunLight.intensity = 0.45 + (state.solarW / 20) * 1.1;
+        updateLaptopScreen();
+      }
+
+      // Bindings
+      document.getElementById("slider-explode").addEventListener("input", (e) => {
+        state.explode = parseInt(e.target.value, 10) / 100;
+        document.getElementById("explode-val").textContent = `${e.target.value}%`;
+      });
+
+      document.querySelectorAll("[data-frame]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-frame]").forEach((b) => b.classList.toggle("active", b === btn));
+          rimGroup.visible = btn.dataset.frame === "cutaway";
+        });
+      });
+
+      document.querySelectorAll("[data-wire]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          clearTrace();
+          state.wireMode = btn.dataset.wire;
+          document.querySelectorAll("[data-wire]").forEach((b) => b.classList.toggle("active", b === btn));
+          applyWireVisibility();
+        });
+      });
+
+      document.querySelectorAll("[data-link]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.laptopMode = btn.dataset.link;
+          document.querySelectorAll("[data-link]").forEach((b) => b.classList.toggle("active", b === btn));
+          document.getElementById("laptop-mode-badge").textContent = state.laptopMode === "4g" ? "4G LTE" : state.laptopMode === "wifi" ? "Wi-Fi LAN" : "USB Setup";
+          const descMap = {
+            "4g": "<b>Field 4G Mode:</b> A7670E antenna → Cell Tower/Relay → HTTPS POST to your Laptop's FastAPI <code>:8000/api/telemetry/ingest</code>.",
+            "wifi": "<b>Bench Wi-Fi Mode:</b> Pi Zero 2 W joins your Wi-Fi router and POSTs directly to <code>http://&lt;LAPTOP_LAN_IP&gt;:8000/api/telemetry/ingest</code>.",
+            "usb": "<b>USB Setup &amp; Calibration:</b> Direct USB cable from Laptop to Pi OTG (SSH code deploy) or USB-RS485 adapter to scan 7-in-1 probe Modbus registers."
+          };
+          document.getElementById("laptop-link-desc").innerHTML = descMap[state.laptopMode];
+          applyWireVisibility(); updatePhysicsAndUI();
+        });
+      });
+
+      document.querySelectorAll("[data-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-preset]").forEach((b) => b.classList.toggle("active", b === btn));
+          const p = btn.dataset.preset;
+          if (p === "optimal") { state.temp = 24; state.rh = 68; state.moist = 52; state.n = 84; state.ph = 6.5; state.solarW = 18; state.has4G = true; state.fifoQueued = 0; }
+          if (p === "blight") { state.temp = 19.5; state.rh = 92; state.moist = 66; state.n = 110; state.ph = 6.2; state.solarW = 6; state.has4G = true; }
+          if (p === "drought") { state.temp = 36.5; state.rh = 34; state.moist = 18; state.n = 32; state.ph = 7.9; state.solarW = 20; state.has4G = true; }
+          if (p === "deadzone") { state.temp = 26; state.rh = 84; state.moist = 48; state.n = 78; state.ph = 6.6; state.solarW = 12; state.has4G = false; state.fifoQueued = 4; }
+          document.getElementById("sl-temp").value = state.temp; document.getElementById("sl-rh").value = state.rh;
+          document.getElementById("sl-moist").value = state.moist; document.getElementById("sl-n").value = state.n;
+          document.getElementById("sl-ph").value = state.ph; document.getElementById("sl-solar").value = state.solarW;
+          document.getElementById("btn-4g-link").textContent = state.has4G ? "Connected" : "Dead Zone";
+          document.getElementById("btn-4g-link").classList.toggle("active", state.has4G);
+          updatePhysicsAndUI();
+        });
+      });
+
+      [["sl-temp", "temp", parseFloat], ["sl-rh", "rh", parseInt], ["sl-moist", "moist", parseInt],
+       ["sl-n", "n", parseInt], ["sl-ph", "ph", parseFloat], ["sl-noise", "noiseLevel", parseInt],
+       ["sl-solar", "solarW", parseInt], ["sl-tilt", "tiltDeg", parseInt]
+      ].forEach(([id, key, fn]) => {
+        document.getElementById(id).addEventListener("input", (e) => { state[key] = fn(e.target.value, 10); updatePhysicsAndUI(); });
+      });
+
+      document.getElementById("btn-4g-link").addEventListener("click", () => {
+        state.has4G = !state.has4G;
+        document.getElementById("btn-4g-link").textContent = state.has4G ? "Connected" : "Dead Zone";
+        document.getElementById("btn-4g-link").classList.toggle("active", state.has4G);
+        updatePhysicsAndUI(); setPhase(state.stepIdx);
+      });
+
+      document.getElementById("btn-labels").addEventListener("click", (e) => {
+        showLabels = !showLabels; e.target.textContent = `Labels: ${showLabels ? "ON" : "OFF"}`; e.target.classList.toggle("active", showLabels);
+      });
+
+      document.getElementById("btn-pin-mode").addEventListener("click", () => {
+        switchRightTab("pins");
+        clearTrace();
+        state.wireMode = "all"; showAllWiresMode = true;
+        document.querySelectorAll("[data-wire]").forEach((b) => b.classList.toggle("active", b.dataset.wire === "all"));
+        applyWireVisibility();
+        focusCamera([0.05, 1.5, 0.05], [0.25, 0.35, 2.5]);
+      });
+
+      document.getElementById("btn-sheet-open").addEventListener("click", () => document.getElementById("sheet-modal").classList.add("open"));
+      document.getElementById("btn-sheet-close").addEventListener("click", () => document.getElementById("sheet-modal").classList.remove("open"));
+      document.getElementById("sheet-modal").addEventListener("click", (e) => { if (e.target.id === "sheet-modal") e.target.classList.remove("open"); });
+      document.getElementById("btn-sheet-print").addEventListener("click", () => window.print());
+
+      // Export / Share Handlers
+      const exportModalEl = document.getElementById("export-modal");
+      const exportStatusEl = document.getElementById("export-status");
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      document.getElementById("btn-export-open").addEventListener("click", () => {
+        exportStatusEl.textContent = "";
+        exportModalEl.classList.add("open");
+      });
+      document.getElementById("btn-export-close").addEventListener("click", () => exportModalEl.classList.remove("open"));
+      exportModalEl.addEventListener("click", (e) => { if (e.target.id === "export-modal") e.target.classList.remove("open"); });
+
+      document.getElementById("btn-exp-png").addEventListener("click", () => {
+        renderer.render(scene, camera);
+        const out = document.createElement("canvas");
+        out.width = canvas.width; out.height = canvas.height;
+        const ctx = out.getContext("2d");
+        ctx.fillStyle = "#080d12"; ctx.fillRect(0, 0, out.width, out.height);
+        ctx.drawImage(canvas, 0, 0);
+        ctx.fillStyle = "rgba(15, 22, 31, 0.86)";
+        ctx.fillRect(14, 14, 460, 46);
+        ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 2; ctx.strokeRect(14, 14, 460, 46);
+        ctx.fillStyle = "#f8fafc"; ctx.font = "bold 15px sans-serif";
+        ctx.fillText("AGRIVANTA S1 (Option B) — 3D Hardware Snapshot", 26, 34);
+        ctx.fillStyle = "#93a4b7"; ctx.font = "12px monospace";
+        ctx.fillText(`Laptop Link: ${state.laptopMode.toUpperCase()} | Temp ${state.temp}C | RH ${state.rh}% | Moist ${state.moist}%`, 26, 51);
+        out.toBlob((blob) => {
+          if (blob) {
+            triggerDownload(blob, "AGRIVANTA_S1_3D_Snapshot.png");
+            exportStatusEl.textContent = "Saved AGRIVANTA_S1_3D_Snapshot.png!";
+          }
+        }, "image/png");
+      });
+
+      document.getElementById("btn-exp-csv").addEventListener("click", () => {
+        const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
+        const rows = [["#", "Group", "From", "To", "Spec", "Note"].map(esc).join(",")];
+        CONNECTIONS.forEach((c) => {
+          rows.push([c.num, c.group.toUpperCase(), c.from, c.to, c.spec, c.note].map(esc).join(","));
+        });
+        triggerDownload(new Blob([rows.join("\r\n")], { type: "text/csv;charset=utf-8" }), "AGRIVANTA_S1_33_Connections.csv");
+        exportStatusEl.textContent = "Saved AGRIVANTA_S1_33_Connections.csv!";
+      });
+
+      document.getElementById("btn-exp-pdf").addEventListener("click", () => {
+        exportModalEl.classList.remove("open");
+        document.getElementById("sheet-modal").classList.add("open");
+        setTimeout(() => window.print(), 120);
+      });
+
+      document.getElementById("btn-exp-html").addEventListener("click", async () => {
+        try {
+          exportStatusEl.textContent = "Building standalone single-file HTML...";
+          const threeEl = document.getElementById("three-script");
+          let threeSource = threeEl && threeEl.dataset.inline === "1" ? threeEl.textContent : "";
+          if (!threeSource && threeEl && threeEl.getAttribute("src")) {
+            const resp = await fetch(threeEl.getAttribute("src"));
+            if (!resp.ok) throw new Error("Fetch failed");
+            threeSource = await resp.text();
+          }
+          if (!threeSource) throw new Error("Three.js source unavailable in file:// mode");
+
+          exportModalEl.classList.remove("open");
+          document.getElementById("sheet-modal").classList.remove("open");
+          const clone = document.documentElement.cloneNode(true);
+          const cloneThree = clone.querySelector("#three-script");
+          if (cloneThree) {
+            cloneThree.removeAttribute("src");
+            cloneThree.setAttribute("data-inline", "1");
+            cloneThree.textContent = threeSource;
+          }
+          const cloneCanvas = clone.querySelector("#three-canvas");
+          if (cloneCanvas) { cloneCanvas.removeAttribute("width"); cloneCanvas.removeAttribute("height"); cloneCanvas.removeAttribute("style"); }
+          ["#part-grid", "#labels-layer", "#gpio-board", "#conn-list", "#sheet-tbody"].forEach((sel) => {
+            const el = clone.querySelector(sel);
+            if (el) el.innerHTML = "";
+          });
+          const html = "<!DOCTYPE html>\n" + clone.outerHTML;
+          triggerDownload(new Blob([html], { type: "text/html;charset=utf-8" }), "AGRIVANTA_S1_3D_Lab_Portable.html");
+          exportModalEl.classList.add("open");
+          exportStatusEl.textContent = "Downloaded AGRIVANTA_S1_3D_Lab_Portable.html (100% standalone)!";
+        } catch (err) {
+          exportStatusEl.style.color = "#f59e0b";
+          exportStatusEl.textContent = "Use the pre-built AGRIVANTA_S1_3D_Lab_Portable.html file in prototype_hardware/ to share directly.";
+        }
+      });
+
+      function switchRightTab(tabName) {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.rtab === tabName));
+        document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === `rtab-${tabName}`));
+      }
+      document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => switchRightTab(b.dataset.rtab)));
+
+      document.querySelectorAll("[data-cfilter]").forEach((b) => {
+        b.addEventListener("click", () => {
+          connFilter = b.dataset.cfilter;
+          document.querySelectorAll("[data-cfilter]").forEach((x) => x.classList.toggle("active", x === b));
+          renderConnections();
+        });
+      });
+
+      document.getElementById("btn-cycle-play").addEventListener("click", (e) => { state.playing = !state.playing; e.target.textContent = state.playing ? "Pause" : "Play"; });
+      document.querySelectorAll(".step-btn").forEach((btn) => {
+        btn.addEventListener("click", () => { state.playing = false; document.getElementById("btn-cycle-play").textContent = "Play"; setPhase(parseInt(btn.dataset.step, 10)); });
+      });
+
+      // Camera Presets
+      document.getElementById("btn-cam-full").addEventListener("click", () => focusCamera([1.35, 1.25, 0.1], [2.3, 1.9, 6.2]));
+      document.getElementById("btn-cam-box").addEventListener("click", () => focusCamera([0.05, 1.5, 0.05], [0.25, 0.35, 2.5]));
+      document.getElementById("btn-cam-pi").addEventListener("click", () => focusCamera([0.48, 1.88, 0.02], [0.85, 0.42, 1.18]));
+      document.getElementById("btn-cam-laptop").addEventListener("click", () => focusCamera([1.55, 1.15, 0.05], [1.95, 1.65, 5.7]));
+      document.getElementById("btn-cam-soil").addEventListener("click", () => focusCamera([0.85, 0.28, 0.55], [1.7, 0.85, 2.1]));
+
+      function onResize() {
+        const w = wrap.clientWidth, h = wrap.clientHeight;
+        camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h);
+      }
+      window.addEventListener("resize", onResize);
+      onResize();
+
+      renderConnections();
+      applyWireVisibility();
+      setPhase(2);
+      updatePhysicsAndUI();
+
+      // ---------------------------------------------------------------------
+      // 8. Animation Loop
+      // ---------------------------------------------------------------------
+      let prevTime = performance.now(), kalmanTick = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.max(0, Math.min(0.05, (now - prevTime) / 1000));
+        prevTime = now;
+
+        explodeTargets.forEach((item) => {
+          const target = item.base.clone().addScaledVector(item.delta, state.explode);
+          item.obj.position.lerp(target, Math.min(1, dt * 8));
+        });
+
+        if (state.playing) {
+          state.stepTimer += dt;
+          if (state.stepTimer >= 3.5) { state.stepTimer = 0; setPhase((state.stepIdx + 1) % PHASES.length); }
+        }
+
+        kalmanTick += dt;
+        if (kalmanTick >= 0.28) { kalmanTick = 0; stepKalman(); }
+
+        const curBus = PHASES[state.stepIdx].activeBus;
+        pulseActors.forEach((pa, idx) => {
+          const wVis = wireObjects[idx].visible;
+          const c = pa.conn;
+          const activeByTrace = activeConnId === c.id;
+          const activeByCycle = state.explode < 0.15 && (
+            (c.group === "power" && (curBus === "solar" || curBus === "sense" || curBus === "lte")) ||
+            (c.group === "sensor" && curBus === "sense") ||
+            (c.group === "gpio" && (curBus === "sense" || curBus === "lte" || curBus === "halt")) ||
+            (c.id === "w30" && state.laptopMode === "4g" && state.has4G && curBus === "lte") ||
+            (c.id === "w31" && state.laptopMode === "wifi" && curBus === "lte") ||
+            (c.id === "w32" && state.laptopMode === "usb" && curBus === "sense")
+          );
+          const isActive = wVis && (activeByTrace || (!activeConnId && activeByCycle));
+          pa.bead.visible = isActive;
+          if (isActive) {
+            pa.offset = (((pa.offset + dt * 0.55) % 1) + 1) % 1;
+            pa.curve.getPointAt(pa.offset, pa.bead.position);
+          }
+        });
+
+        updateCamera(dt);
+        renderer.render(scene, camera);
+        updateLabels();
+      }
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+Crop,Govt_MSP_Per_Quintal_INR,Current_Mandi_Price_INR,Price_Trend,Demand_Forecast
+Rice,2075.0,2134.0,Stable,Moderate
+Maize,4594.0,4855.0,Stable,High
+Chickpea,4486.0,5750.0,Upward,Moderate
+Kidneybeans,7710.0,9890.0,Upward,High
+Pigeonpeas,5973.0,6515.0,Stable,High
+Mothbeans,6966.0,6068.0,Downward,Low
+Mungbean,4500.0,5402.0,Upward,Moderate
+Blackgram,7318.0,8783.0,Upward,Moderate
+Lentil,1933.0,2194.0,Upward,High
+Pomegranate,6293.0,7122.0,Upward,Moderate
+Banana,1771.0,1588.0,Downward,Moderate
+Mango,1969.0,1751.0,Downward,High
+Grapes,7717.0,9690.0,Upward,High
+Watermelon,3427.0,3572.0,Stable,Moderate
+Muskmelon,5799.0,5520.0,Stable,High
+Apple,11476.0,13922.0,Upward,Moderate
+Orange,3223.0,2777.0,Downward,High
+Papaya,7791.0,7888.0,Stable,Moderate
+Coconut,5560.0,5894.0,Stable,High
+Cotton,6214.0,7384.0,Upward,Moderate
+Jute,5685.0,6490.0,Upward,High
+Coffee,14685.0,18933.0,Upward,High
+Wheat,2490.0,2941.0,Upward,Moderate
+Sugarcane,6362.0,8248.0,Upward,Moderate
+Mustard,2333.0,2417.0,Stable,Low
+Potato,2960.0,3122.0,Stable,High
+Tea,9394.0,11152.0,Upward,Low
+Barley,3065.0,2810.0,Downward,High
+Soybean,7265.0,8756.0,Upward,High
+Sunflower,6804.0,9007.0,Upward,Moderate
+Tomato,7473.0,7389.0,Stable,Moderate
+Onion,4494.0,5901.0,Upward,Moderate
+Sorghum,6547.0,7928.0,Upward,High
+Pearl Millet,5043.0,7018.0,Upward,Low
+Finger Millet,1781.0,1675.0,Downward,High
+Oats,6219.0,8083.0,Upward,High
+Quinoa,4788.0,6284.0,Upward,Moderate
+Groundnut,5025.0,5903.0,Upward,Moderate
+Sesame,3434.0,3986.0,Upward,Moderate
+Safflower,7177.0,8612.0,Upward,Moderate
+Castor,2540.0,2804.0,Upward,High
+Linseed,3103.0,3877.0,Upward,Low
+Canola,2145.0,2297.0,Stable,Moderate
+Cowpea,2826.0,3265.0,Upward,Moderate
+Horse Gram,5504.0,5248.0,Stable,High
+Fava Beans,6595.0,7616.0,Upward,High
+Snow Peas,6446.0,5604.0,Downward,Moderate
+Cabbage,2816.0,3877.0,Upward,High
+Cauliflower,3625.0,3378.0,Downward,High
+Broccoli,7198.0,10063.0,Upward,High
+Spinach,4416.0,5507.0,Upward,Moderate
+Lettuce,5355.0,5705.0,Stable,High
+Carrot,6022.0,5129.0,Downward,Moderate
+Radish,3811.0,4904.0,Upward,High
+Beetroot,5323.0,5933.0,Upward,Moderate
+Turnip,1922.0,2247.0,Upward,Moderate
+Eggplant,5144.0,6080.0,Upward,Moderate
+Capsicum,6732.0,6721.0,Stable,Moderate
+Chili,4739.0,4229.0,Downward,High
+Cucumber,3673.0,4708.0,Upward,Moderate
+Pumpkin,6626.0,7517.0,Upward,High
+Bottle Gourd,2458.0,2533.0,Stable,High
+Bitter Gourd,2076.0,2016.0,Stable,Moderate
+Ridge Gourd,6282.0,8789.0,Upward,Low
+Sponge Gourd,5677.0,6141.0,Stable,Moderate
+Ash Gourd,6607.0,6046.0,Downward,High
+Okra,6959.0,7384.0,Stable,Moderate
+Sweet Potato,5321.0,5063.0,Stable,High
+Yam,3674.0,3176.0,Downward,High
+Taro,6906.0,6907.0,Stable,Moderate
+Garlic,3442.0,4706.0,Upward,High
+Ginger,4293.0,5710.0,Upward,Moderate
+Turmeric,2710.0,3500.0,Upward,High
+Coriander,4639.0,4284.0,Downward,High
+Cumin,6232.0,6999.0,Upward,High
+Fennel,6242.0,7934.0,Upward,High
+Fenugreek,5466.0,5053.0,Downward,Moderate
+Black Pepper,5770.0,7940.0,Upward,High
+Cardamom,32853.0,33024.0,Stable,High
+Clove,42349.0,57105.0,Upward,High
+Nutmeg,43597.0,55267.0,Upward,High
+Vanilla,68836.0,60985.0,Downward,High
+Cocoa,5336.0,4719.0,Downward,Low
+Rubber,6392.0,7305.0,Upward,High
+Cashew,15210.0,20456.0,Upward,High
+Arecanut,5815.0,8024.0,Upward,Moderate
+Pineapple,7589.0,6669.0,Downward,High
+Guava,3191.0,3995.0,Upward,Low
+Litchi,3167.0,3831.0,Upward,High
+Jackfruit,5175.0,5719.0,Upward,Low
+Custard Apple,5455.0,5685.0,Stable,High
+Sapota,2483.0,2418.0,Stable,High
+Strawberry,7029.0,8144.0,Upward,Moderate
+Plum,2246.0,2972.0,Upward,Moderate
+Peach,1940.0,2404.0,Upward,Moderate
+Pear,2031.0,2238.0,Upward,High
+Cherry,2578.0,3532.0,Upward,Moderate
+Apricot,5849.0,6459.0,Upward,High
+Almond,19765.0,22730.0,Upward,High
+Walnut,17688.0,22880.0,Upward,High
+Pistachio,10779.0,13824.0,Upward,High
+Lemon,3181.0,2992.0,Downward,High
+Lime,6419.0,7290.0,Upward,High
+Grapefruit,7206.0,9611.0,Upward,Moderate

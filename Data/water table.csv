@@ -1,0 +1,442 @@
+State,Block,Water_Table_Depth_Meters,Depletion_Status
+West Bengal,Kalna - I Block,5.9,Safe
+West Bengal,Kalna - II Block,8.4,Safe
+West Bengal,Purbasthali - I Block,14.8,Semi-Critical
+West Bengal,Purbasthali - II Block,12.3,Semi-Critical
+West Bengal,Katwa - I Block,3.3,Safe
+West Bengal,Katwa - II Block,3.8,Safe
+West Bengal,Ketugram - I Block,8.6,Safe
+West Bengal,Ketugram - II Block,13.9,Semi-Critical
+West Bengal,Mongolkote Block,9.5,Safe
+West Bengal,Galsi - I Block,9.0,Safe
+West Bengal,Galsi - II Block,4.3,Safe
+West Bengal,Khandaghosh Block,10.9,Safe
+West Bengal,Raina - I Block,12.9,Semi-Critical
+West Bengal,Raina - II Block,7.6,Safe
+West Bengal,Jamalpur Block,12.3,Semi-Critical
+West Bengal,Memary - I Block,14.6,Semi-Critical
+West Bengal,Memary - II Block,5.4,Safe
+West Bengal,Manteswar Block,9.3,Safe
+West Bengal,Bhatar Block,6.4,Safe
+West Bengal,Burdwan - I Block,12.5,Semi-Critical
+West Bengal,Burdwan - II Block,9.9,Safe
+West Bengal,Ausgram - I Block,10.6,Safe
+West Bengal,Ausgram - II Block,12.6,Semi-Critical
+West Bengal,Kanksa Block,7.8,Safe
+West Bengal,DurgapurÃ¢â‚¬â€œFaridpur Block,14.0,Semi-Critical
+West Bengal,Andal Block,9.4,Safe
+West Bengal,Pandabeswar Block,4.9,Safe
+West Bengal,Jamuria Block,11.4,Safe
+West Bengal,Raniganj Block,12.5,Semi-Critical
+West Bengal,Barabani Block,6.8,Safe
+West Bengal,Salanpur Block,13.3,Semi-Critical
+West Bengal,Durgapur Municipality Corporation,13.9,Semi-Critical
+West Bengal,Asansol Municipality Corporation,6.3,Safe
+West Bengal,Kalna Muicipality,14.8,Semi-Critical
+West Bengal,Katwa Muicipality,4.7,Safe
+West Bengal,Dainhat Muicipality,5.4,Safe
+West Bengal,Barddhaman Muicipality,5.2,Safe
+West Bengal,Memari Muicipality,13.7,Semi-Critical
+West Bengal,Guskara Muicipality,10.9,Safe
+West Bengal,Murarai - I,4.8,Safe
+West Bengal,Murarai - II,8.3,Safe
+West Bengal,Nalhati Municipality,10.4,Safe
+West Bengal,Nalhati - I,4.0,Safe
+West Bengal,Nalhati - II,13.6,Semi-Critical
+West Bengal,Rampurhat Municipality,12.6,Semi-Critical
+West Bengal,Rampurhat - I,9.1,Safe
+West Bengal,Rampurhat - II,14.6,Semi-Critical
+West Bengal,Mahammad Bazar,8.0,Safe
+West Bengal,Mayureswar - I,14.8,Semi-Critical
+West Bengal,Mayursewar - II,11.0,Safe
+West Bengal,Sainthya Municipality,10.6,Safe
+West Bengal,Sainthia,5.0,Safe
+West Bengal,Suri Municipality,13.6,Semi-Critical
+West Bengal,Suri - I,8.1,Safe
+West Bengal,Suri - II,4.9,Safe
+West Bengal,Labpur,3.2,Safe
+West Bengal,Nanoor,9.7,Safe
+West Bengal,Bolpur Municipality,9.3,Safe
+West Bengal,Bolpur - Shriniketan,11.6,Safe
+West Bengal,Illam Bazar,13.7,Semi-Critical
+West Bengal,Rajnagar,4.0,Safe
+West Bengal,Dubrajpur Municipality,11.8,Safe
+West Bengal,Dubrajpur,5.2,Safe
+West Bengal,Khowrasol,13.3,Semi-Critical
+West Bengal,Bankura-I,12.8,Semi-Critical
+West Bengal,Bankura-II,9.5,Safe
+West Bengal,Chhatna,11.5,Safe
+West Bengal,Saltora,6.8,Safe
+West Bengal,Mejia,8.7,Safe
+West Bengal,Gangajalghati,12.9,Semi-Critical
+West Bengal,Khatra,8.5,Safe
+West Bengal,Hirbandh,7.3,Safe
+West Bengal,Ranibandh,8.9,Safe
+West Bengal,Raipur,12.9,Semi-Critical
+West Bengal,Sarenga,7.0,Safe
+West Bengal,Simlapal,5.1,Safe
+West Bengal,Taldangra,11.5,Safe
+West Bengal,Indpur,12.9,Semi-Critical
+West Bengal,Onda,4.2,Safe
+West Bengal,Bishnupur,5.9,Safe
+West Bengal,Joypur,4.7,Safe
+West Bengal,Kotulpur,7.2,Safe
+West Bengal,Sonamukhi,8.4,Safe
+West Bengal,Patrasayer,12.0,Safe
+West Bengal,Indas,10.8,Safe
+West Bengal,Purulia-I,10.5,Safe
+West Bengal,Purulia-II,7.2,Safe
+West Bengal,Hura,13.1,Semi-Critical
+West Bengal,Puncha,8.7,Safe
+West Bengal,Arsha,14.7,Semi-Critical
+West Bengal,Jhalda-I,10.6,Safe
+West Bengal,Jhalda-II,4.5,Safe
+West Bengal,Joypur,11.1,Safe
+West Bengal,Baghmundi,6.9,Safe
+West Bengal,Balarampur,11.2,Safe
+West Bengal,Barabazar,3.8,Safe
+West Bengal,Manbazar-I,5.1,Safe
+West Bengal,Manbazar-II,13.3,Semi-Critical
+West Bengal,Bandwan,5.7,Safe
+West Bengal,Raghunathpur-I,13.0,Semi-Critical
+West Bengal,Raghunathpur-II,6.4,Safe
+West Bengal,Neturia,10.7,Safe
+West Bengal,Santuri,11.3,Safe
+West Bengal,Para,9.2,Safe
+West Bengal,Kashipur,6.7,Safe
+West Bengal,Midnapore Sadar,5.6,Safe
+West Bengal,Garhbeta-I,3.4,Safe
+West Bengal,Garhbeta-II,6.6,Safe
+West Bengal,Garhbeta-III,10.8,Safe
+West Bengal,Salboni,14.3,Semi-Critical
+West Bengal,Keshpur,13.5,Semi-Critical
+West Bengal,Ghatal,12.2,Semi-Critical
+West Bengal,Chandrakona-I,12.5,Semi-Critical
+West Bengal,Chandrakona-II,11.0,Safe
+West Bengal,Daspur-I,6.1,Safe
+West Bengal,Daspur-II,13.9,Semi-Critical
+West Bengal,Kharagpur-I,11.0,Safe
+West Bengal,Kharagpur-II,9.7,Safe
+West Bengal,Debra,4.3,Safe
+West Bengal,Pingla,8.4,Safe
+West Bengal,Keshiary,8.5,Safe
+West Bengal,Dantan-I,13.4,Semi-Critical
+West Bengal,Dantan-II,9.6,Safe
+West Bengal,Narayangarh,7.6,Safe
+West Bengal,Mohanpur,14.7,Semi-Critical
+West Bengal,Sabang,4.3,Safe
+West Bengal,Tamluk,8.1,Safe
+West Bengal,Sahid Matangini,3.5,Safe
+West Bengal,Panskura,11.9,Safe
+West Bengal,Kolaghat,14.0,Semi-Critical
+West Bengal,Moyna,6.4,Safe
+West Bengal,Nandakumar,13.3,Semi-Critical
+West Bengal,Chandipur,6.5,Safe
+West Bengal,Mahisadal,13.9,Semi-Critical
+West Bengal,Nandigram-I,12.0,Safe
+West Bengal,Nandigram-II,12.7,Semi-Critical
+West Bengal,Sutahata,3.2,Safe
+West Bengal,Haldia,14.6,Semi-Critical
+West Bengal,Contai-I,11.7,Safe
+West Bengal,Contai-II,6.7,Safe
+West Bengal,Contai-III,13.0,Semi-Critical
+West Bengal,Khejuri-I,6.4,Safe
+West Bengal,Khejuri-II,13.5,Semi-Critical
+West Bengal,Bhagawanpur-I,4.4,Safe
+West Bengal,Bhagawanpur-II,11.4,Safe
+West Bengal,Ramnagar-I,9.5,Safe
+West Bengal,Ramnagar-II,4.2,Safe
+West Bengal,Egra-I,5.9,Safe
+West Bengal,Egra-II,3.1,Safe
+West Bengal,Patashpur-I,8.6,Safe
+West Bengal,Patashpur-II,6.6,Safe
+West Bengal,Chinsurah-Mogra,10.2,Safe
+West Bengal,Balagarh,6.6,Safe
+West Bengal,Pandua,6.6,Safe
+West Bengal,Dhaniakhali,11.9,Safe
+West Bengal,Polba-Dadpur,3.6,Safe
+West Bengal,Chanditala-I,13.8,Semi-Critical
+West Bengal,Chanditala-II,13.2,Semi-Critical
+West Bengal,Jangipara,11.0,Safe
+West Bengal,Sreerampur-Uttarpara,10.1,Safe
+West Bengal,Singur,13.7,Semi-Critical
+West Bengal,Haripal,5.2,Safe
+West Bengal,Tarakeswar,3.9,Safe
+West Bengal,Pursurah,5.9,Safe
+West Bengal,Arambagh,12.5,Semi-Critical
+West Bengal,Goghat-I,3.4,Safe
+West Bengal,Goghat-II,10.0,Safe
+West Bengal,Khanakul-I,14.9,Semi-Critical
+West Bengal,Khanakul-II,13.3,Semi-Critical
+West Bengal,Domjur,9.3,Safe
+West Bengal,Jagatballavpur,3.8,Safe
+West Bengal,Panchla,13.0,Semi-Critical
+West Bengal,Sankrail,10.2,Safe
+West Bengal,Jagatballavpur,4.4,Safe
+West Bengal,Amta-I,4.1,Safe
+West Bengal,Amta-II,13.9,Semi-Critical
+West Bengal,Udaynarayanpur,11.0,Safe
+West Bengal,Bagnan-I,13.0,Semi-Critical
+West Bengal,Bagnan-II,13.5,Semi-Critical
+West Bengal,Shyampur-I,9.9,Safe
+West Bengal,Shyampur-II,9.2,Safe
+West Bengal,Uluberia-I,8.2,Safe
+West Bengal,Uluberia-II,6.8,Safe
+West Bengal,Krishnanagar-I,8.2,Safe
+West Bengal,Krishnanagar-II,12.3,Semi-Critical
+West Bengal,Kaliganj,10.2,Safe
+West Bengal,Nakashipara,13.7,Semi-Critical
+West Bengal,Chapra,8.3,Safe
+West Bengal,Krishnaganj,10.3,Safe
+West Bengal,Tehatta-I,10.6,Safe
+West Bengal,Tehatta-II,10.1,Safe
+West Bengal,Karimpur-I,11.4,Safe
+West Bengal,Karimpur-II,5.8,Safe
+West Bengal,Ranaghat-I,9.1,Safe
+West Bengal,Ranaghat-II,4.3,Safe
+West Bengal,Hanskhali,7.6,Safe
+West Bengal,Santipur,8.9,Safe
+West Bengal,Kalyani,10.8,Safe
+West Bengal,Chakdaha,14.4,Semi-Critical
+West Bengal,Haringhata,10.2,Safe
+West Bengal,Berhampore,11.9,Safe
+West Bengal,Beldanga-I,9.1,Safe
+West Bengal,Beldanga-II,10.6,Safe
+West Bengal,Hariharpara,3.9,Safe
+West Bengal,Naoda,6.1,Safe
+West Bengal,Jalangi,7.3,Safe
+West Bengal,Domkal,8.7,Safe
+West Bengal,Raninagar-I,3.5,Safe
+West Bengal,Raninagar-II,4.7,Safe
+West Bengal,Murshidabad-Jiaganj,6.3,Safe
+West Bengal,Bhagawangola-I,14.7,Semi-Critical
+West Bengal,Bhagawangola-II,7.0,Safe
+West Bengal,Lalgola,8.8,Safe
+West Bengal,Nabagram,5.4,Safe
+West Bengal,Khargram,10.3,Safe
+West Bengal,Burwan,6.4,Safe
+West Bengal,Kandi,5.5,Safe
+West Bengal,Bharatpur-I,9.2,Safe
+West Bengal,Bharatpur-II,3.1,Safe
+West Bengal,Farakka,3.1,Safe
+West Bengal,Samserganj,5.6,Safe
+West Bengal,Suti-I,3.4,Safe
+West Bengal,Suti-II,4.3,Safe
+West Bengal,Raghunathganj-I,7.1,Safe
+West Bengal,Raghunathganj-II,12.6,Semi-Critical
+West Bengal,Sagardighi,9.9,Safe
+West Bengal,English Bazar,9.2,Safe
+West Bengal,Old Malda,6.5,Safe
+West Bengal,Habibpur,14.2,Semi-Critical
+West Bengal,Gazole,7.8,Safe
+West Bengal,Bamamgola,4.0,Safe
+West Bengal,Ratua-I,10.4,Safe
+West Bengal,Ratua-II,4.4,Safe
+West Bengal,Manikchak,7.1,Safe
+West Bengal,Chanchal-I,9.1,Safe
+West Bengal,Chanchal-II,13.5,Semi-Critical
+West Bengal,Harishchandrapur-I,8.9,Safe
+West Bengal,Harishchandrapur-II,11.4,Safe
+West Bengal,Kaliachak-I,14.9,Semi-Critical
+West Bengal,Kaliachak-II,4.6,Safe
+West Bengal,Kaliachak-III,6.3,Safe
+West Bengal,Balurghat,7.7,Safe
+West Bengal,Hili,8.1,Safe
+West Bengal,Kumarganj,7.9,Safe
+West Bengal,Tapan,13.9,Semi-Critical
+West Bengal,Gangarampur,11.6,Safe
+West Bengal,Banshihari,10.3,Safe
+West Bengal,Kushmandi,6.7,Safe
+West Bengal,Harirampur,12.9,Semi-Critical
+West Bengal,Raiganj,14.5,Semi-Critical
+West Bengal,Hemtabad,12.9,Semi-Critical
+West Bengal,Kaliyaganj,3.0,Safe
+West Bengal,Itahar,10.6,Safe
+West Bengal,Islampur,3.6,Safe
+West Bengal,Chopra,6.1,Safe
+West Bengal,Goalpokhar-I,3.7,Safe
+West Bengal,Goalpokhar-II,10.2,Safe
+West Bengal,Karandighi,11.2,Safe
+West Bengal,Darjeeling Pulbazar,4.4,Safe
+West Bengal,Rangli Rangliot,7.6,Safe
+West Bengal,Jorebunglow Sukiapokhri,8.5,Safe
+West Bengal,Mirik,7.4,Safe
+West Bengal,Kurseong,4.5,Safe
+West Bengal,Matigara,8.0,Safe
+West Bengal,Naxalbari,12.0,Safe
+West Bengal,Phansidewa,3.9,Safe
+West Bengal,Kharibari,4.0,Safe
+West Bengal,Jalpaiguri,7.3,Safe
+West Bengal,Maynaguri,14.3,Semi-Critical
+West Bengal,Dhupguri,11.0,Safe
+West Bengal,Rajganj,11.1,Safe
+West Bengal,Mal,7.3,Safe
+West Bengal,Matiali,10.1,Safe
+West Bengal,Nagrakata,3.1,Safe
+West Bengal,Alipurduar-I,10.6,Safe
+West Bengal,Alipurduar-II,14.0,Semi-Critical
+West Bengal,Falakata,10.4,Safe
+West Bengal,Kalchini,13.5,Semi-Critical
+West Bengal,Kumargram,11.7,Safe
+West Bengal,Madarihat-Birpara,4.4,Safe
+West Bengal,Cooch Behar-I,13.8,Semi-Critical
+West Bengal,Cooch Behar-II,3.8,Safe
+West Bengal,Tufanganj-I,9.4,Safe
+West Bengal,Tufanganj-II,4.7,Safe
+West Bengal,Dinhata-I,3.1,Safe
+West Bengal,Dinhata-II,8.1,Safe
+West Bengal,Mathabhanga-I,6.5,Safe
+West Bengal,Mathabhanga-II,8.8,Safe
+West Bengal,Sitalkuchi,9.9,Safe
+West Bengal,Satai,3.5,Safe
+West Bengal,Mekliganj,4.5,Safe
+West Bengal,Haldibari,9.7,Safe
+Punjab,Kharar,25.3,Critical
+Punjab,Majri,36.9,Over-Exploited
+Punjab,Derabassi,34.6,Over-Exploited
+Punjab,Mohali Municipality,40.4,Over-Exploited
+Punjab,Ludhiana-I,35.8,Over-Exploited
+Punjab,Ludhiana-II,27.9,Critical
+Punjab,Jagraon,35.2,Over-Exploited
+Punjab,Khanna,23.3,Critical
+Punjab,Samrala,24.2,Critical
+Punjab,Dehlon,38.7,Over-Exploited
+Punjab,Doraha,28.4,Critical
+Punjab,Machhiwara,39.0,Over-Exploited
+Punjab,Pakhowal,39.7,Over-Exploited
+Punjab,Raikot,40.7,Over-Exploited
+Punjab,Sidhwan Bet,42.5,Over-Exploited
+Punjab,Ajnala,27.9,Critical
+Punjab,Attari,24.6,Critical
+Punjab,Chogawan,32.5,Over-Exploited
+Punjab,Harsha Chhina,26.1,Critical
+Punjab,Jandiala Guru,33.0,Over-Exploited
+Punjab,Majitha,36.2,Over-Exploited
+Punjab,Rayya,35.7,Over-Exploited
+Punjab,Tarsikka,26.2,Critical
+Punjab,Verka,20.0,Semi-Critical
+Punjab,Barnala,27.9,Critical
+Punjab,Mehal Kalan,19.3,Semi-Critical
+Punjab,Sehna,41.7,Over-Exploited
+Punjab,Bathinda,25.4,Critical
+Punjab,Bhagta Bhaika,19.6,Semi-Critical
+Punjab,Goniana,15.8,Semi-Critical
+Punjab,Maur,34.4,Over-Exploited
+Punjab,Nathana,34.1,Over-Exploited
+Punjab,Rampura Phul,25.2,Critical
+Punjab,Sangat,17.2,Semi-Critical
+Punjab,Talwandi Sabo,27.3,Critical
+Punjab,Faridkot,24.3,Critical
+Punjab,Kotkapura,35.3,Over-Exploited
+Punjab,Jaitu,33.2,Over-Exploited
+Punjab,Amloh,25.9,Critical
+Punjab,Bassi Pathana,21.5,Critical
+Punjab,Fatehgarh Sahib,44.6,Over-Exploited
+Punjab,Khamanon,28.6,Critical
+Punjab,Khera,35.6,Over-Exploited
+Punjab,Abohar,19.2,Semi-Critical
+Punjab,Arniwala Sheikh Subhan,29.6,Critical
+Punjab,Fazilka,15.8,Semi-Critical
+Punjab,Jalalabad,30.2,Over-Exploited
+Punjab,Khuian Sarwar,43.9,Over-Exploited
+Punjab,Ferozepur,26.5,Critical
+Punjab,Ghall Khurd,16.2,Semi-Critical
+Punjab,Guru Har Sahai,15.9,Semi-Critical
+Punjab,Makhu,26.6,Critical
+Punjab,Mamdot,19.8,Semi-Critical
+Punjab,Zira,15.7,Semi-Critical
+Punjab,Batala,37.7,Over-Exploited
+Punjab,Dera Baba Nanak,28.8,Critical
+Punjab,Dhariwal,23.7,Critical
+Punjab,Dinanagar,42.0,Over-Exploited
+Punjab,Dorangla,18.5,Semi-Critical
+Punjab,Fatehgarh Churian,43.7,Over-Exploited
+Punjab,Gurdaspur,24.4,Critical
+Punjab,Kahnuwan,41.7,Over-Exploited
+Punjab,Kalanaur,33.1,Over-Exploited
+Punjab,Qadian,39.8,Over-Exploited
+Punjab,Sri Hargobindpur,44.5,Over-Exploited
+Punjab,Bhunga,23.7,Critical
+Punjab,Dasuya,43.8,Over-Exploited
+Punjab,Garhshankar,26.7,Critical
+Punjab,Hajipur,26.6,Critical
+Punjab,Hoshiarpur-I,25.2,Critical
+Punjab,Hoshiarpur-II,31.2,Over-Exploited
+Punjab,Mahilpur,19.6,Semi-Critical
+Punjab,Mukerian,31.6,Over-Exploited
+Punjab,Talwara,31.3,Over-Exploited
+Punjab,Tanda,37.9,Over-Exploited
+Punjab,Adampur,40.0,Over-Exploited
+Punjab,Bhogpur,28.2,Critical
+Punjab,Jalandhar East,24.1,Critical
+Punjab,Jalandhar West,22.8,Critical
+Punjab,Lohian Khas,20.8,Critical
+Punjab,Mehatpur,16.7,Semi-Critical
+Punjab,Nakodar,25.3,Critical
+Punjab,Nurmahal,23.1,Critical
+Punjab,Phillaur,44.0,Over-Exploited
+Punjab,Rurka Kalan,31.7,Over-Exploited
+Punjab,Shahkot,25.4,Critical
+Punjab,Dhilwan,32.4,Over-Exploited
+Punjab,Kapurthala,19.2,Semi-Critical
+Punjab,Nadala,28.3,Critical
+Punjab,Phagwara,33.8,Over-Exploited
+Punjab,Sultanpur Lodhi,29.7,Critical
+Punjab,Ahmedgarh,27.1,Critical
+Punjab,Amargarh,44.8,Over-Exploited
+Punjab,Malerkotla,41.4,Over-Exploited
+Punjab,Bhikhi,33.7,Over-Exploited
+Punjab,Budhlada,32.1,Over-Exploited
+Punjab,Jhunir,33.6,Over-Exploited
+Punjab,Mansa,21.0,Critical
+Punjab,Sardulgarh,26.9,Critical
+Punjab,Baghapurana,16.2,Semi-Critical
+Punjab,Dharamkot,29.3,Critical
+Punjab,Kot-ise-Khan,31.3,Over-Exploited
+Punjab,Moga-I,21.8,Critical
+Punjab,Moga-II,43.9,Over-Exploited
+Punjab,Nihal Singh Wala,42.3,Over-Exploited
+Punjab,Gidderbaha,36.7,Over-Exploited
+Punjab,Kotbhai,31.0,Over-Exploited
+Punjab,Lambhi,41.1,Over-Exploited
+Punjab,Malout,18.9,Semi-Critical
+Punjab,Muktsar,38.7,Over-Exploited
+Punjab,Bamial,18.7,Semi-Critical
+Punjab,Dhar Kalan,38.8,Over-Exploited
+Punjab,Gharota,23.3,Critical
+Punjab,Narot Jaimal Singh,41.3,Over-Exploited
+Punjab,Pathankot,43.3,Over-Exploited
+Punjab,Sujanpur,19.5,Semi-Critical
+Punjab,Bhunerheri,28.9,Critical
+Punjab,Ghanaur,44.4,Over-Exploited
+Punjab,Nabha,29.5,Critical
+Punjab,Patiala,40.9,Over-Exploited
+Punjab,Patran,32.7,Over-Exploited
+Punjab,Rajpura,26.3,Critical
+Punjab,Samana,23.6,Critical
+Punjab,Sanaur,21.1,Critical
+Punjab,Anandpur Sahib,37.9,Over-Exploited
+Punjab,Chamkaur Sahib,26.6,Critical
+Punjab,Morinda,30.3,Over-Exploited
+Punjab,Nurpur Bedi,29.8,Critical
+Punjab,Rupnagar,32.3,Over-Exploited
+Punjab,Andana,41.0,Over-Exploited
+Punjab,Bhawanigarh,44.4,Over-Exploited
+Punjab,Dirba,27.2,Critical
+Punjab,Lehragaga,39.8,Over-Exploited
+Punjab,Moonak,37.9,Over-Exploited
+Punjab,Sangrur,32.2,Over-Exploited
+Punjab,Sunam,43.7,Over-Exploited
+Punjab,Aur,21.0,Critical
+Punjab,Balachaur,18.3,Semi-Critical
+Punjab,Banga,40.6,Over-Exploited
+Punjab,Nawanshahr,28.2,Critical
+Punjab,Saroya,40.4,Over-Exploited
+Punjab,Bhikhiwind,41.8,Over-Exploited
+Punjab,Chabal,16.9,Semi-Critical
+Punjab,Gandwind,41.5,Over-Exploited
+Punjab,Khadur Sahib,28.4,Critical
+Punjab,Naushera Pannuan,30.3,Over-Exploited
+Punjab,Patti,33.8,Over-Exploited
+Punjab,Tarn Taran,42.8,Over-Exploited
+Punjab,Valtoha,15.6,Semi-Critical

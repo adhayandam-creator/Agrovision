@@ -1,0 +1,707 @@
+{
+  "classes": {
+    "alternaria_blight": {
+      "staged_unique": 328,
+      "selected": 328,
+      "train": 249,
+      "val": 39,
+      "test": 40,
+      "sources": {
+        "agml_cotton_raw_Alternaria": 168,
+        "agml_radish_Black_leaf": 160
+      }
+    },
+    "anthracnose": {
+      "staged_unique": 420,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "beejx_Augmented_Mang": 80,
+        "digigreen": 28,
+        "agml_mango_Anthracnos": 220,
+        "agml_spinach_Anthracnos": 92
+      }
+    },
+    "aphids": {
+      "staged_unique": 352,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "legacy_clean": 14,
+        "wikimedia": 260,
+        "agml_eggplant_Aphids": 78
+      }
+    },
+    "apple_scab": {
+      "staged_unique": 380,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "plantdoc_Apple_Scab": 93,
+        "pv_Apple": 280,
+        "digigreen_v3": 7
+      }
+    },
+    "armyworm": {
+      "staged_unique": 460,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "bindiya2_catterpillar": 242,
+        "bindiya_catterpillar": 157,
+        "digigreen": 46,
+        "legacy_clean": 15
+      }
+    },
+    "ascochyta_blight": {
+      "staged_unique": 360,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "agml_lentil_Ascochyta_": 360
+      }
+    },
+    "bacterial_blight": {
+      "staged_unique": 593,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "beejx_Potato_Leaf_Di": 50,
+        "digigreen": 9,
+        "legacy_clean": 6,
+        "plantdoc_Bell_peppe": 68,
+        "plantdoc_Tomato_lea": 78,
+        "pv_Peach": 39,
+        "pv_Tomato": 40,
+        "ratna_Cassava_Bact": 47,
+        "ratna_Rice_Bacteri": 77,
+        "rice_india": 179
+      }
+    },
+    "black_rot": {
+      "staged_unique": 428,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "plantdoc_grape_leaf": 55,
+        "pv_Apple": 170,
+        "pv_Grape": 170,
+        "ratna_grape_leaf_b": 33
+      }
+    },
+    "black_sigatoka": {
+      "staged_unique": 326,
+      "selected": 326,
+      "train": 248,
+      "val": 39,
+      "test": 39,
+      "sources": {
+        "digigreen_v3": 6,
+        "agml_banana_segatoka": 320
+      }
+    },
+    "blister_gray_blight": {
+      "staged_unique": 180,
+      "selected": 180,
+      "train": 137,
+      "val": 22,
+      "test": 21,
+      "sources": {
+        "agml_tea_Gray_Bligh": 180
+      }
+    },
+    "bollworm_pod_borer": {
+      "staged_unique": 332,
+      "selected": 332,
+      "train": 252,
+      "val": 40,
+      "test": 40,
+      "sources": {
+        "inat_helicoverpa": 188,
+        "digigreen_v3": 4,
+        "inat_bollworm_v3": 140
+      }
+    },
+    "botrytis_gray_mold": {
+      "staged_unique": 346,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "inat_botrytis": 284,
+        "wiki_v3": 62
+      }
+    },
+    "brown_fruit_rot": {
+      "staged_unique": 224,
+      "selected": 224,
+      "train": 170,
+      "val": 27,
+      "test": 27,
+      "sources": {
+        "inat_monilinia": 170,
+        "wiki_v3": 54
+      }
+    },
+    "citrus_canker": {
+      "staged_unique": 217,
+      "selected": 217,
+      "train": 165,
+      "val": 26,
+      "test": 26,
+      "sources": {
+        "agml_lemon_raw_Citrus_Can": 178,
+        "wiki_v3": 39
+      }
+    },
+    "citrus_greening": {
+      "staged_unique": 379,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "pv_Orange": 379
+      }
+    },
+    "clubroot_crown_gall": {
+      "staged_unique": 350,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "inat_crowngall": 300,
+        "wiki_v3": 50
+      }
+    },
+    "coffee_leaf_rust": {
+      "staged_unique": 360,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "agml_coffee_Leaf_rust": 360
+      }
+    },
+    "downy_mildew": {
+      "staged_unique": 420,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "digigreen_v3": 9,
+        "agml_grape_Downy_Mild": 240,
+        "agml_spinach_Downy-Mild": 171
+      }
+    },
+    "early_blight": {
+      "staged_unique": 460,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "digigreen": 14,
+        "plantdoc_Potato_lea": 112,
+        "plantdoc_Tomato_Ear": 74,
+        "pv_Potato": 130,
+        "pv_Tomato": 130
+      }
+    },
+    "esca_black_measles": {
+      "staged_unique": 380,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "pv_Grape": 380
+      }
+    },
+    "fusarium_wilt": {
+      "staged_unique": 420,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "digigreen_v3": 12,
+        "agml_cotton_raw_Fusarium_W": 220,
+        "agml_cotton_raw_Verticilli": 120,
+        "agml_eggplant_Leaf_Wilt": 68
+      }
+    },
+    "grasshopper_locust": {
+      "staged_unique": 455,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "bindiya2_grasshopper": 222,
+        "bindiya_grasshopper": 233
+      }
+    },
+    "healthy_leaf": {
+      "staged_unique": 560,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "beejx_Mandua_healthy": 25,
+        "beejx_SugarCane_Heal": 25,
+        "digigreen": 50,
+        "legacy_clean": 11,
+        "plantdoc_Apple_leaf": 25,
+        "plantdoc_Bell_peppe": 25,
+        "plantdoc_Cherry_lea": 14,
+        "plantdoc_grape_leaf": 23,
+        "plantdoc_Peach_leaf": 20,
+        "plantdoc_Soyabean_l": 20,
+        "plantdoc_Strawberry": 19,
+        "plantdoc_Tomato_lea": 24,
+        "pv_Apple": 18,
+        "pv_Corn_(maize)": 18,
+        "pv_Grape": 18,
+        "pv_Peach": 18,
+        "pv_Potato": 18,
+        "pv_Soybean": 18,
+        "pv_Strawberry": 18,
+        "pv_Tomato": 18,
+        "ratna_Cherry_leaf": 24,
+        "ratna_grape_leaf": 24,
+        "ratna_Peach_leaf": 23,
+        "ratna_Soyabean_lea": 28,
+        "ratna_Strawberry_l": 24,
+        "swin_wheat": 12
+      }
+    },
+    "late_blight": {
+      "staged_unique": 491,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "beejx_Potato_Leaf_Di": 59,
+        "digigreen": 10,
+        "legacy_clean": 6,
+        "plantdoc_Potato_lea": 96,
+        "plantdoc_Tomato_lea": 100,
+        "pv_Potato": 110,
+        "pv_Tomato": 110
+      }
+    },
+    "leaf_beetle": {
+      "staged_unique": 458,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "bindiya2_beetle": 135,
+        "bindiya2_weevil": 9,
+        "bindiya_beetle": 154,
+        "bindiya_weevil": 160
+      }
+    },
+    "leaf_curl_virus": {
+      "staged_unique": 343,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "digigreen_v3": 8,
+        "agml_lemon_raw_Curl_Virus": 115,
+        "agml_cotton_bd_Curl_Virus": 220
+      }
+    },
+    "leaf_miner_pest": {
+      "staged_unique": 430,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "digigreen_v3": 15,
+        "agml_coffee_Miner": 240,
+        "inat_leafminer_v3": 175
+      }
+    },
+    "leaf_mold": {
+      "staged_unique": 371,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "plantdoc_Tomato_mol": 91,
+        "pv_Tomato": 280
+      }
+    },
+    "leaf_rust": {
+      "staged_unique": 537,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "beejx_Mandua_rust": 59,
+        "beejx_SugarCane_Rust": 58,
+        "legacy_clean": 12,
+        "plantdoc_Apple_rust": 88,
+        "plantdoc_Corn_rust": 72,
+        "pv_Apple": 70,
+        "pv_Corn_(maize)": 110,
+        "ratna_Corn_rust_le": 34,
+        "swin_wheat": 24,
+        "digigreen_v3": 5,
+        "swin_wheat_v3": 5
+      }
+    },
+    "leaf_scorch": {
+      "staged_unique": 379,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "pv_Strawberry": 340,
+        "ratna_Rice_Scald": 39
+      }
+    },
+    "leaf_spot": {
+      "staged_unique": 656,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "beejx_Pigeon_Pea_Lea": 38,
+        "digigreen": 9,
+        "legacy_clean": 17,
+        "plantdoc_Corn_Gray": 44,
+        "plantdoc_Corn_leaf": 81,
+        "plantdoc_Tomato_Sep": 107,
+        "pv_Corn_(maize)": 80,
+        "pv_Tomato": 100,
+        "ratna_Corn_Gray_le": 31,
+        "ratna_Corn_leaf_bl": 35,
+        "rice_india": 110,
+        "digigreen_v3": 4
+      }
+    },
+    "mealybug_scale": {
+      "staged_unique": 383,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "digigreen_v3": 15,
+        "inat_mealyscale": 340,
+        "wiki_v3": 28
+      }
+    },
+    "mosaic_virus": {
+      "staged_unique": 469,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "beejx_Pigeon_Pea_Ste": 50,
+        "beejx_SugarCane_Mosa": 59,
+        "digigreen": 28,
+        "plantdoc_Tomato_lea": 54,
+        "pv_Tomato": 140,
+        "ratna_Cassava_Mosa": 124,
+        "digigreen_v3": 14
+      }
+    },
+    "nitrogen_deficiency": {
+      "staged_unique": 419,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "digigreen": 15,
+        "wikimedia": 68,
+        "digigreen_v3": 16,
+        "agml_chili_nutritiona": 90,
+        "agml_lemon_raw_Deficiency": 140,
+        "agml_sugar_Yellow_Lea": 90
+      }
+    },
+    "non_crop": {
+      "staged_unique": 455,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "imagenet_sample": 395,
+        "legacy_noncrop": 60
+      }
+    },
+    "peach_leaf_curl": {
+      "staged_unique": 330,
+      "selected": 330,
+      "train": 251,
+      "val": 40,
+      "test": 39,
+      "sources": {
+        "inat_taphrina": 330
+      }
+    },
+    "phytophthora_blight_rot": {
+      "staged_unique": 420,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "digigreen_v3": 10,
+        "agml_mango_Die_Back": 150,
+        "agml_jute_Dieback": 80,
+        "agml_eggplant_Phytophtho": 180
+      }
+    },
+    "planthopper_leafhopper": {
+      "staged_unique": 391,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "digigreen_v3": 11,
+        "agml_cotton_bd_Leaf_Hoppe": 140,
+        "inat_hoppers_v3": 240
+      }
+    },
+    "powdery_mildew": {
+      "staged_unique": 456,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "beejx_Augmented_Mang": 60,
+        "digigreen": 43,
+        "legacy_clean": 9,
+        "plantdoc_Squash_Pow": 98,
+        "pv_Cherry_(incl": 100,
+        "pv_Squash": 100,
+        "ratna_Squash_Powde": 33,
+        "swin_wheat": 12,
+        "swin_wheat_v3": 1
+      }
+    },
+    "purple_blotch_blight": {
+      "staged_unique": 108,
+      "selected": 108,
+      "train": 82,
+      "val": 13,
+      "test": 13,
+      "sources": {
+        "agml_onion_Stemphyliu": 90,
+        "agml_onion_purple_blo": 18
+      }
+    },
+    "red_rot_stalk_rot": {
+      "staged_unique": 420,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "agml_jute_Stem_Soft_": 180,
+        "agml_sugar_Sett_Rot": 150,
+        "agml_sugar_Pokkah_Boe": 90
+      }
+    },
+    "rice_blast": {
+      "staged_unique": 420,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "beejx_Mandua_blast": 67,
+        "legacy_clean": 1,
+        "rice_india": 317,
+        "digigreen_v3": 3,
+        "agml_rice6_Leaf_Blast": 32
+      }
+    },
+    "sclerotinia_stem_rot": {
+      "staged_unique": 293,
+      "selected": 293,
+      "train": 223,
+      "val": 35,
+      "test": 35,
+      "sources": {
+        "inat_sclerotinia": 270,
+        "wiki_v3": 23
+      }
+    },
+    "sheath_blight": {
+      "staged_unique": 360,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "agml_rice6_Sheath_Bli": 360
+      }
+    },
+    "slug_snail_pest": {
+      "staged_unique": 461,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "bindiya2_snail": 102,
+        "bindiya_slug": 180,
+        "bindiya_snail": 179
+      }
+    },
+    "smut_bunt": {
+      "staged_unique": 480,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "agml_sugar_Smut": 260,
+        "inat_ustilago": 220
+      }
+    },
+    "sooty_mold": {
+      "staged_unique": 400,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "agml_mango_Sooty_Mold": 280,
+        "agml_lemon_raw_Sooty_Moul": 120
+      }
+    },
+    "spider_mites": {
+      "staged_unique": 420,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "digigreen": 31,
+        "pv_Tomato": 300,
+        "ratna_Cassava_Gree": 58,
+        "agml_lemon_raw_Spider_Mit": 31
+      }
+    },
+    "stem_borer": {
+      "staged_unique": 404,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "digigreen": 26,
+        "legacy_clean": 10,
+        "wikimedia": 91,
+        "digigreen_v3": 6,
+        "inat_borers_v3": 271
+      }
+    },
+    "thrips_pest": {
+      "staged_unique": 337,
+      "selected": 337,
+      "train": 256,
+      "val": 40,
+      "test": 41,
+      "sources": {
+        "digigreen": 42,
+        "wikimedia": 36,
+        "agml_chili_mites_and_": 107,
+        "inat_thrips_v3": 152
+      }
+    },
+    "tungro_viral": {
+      "staged_unique": 359,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "rice_india": 359
+      }
+    },
+    "white_rust": {
+      "staged_unique": 274,
+      "selected": 274,
+      "train": 208,
+      "val": 33,
+      "test": 33,
+      "sources": {
+        "inat_albugo": 232,
+        "wiki_v3": 42
+      }
+    },
+    "whitefly_vector": {
+      "staged_unique": 298,
+      "selected": 298,
+      "train": 226,
+      "val": 36,
+      "test": 36,
+      "sources": {
+        "wikimedia": 80,
+        "digigreen_v3": 3,
+        "inat_whitefly_v3": 215
+      }
+    },
+    "yellow_mosaic": {
+      "staged_unique": 414,
+      "selected": 340,
+      "train": 258,
+      "val": 41,
+      "test": 41,
+      "sources": {
+        "digigreen": 53,
+        "legacy_clean": 17,
+        "plantdoc_Tomato_lea": 74,
+        "pv_Tomato": 270
+      }
+    }
+  },
+  "skipped_classes": {},
+  "total_images": 17527,
+  "splits": {
+    "train": 13303,
+    "val": 2112,
+    "test": 2112
+  }
+}

@@ -1,0 +1,105 @@
+Crop_Name,Irrigation_Min_Moisture_Pct,Waterlogging_Max_Moisture_Pct,Heat_Stress_Threshold_C,Chilling_Injury_Threshold_C,Flood_Risk_Rainfall_mm,Disease_Risk_Temp_C,Disease_Risk_Humidity_Pct,Pest_Outbreak_Temp_C,Pest_Outbreak_Humidity_Pct,Custom_Heat_Alert,Custom_Flood_Alert
+Almond,30.0,70.0,35.0,-5.0,120.0,20.0,85.0,25.0,60.0,"Fruit sunburn, poor color development, and bud drop.",Crown rot and restricted oxygen to feeder roots.
+Apple,30.0,70.0,35.0,-5.0,120.0,20.0,85.0,25.0,60.0,"Fruit sunburn, poor color development, and bud drop.",Crown rot and restricted oxygen to feeder roots.
+Apricot,30.0,70.0,35.0,-5.0,120.0,20.0,85.0,25.0,60.0,"Fruit sunburn, poor color development, and bud drop.",Crown rot and restricted oxygen to feeder roots.
+Arecanut,30.0,70.0,35.0,10.0,150.0,25.0,80.0,30.0,60.0,Canopy wilting and stomatal closure expected.,Root zone hypoxia risk. Ensure drainage.
+Ash Gourd,35.0,75.0,38.0,12.0,120.0,26.0,85.0,32.0,55.0,Poor female flower ratio and fruit abortion.,Vine rot and severe mildew susceptibility.
+Banana,35.0,75.0,40.0,10.0,150.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Feeder root rot and nutrient leaching.
+Barley,25.0,65.0,30.0,2.0,90.0,25.0,80.0,30.0,60.0,Forced maturity and reduced test weight.,Highly susceptible to lodging and root rot.
+Beetroot,40.0,75.0,32.0,5.0,100.0,25.0,80.0,30.0,60.0,"Root cracking, forking, and fibrous tissue development.",Soft rot and fungal decay in submerged roots.
+Bitter Gourd,35.0,75.0,38.0,12.0,120.0,26.0,85.0,32.0,55.0,Poor female flower ratio and fruit abortion.,Vine rot and severe mildew susceptibility.
+Black Pepper,50.0,85.0,32.0,12.0,250.0,25.0,90.0,28.0,70.0,Leaf scorch and severe bud mortality.,Feeder root decay; Phytophthora rot escalates rapidly.
+Blackgram,25.0,65.0,38.0,15.0,100.0,28.0,80.0,32.0,55.0,High heat causes pollen drop and sterile pods.,Nodulation shuts down; nitrogen fixation halts.
+Bottle Gourd,35.0,75.0,38.0,12.0,120.0,26.0,85.0,32.0,55.0,Poor female flower ratio and fruit abortion.,Vine rot and severe mildew susceptibility.
+Broccoli,50.0,80.0,28.0,4.0,80.0,20.0,90.0,25.0,60.0,"Buttoning, riciness, and premature bolting of curds.",Head splitting and root asphyxiation.
+Cabbage,50.0,80.0,28.0,4.0,80.0,20.0,90.0,25.0,60.0,"Buttoning, riciness, and premature bolting of curds.",Head splitting and root asphyxiation.
+Canola,20.0,60.0,30.0,2.0,50.0,20.0,85.0,22.0,60.0,Reduction in oil content and shattered pods.,Highly susceptible to root rot; drain immediately.
+Capsicum,40.0,75.0,35.0,10.0,100.0,24.0,85.0,30.0,50.0,"Severe blossom drop, pollen death, and fruit sunburn.",Root zone suffocation; Phytophthora risk spikes.
+Cardamom,50.0,85.0,32.0,12.0,250.0,25.0,90.0,28.0,70.0,Leaf scorch and severe bud mortality.,Feeder root decay; Phytophthora rot escalates rapidly.
+Carrot,40.0,75.0,32.0,5.0,100.0,25.0,80.0,30.0,60.0,"Root cracking, forking, and fibrous tissue development.",Soft rot and fungal decay in submerged roots.
+Cashew,30.0,70.0,35.0,10.0,150.0,25.0,80.0,30.0,60.0,Canopy wilting and stomatal closure expected.,Root zone hypoxia risk. Ensure drainage.
+Castor,25.0,60.0,38.0,15.0,90.0,26.0,85.0,30.0,55.0,Pegging disruption (groundnut) or capitulum desiccation (sunflower).,Pod rot and severely stunted vegetative growth.
+Cauliflower,50.0,80.0,28.0,4.0,80.0,20.0,90.0,25.0,60.0,"Buttoning, riciness, and premature bolting of curds.",Head splitting and root asphyxiation.
+Cherry,30.0,70.0,35.0,-5.0,120.0,20.0,85.0,25.0,60.0,"Fruit sunburn, poor color development, and bud drop.",Crown rot and restricted oxygen to feeder roots.
+Chickpea,20.0,60.0,32.0,5.0,60.0,22.0,80.0,28.0,50.0,Flower abortion and forced pod maturity.,Critical wilt complex trigger due to poor aeration.
+Chili,40.0,75.0,35.0,10.0,100.0,24.0,85.0,30.0,50.0,"Severe blossom drop, pollen death, and fruit sunburn.",Root zone suffocation; Phytophthora risk spikes.
+Clove,50.0,85.0,32.0,12.0,250.0,25.0,90.0,28.0,70.0,Leaf scorch and severe bud mortality.,Feeder root decay; Phytophthora rot escalates rapidly.
+Cocoa,50.0,85.0,32.0,12.0,250.0,25.0,90.0,28.0,70.0,Leaf scorch and severe bud mortality.,Feeder root decay; Phytophthora rot escalates rapidly.
+Coconut,35.0,75.0,40.0,10.0,150.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Feeder root rot and nutrient leaching.
+Coffee,50.0,85.0,32.0,12.0,250.0,25.0,90.0,28.0,70.0,Leaf scorch and severe bud mortality.,Feeder root decay; Phytophthora rot escalates rapidly.
+Coriander,30.0,65.0,30.0,5.0,60.0,22.0,85.0,30.0,60.0,Volatile oil loss and premature umbel drying.,High wilt risk and severe root hypoxia.
+Cotton,25.0,65.0,40.0,15.0,120.0,28.0,85.0,32.0,60.0,Square (bud) drop and reduced boll retention.,Parawilt syndrome and boll rot in lower canopy.
+Cowpea,25.0,65.0,38.0,15.0,100.0,28.0,80.0,32.0,55.0,High heat causes pollen drop and sterile pods.,Nodulation shuts down; nitrogen fixation halts.
+Cucumber,35.0,75.0,38.0,12.0,120.0,26.0,85.0,32.0,55.0,Poor female flower ratio and fruit abortion.,Vine rot and severe mildew susceptibility.
+Cumin,30.0,65.0,30.0,5.0,60.0,22.0,85.0,30.0,60.0,Volatile oil loss and premature umbel drying.,High wilt risk and severe root hypoxia.
+Custard Apple,35.0,75.0,40.0,10.0,150.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Feeder root rot and nutrient leaching.
+Eggplant,40.0,75.0,35.0,10.0,100.0,24.0,85.0,30.0,50.0,"Severe blossom drop, pollen death, and fruit sunburn.",Root zone suffocation; Phytophthora risk spikes.
+Fava Beans,20.0,60.0,32.0,5.0,60.0,22.0,80.0,28.0,50.0,Flower abortion and forced pod maturity.,Critical wilt complex trigger due to poor aeration.
+Fennel,30.0,65.0,30.0,5.0,60.0,22.0,85.0,30.0,60.0,Volatile oil loss and premature umbel drying.,High wilt risk and severe root hypoxia.
+Fenugreek,30.0,65.0,30.0,5.0,60.0,22.0,85.0,30.0,60.0,Volatile oil loss and premature umbel drying.,High wilt risk and severe root hypoxia.
+Finger Millet,15.0,60.0,42.0,15.0,100.0,28.0,85.0,32.0,55.0,"Highly tolerant, but extreme heat may cause panicle blasting.",Waterlogging will stunt growth and invite fungal root rots.
+Garlic,40.0,70.0,32.0,5.0,70.0,22.0,85.0,28.0,50.0,"Bulb splitting, double bulbs, and premature bolting.",High risk of basal rot and bulb nematode proliferation.
+Ginger,45.0,75.0,35.0,12.0,100.0,26.0,90.0,30.0,60.0,Foliar scorching and rhizome development arrest.,Rhizome rot (soft rot) risk becomes imminent.
+Grapefruit,35.0,75.0,40.0,10.0,150.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Feeder root rot and nutrient leaching.
+Grapes,30.0,70.0,35.0,-5.0,120.0,20.0,85.0,25.0,60.0,"Fruit sunburn, poor color development, and bud drop.",Crown rot and restricted oxygen to feeder roots.
+Groundnut,25.0,60.0,38.0,15.0,90.0,26.0,85.0,30.0,55.0,Pegging disruption (groundnut) or capitulum desiccation (sunflower).,Pod rot and severely stunted vegetative growth.
+Guava,35.0,75.0,40.0,10.0,150.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Feeder root rot and nutrient leaching.
+Horse Gram,25.0,65.0,38.0,15.0,100.0,28.0,80.0,32.0,55.0,High heat causes pollen drop and sterile pods.,Nodulation shuts down; nitrogen fixation halts.
+Jackfruit,35.0,75.0,40.0,10.0,150.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Feeder root rot and nutrient leaching.
+Jute,50.0,95.0,38.0,15.0,400.0,25.0,80.0,30.0,60.0,Stunted vertical growth impacting fiber length.,Highly tolerant; standing water actually assists retting.
+Kidneybeans,30.0,70.0,35.0,10.0,150.0,25.0,80.0,30.0,60.0,Canopy wilting and stomatal closure expected.,Root zone hypoxia risk. Ensure drainage.
+Lemon,35.0,75.0,40.0,10.0,150.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Feeder root rot and nutrient leaching.
+Lentil,20.0,60.0,32.0,5.0,60.0,22.0,80.0,28.0,50.0,Flower abortion and forced pod maturity.,Critical wilt complex trigger due to poor aeration.
+Lettuce,30.0,70.0,35.0,10.0,150.0,25.0,80.0,30.0,60.0,Canopy wilting and stomatal closure expected.,Root zone hypoxia risk. Ensure drainage.
+Lime,35.0,75.0,40.0,10.0,150.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Feeder root rot and nutrient leaching.
+Linseed,20.0,60.0,30.0,2.0,50.0,20.0,85.0,22.0,60.0,Reduction in oil content and shattered pods.,Highly susceptible to root rot; drain immediately.
+Litchi,35.0,75.0,40.0,10.0,150.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Feeder root rot and nutrient leaching.
+Maize,35.0,70.0,38.0,10.0,120.0,26.0,85.0,30.0,65.0,Pollen desiccation and poor kernel set risk.,Root anoxia; stalk rot vulnerability increases.
+Mango,35.0,75.0,40.0,10.0,150.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Feeder root rot and nutrient leaching.
+Mothbeans,25.0,65.0,38.0,15.0,100.0,28.0,80.0,32.0,55.0,High heat causes pollen drop and sterile pods.,Nodulation shuts down; nitrogen fixation halts.
+Mungbean,25.0,65.0,38.0,15.0,100.0,28.0,80.0,32.0,55.0,High heat causes pollen drop and sterile pods.,Nodulation shuts down; nitrogen fixation halts.
+Muskmelon,35.0,75.0,38.0,12.0,120.0,26.0,85.0,32.0,55.0,Poor female flower ratio and fruit abortion.,Vine rot and severe mildew susceptibility.
+Mustard,20.0,60.0,30.0,2.0,50.0,20.0,85.0,22.0,60.0,Reduction in oil content and shattered pods.,Highly susceptible to root rot; drain immediately.
+Nutmeg,50.0,85.0,32.0,12.0,250.0,25.0,90.0,28.0,70.0,Leaf scorch and severe bud mortality.,Feeder root decay; Phytophthora rot escalates rapidly.
+Oats,25.0,65.0,30.0,2.0,90.0,25.0,80.0,30.0,60.0,Forced maturity and reduced test weight.,Highly susceptible to lodging and root rot.
+Okra,40.0,75.0,35.0,10.0,100.0,24.0,85.0,30.0,50.0,"Severe blossom drop, pollen death, and fruit sunburn.",Root zone suffocation; Phytophthora risk spikes.
+Onion,40.0,70.0,32.0,5.0,70.0,22.0,85.0,28.0,50.0,"Bulb splitting, double bulbs, and premature bolting.",High risk of basal rot and bulb nematode proliferation.
+Orange,35.0,75.0,40.0,10.0,150.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Feeder root rot and nutrient leaching.
+Papaya,35.0,75.0,40.0,10.0,50.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Lethal root asphyxiation in 24h.
+Peach,30.0,70.0,35.0,-5.0,120.0,20.0,85.0,25.0,60.0,"Fruit sunburn, poor color development, and bud drop.",Crown rot and restricted oxygen to feeder roots.
+Pear,30.0,70.0,35.0,-5.0,120.0,20.0,85.0,25.0,60.0,"Fruit sunburn, poor color development, and bud drop.",Crown rot and restricted oxygen to feeder roots.
+Pearl Millet,15.0,60.0,42.0,15.0,100.0,28.0,85.0,32.0,55.0,"Highly tolerant, but extreme heat may cause panicle blasting.",Waterlogging will stunt growth and invite fungal root rots.
+Pigeonpeas,25.0,65.0,38.0,15.0,100.0,28.0,80.0,32.0,55.0,High heat causes pollen drop and sterile pods.,Nodulation shuts down; nitrogen fixation halts.
+Pineapple,35.0,75.0,40.0,10.0,150.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Feeder root rot and nutrient leaching.
+Pistachio,30.0,70.0,35.0,-5.0,120.0,20.0,85.0,25.0,60.0,"Fruit sunburn, poor color development, and bud drop.",Crown rot and restricted oxygen to feeder roots.
+Plum,30.0,70.0,35.0,-5.0,120.0,20.0,85.0,25.0,60.0,"Fruit sunburn, poor color development, and bud drop.",Crown rot and restricted oxygen to feeder roots.
+Pomegranate,35.0,75.0,40.0,10.0,150.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Feeder root rot and nutrient leaching.
+Potato,45.0,75.0,28.0,2.0,60.0,18.0,90.0,25.0,60.0,Tuberization halted; secondary growth and physiological defects.,Anaerobic conditions cause rapid tuber rotting.
+Pumpkin,35.0,75.0,38.0,12.0,120.0,26.0,85.0,32.0,55.0,Poor female flower ratio and fruit abortion.,Vine rot and severe mildew susceptibility.
+Quinoa,15.0,60.0,42.0,15.0,100.0,28.0,85.0,32.0,55.0,"Highly tolerant, but extreme heat may cause panicle blasting.",Waterlogging will stunt growth and invite fungal root rots.
+Radish,40.0,75.0,32.0,5.0,100.0,25.0,80.0,30.0,60.0,"Root cracking, forking, and fibrous tissue development.",Soft rot and fungal decay in submerged roots.
+Rice,45.0,100.0,38.0,15.0,400.0,28.0,85.0,29.0,75.0,Critical risk of spikelet sterility and unfilled grains.,"Submergence safe, but drain if completely topped for >3 days."
+Ridge Gourd,35.0,75.0,38.0,12.0,120.0,26.0,85.0,32.0,55.0,Poor female flower ratio and fruit abortion.,Vine rot and severe mildew susceptibility.
+Rubber,50.0,85.0,32.0,12.0,250.0,25.0,90.0,28.0,70.0,Leaf scorch and severe bud mortality.,Feeder root decay; Phytophthora rot escalates rapidly.
+Safflower,20.0,60.0,30.0,2.0,50.0,20.0,85.0,22.0,60.0,Reduction in oil content and shattered pods.,Highly susceptible to root rot; drain immediately.
+Sapota,35.0,75.0,40.0,10.0,150.0,26.0,85.0,30.0,65.0,"Fruit sunburn, premature drop, and sap flow disruption.",Feeder root rot and nutrient leaching.
+Sesame,25.0,60.0,38.0,15.0,90.0,26.0,85.0,30.0,55.0,Pegging disruption (groundnut) or capitulum desiccation (sunflower).,Pod rot and severely stunted vegetative growth.
+Snow Peas,20.0,60.0,32.0,5.0,60.0,22.0,80.0,28.0,50.0,Flower abortion and forced pod maturity.,Critical wilt complex trigger due to poor aeration.
+Sorghum,15.0,60.0,42.0,15.0,100.0,28.0,85.0,32.0,55.0,"Highly tolerant, but extreme heat may cause panicle blasting.",Waterlogging will stunt growth and invite fungal root rots.
+Soybean,25.0,65.0,38.0,15.0,100.0,28.0,80.0,32.0,55.0,High heat causes pollen drop and sterile pods.,Nodulation shuts down; nitrogen fixation halts.
+Spinach,30.0,70.0,35.0,10.0,150.0,25.0,80.0,30.0,60.0,Canopy wilting and stomatal closure expected.,Root zone hypoxia risk. Ensure drainage.
+Sponge Gourd,35.0,75.0,38.0,12.0,120.0,26.0,85.0,32.0,55.0,Poor female flower ratio and fruit abortion.,Vine rot and severe mildew susceptibility.
+Strawberry,30.0,70.0,35.0,-5.0,120.0,20.0,85.0,25.0,60.0,"Fruit sunburn, poor color development, and bud drop.",Crown rot and restricted oxygen to feeder roots.
+Sugarcane,45.0,85.0,40.0,10.0,350.0,28.0,90.0,30.0,65.0,Internode shortening and sucrose inversion (loss of recovery).,"Tolerant to flooding, but sucrose levels drop in stagnant water."
+Sunflower,25.0,60.0,38.0,15.0,90.0,26.0,85.0,30.0,55.0,Pegging disruption (groundnut) or capitulum desiccation (sunflower).,Pod rot and severely stunted vegetative growth.
+Sweet Potato,40.0,75.0,32.0,5.0,100.0,25.0,80.0,30.0,60.0,"Root cracking, forking, and fibrous tissue development.",Soft rot and fungal decay in submerged roots.
+Taro,40.0,75.0,32.0,5.0,400.0,25.0,80.0,30.0,60.0,"Root cracking, forking, and fibrous tissue development.",Soft rot and fungal decay in submerged roots.
+Tea,50.0,85.0,32.0,12.0,250.0,25.0,90.0,28.0,70.0,Leaf scorch and severe bud mortality.,Feeder root decay; Phytophthora rot escalates rapidly.
+Tomato,40.0,75.0,35.0,10.0,100.0,24.0,85.0,30.0,50.0,"Severe blossom drop, pollen death, and fruit sunburn.",Root zone suffocation; Phytophthora risk spikes.
+Turmeric,45.0,75.0,35.0,12.0,100.0,26.0,90.0,30.0,60.0,Foliar scorching and rhizome development arrest.,Rhizome rot (soft rot) risk becomes imminent.
+Turnip,40.0,75.0,32.0,5.0,100.0,25.0,80.0,30.0,60.0,"Root cracking, forking, and fibrous tissue development.",Soft rot and fungal decay in submerged roots.
+Vanilla,50.0,85.0,32.0,12.0,250.0,25.0,90.0,28.0,70.0,Leaf scorch and severe bud mortality.,Feeder root decay; Phytophthora rot escalates rapidly.
+Walnut,30.0,70.0,35.0,-5.0,120.0,20.0,85.0,25.0,60.0,"Fruit sunburn, poor color development, and bud drop.",Crown rot and restricted oxygen to feeder roots.
+Watermelon,35.0,75.0,38.0,12.0,120.0,26.0,85.0,32.0,55.0,Poor female flower ratio and fruit abortion.,Vine rot and severe mildew susceptibility.
+Wheat,25.0,65.0,32.0,4.0,80.0,20.0,80.0,25.0,50.0,Terminal heat stress; triggers premature ripening and shriveled grains.,High waterlogging risk; yellowing of leaves imminent.
+Yam,40.0,75.0,32.0,5.0,100.0,25.0,80.0,30.0,60.0,"Root cracking, forking, and fibrous tissue development.",Soft rot and fungal decay in submerged roots.

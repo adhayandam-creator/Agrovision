@@ -1,0 +1,988 @@
+{
+  "backbone": "EfficientNetV2B0",
+  "num_classes": 54,
+  "class_names": [
+    "alternaria_blight",
+    "anthracnose",
+    "aphids",
+    "apple_scab",
+    "armyworm",
+    "ascochyta_blight",
+    "bacterial_blight",
+    "black_rot",
+    "black_sigatoka",
+    "blister_gray_blight",
+    "bollworm_pod_borer",
+    "botrytis_gray_mold",
+    "brown_fruit_rot",
+    "citrus_canker",
+    "citrus_greening",
+    "clubroot_crown_gall",
+    "coffee_leaf_rust",
+    "downy_mildew",
+    "early_blight",
+    "esca_black_measles",
+    "fusarium_wilt",
+    "grasshopper_locust",
+    "healthy_leaf",
+    "late_blight",
+    "leaf_beetle",
+    "leaf_curl_virus",
+    "leaf_miner_pest",
+    "leaf_mold",
+    "leaf_rust",
+    "leaf_scorch",
+    "leaf_spot",
+    "mealybug_scale",
+    "mosaic_virus",
+    "nitrogen_deficiency",
+    "non_crop",
+    "peach_leaf_curl",
+    "phytophthora_blight_rot",
+    "planthopper_leafhopper",
+    "powdery_mildew",
+    "purple_blotch_blight",
+    "red_rot_stalk_rot",
+    "rice_blast",
+    "sclerotinia_stem_rot",
+    "sheath_blight",
+    "slug_snail_pest",
+    "smut_bunt",
+    "sooty_mold",
+    "spider_mites",
+    "stem_borer",
+    "thrips_pest",
+    "tungro_viral",
+    "white_rust",
+    "whitefly_vector",
+    "yellow_mosaic"
+  ],
+  "test_metrics": {
+    "accuracy": 0.8465909361839294,
+    "loss": 0.9648709297180176,
+    "top3_acc": 0.9294507503509521
+  },
+  "per_class_report": {
+    "alternaria_blight": {
+      "precision": 0.975609756097561,
+      "recall": 1.0,
+      "f1-score": 0.9876543209876543,
+      "support": 40.0
+    },
+    "anthracnose": {
+      "precision": 0.8636363636363636,
+      "recall": 0.926829268292683,
+      "f1-score": 0.8941176470588236,
+      "support": 41.0
+    },
+    "aphids": {
+      "precision": 0.543859649122807,
+      "recall": 0.7560975609756098,
+      "f1-score": 0.6326530612244898,
+      "support": 41.0
+    },
+    "apple_scab": {
+      "precision": 0.9411764705882353,
+      "recall": 0.7804878048780488,
+      "f1-score": 0.8533333333333334,
+      "support": 41.0
+    },
+    "armyworm": {
+      "precision": 0.7575757575757576,
+      "recall": 0.6097560975609756,
+      "f1-score": 0.6756756756756757,
+      "support": 41.0
+    },
+    "ascochyta_blight": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 41.0
+    },
+    "bacterial_blight": {
+      "precision": 0.6666666666666666,
+      "recall": 0.6829268292682927,
+      "f1-score": 0.6746987951807228,
+      "support": 41.0
+    },
+    "black_rot": {
+      "precision": 0.8260869565217391,
+      "recall": 0.926829268292683,
+      "f1-score": 0.8735632183908046,
+      "support": 41.0
+    },
+    "black_sigatoka": {
+      "precision": 1.0,
+      "recall": 0.9487179487179487,
+      "f1-score": 0.9736842105263158,
+      "support": 39.0
+    },
+    "blister_gray_blight": {
+      "precision": 1.0,
+      "recall": 0.9523809523809523,
+      "f1-score": 0.975609756097561,
+      "support": 21.0
+    },
+    "bollworm_pod_borer": {
+      "precision": 0.8787878787878788,
+      "recall": 0.725,
+      "f1-score": 0.7945205479452054,
+      "support": 40.0
+    },
+    "botrytis_gray_mold": {
+      "precision": 0.75,
+      "recall": 0.7317073170731707,
+      "f1-score": 0.7407407407407407,
+      "support": 41.0
+    },
+    "brown_fruit_rot": {
+      "precision": 0.575,
+      "recall": 0.8518518518518519,
+      "f1-score": 0.6865671641791045,
+      "support": 27.0
+    },
+    "citrus_canker": {
+      "precision": 0.8571428571428571,
+      "recall": 0.9230769230769231,
+      "f1-score": 0.8888888888888888,
+      "support": 26.0
+    },
+    "citrus_greening": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 41.0
+    },
+    "clubroot_crown_gall": {
+      "precision": 0.6851851851851852,
+      "recall": 0.9024390243902439,
+      "f1-score": 0.7789473684210526,
+      "support": 41.0
+    },
+    "coffee_leaf_rust": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 41.0
+    },
+    "downy_mildew": {
+      "precision": 0.9743589743589743,
+      "recall": 0.926829268292683,
+      "f1-score": 0.95,
+      "support": 41.0
+    },
+    "early_blight": {
+      "precision": 0.9,
+      "recall": 0.6585365853658537,
+      "f1-score": 0.7605633802816901,
+      "support": 41.0
+    },
+    "esca_black_measles": {
+      "precision": 0.9761904761904762,
+      "recall": 1.0,
+      "f1-score": 0.9879518072289156,
+      "support": 41.0
+    },
+    "fusarium_wilt": {
+      "precision": 0.9090909090909091,
+      "recall": 0.975609756097561,
+      "f1-score": 0.9411764705882353,
+      "support": 41.0
+    },
+    "grasshopper_locust": {
+      "precision": 0.9714285714285714,
+      "recall": 0.8292682926829268,
+      "f1-score": 0.8947368421052632,
+      "support": 41.0
+    },
+    "healthy_leaf": {
+      "precision": 0.7222222222222222,
+      "recall": 0.6341463414634146,
+      "f1-score": 0.6753246753246753,
+      "support": 41.0
+    },
+    "late_blight": {
+      "precision": 0.7111111111111111,
+      "recall": 0.7804878048780488,
+      "f1-score": 0.7441860465116279,
+      "support": 41.0
+    },
+    "leaf_beetle": {
+      "precision": 0.975,
+      "recall": 0.9512195121951219,
+      "f1-score": 0.9629629629629629,
+      "support": 41.0
+    },
+    "leaf_curl_virus": {
+      "precision": 0.9736842105263158,
+      "recall": 0.9024390243902439,
+      "f1-score": 0.9367088607594937,
+      "support": 41.0
+    },
+    "leaf_miner_pest": {
+      "precision": 0.7906976744186046,
+      "recall": 0.8292682926829268,
+      "f1-score": 0.8095238095238095,
+      "support": 41.0
+    },
+    "leaf_mold": {
+      "precision": 0.775,
+      "recall": 0.7560975609756098,
+      "f1-score": 0.7654320987654321,
+      "support": 41.0
+    },
+    "leaf_rust": {
+      "precision": 0.7777777777777778,
+      "recall": 0.8536585365853658,
+      "f1-score": 0.813953488372093,
+      "support": 41.0
+    },
+    "leaf_scorch": {
+      "precision": 0.9523809523809523,
+      "recall": 0.975609756097561,
+      "f1-score": 0.963855421686747,
+      "support": 41.0
+    },
+    "leaf_spot": {
+      "precision": 0.7931034482758621,
+      "recall": 0.5609756097560976,
+      "f1-score": 0.6571428571428571,
+      "support": 41.0
+    },
+    "mealybug_scale": {
+      "precision": 0.8205128205128205,
+      "recall": 0.7804878048780488,
+      "f1-score": 0.8,
+      "support": 41.0
+    },
+    "mosaic_virus": {
+      "precision": 0.6756756756756757,
+      "recall": 0.6097560975609756,
+      "f1-score": 0.6410256410256411,
+      "support": 41.0
+    },
+    "nitrogen_deficiency": {
+      "precision": 0.6842105263157895,
+      "recall": 0.6341463414634146,
+      "f1-score": 0.6582278481012658,
+      "support": 41.0
+    },
+    "non_crop": {
+      "precision": 0.8780487804878049,
+      "recall": 0.8780487804878049,
+      "f1-score": 0.8780487804878049,
+      "support": 41.0
+    },
+    "peach_leaf_curl": {
+      "precision": 0.9210526315789473,
+      "recall": 0.8974358974358975,
+      "f1-score": 0.9090909090909091,
+      "support": 39.0
+    },
+    "phytophthora_blight_rot": {
+      "precision": 1.0,
+      "recall": 0.9024390243902439,
+      "f1-score": 0.9487179487179487,
+      "support": 41.0
+    },
+    "planthopper_leafhopper": {
+      "precision": 0.7906976744186046,
+      "recall": 0.8292682926829268,
+      "f1-score": 0.8095238095238095,
+      "support": 41.0
+    },
+    "powdery_mildew": {
+      "precision": 0.8974358974358975,
+      "recall": 0.8536585365853658,
+      "f1-score": 0.875,
+      "support": 41.0
+    },
+    "purple_blotch_blight": {
+      "precision": 1.0,
+      "recall": 0.9230769230769231,
+      "f1-score": 0.96,
+      "support": 13.0
+    },
+    "red_rot_stalk_rot": {
+      "precision": 0.8604651162790697,
+      "recall": 0.9024390243902439,
+      "f1-score": 0.8809523809523809,
+      "support": 41.0
+    },
+    "rice_blast": {
+      "precision": 0.9523809523809523,
+      "recall": 0.975609756097561,
+      "f1-score": 0.963855421686747,
+      "support": 41.0
+    },
+    "sclerotinia_stem_rot": {
+      "precision": 0.8787878787878788,
+      "recall": 0.8285714285714286,
+      "f1-score": 0.8529411764705882,
+      "support": 35.0
+    },
+    "sheath_blight": {
+      "precision": 0.9761904761904762,
+      "recall": 1.0,
+      "f1-score": 0.9879518072289156,
+      "support": 41.0
+    },
+    "slug_snail_pest": {
+      "precision": 0.8947368421052632,
+      "recall": 0.8292682926829268,
+      "f1-score": 0.8607594936708861,
+      "support": 41.0
+    },
+    "smut_bunt": {
+      "precision": 0.7619047619047619,
+      "recall": 0.7804878048780488,
+      "f1-score": 0.7710843373493976,
+      "support": 41.0
+    },
+    "sooty_mold": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 41.0
+    },
+    "spider_mites": {
+      "precision": 0.6981132075471698,
+      "recall": 0.9024390243902439,
+      "f1-score": 0.7872340425531915,
+      "support": 41.0
+    },
+    "stem_borer": {
+      "precision": 0.72,
+      "recall": 0.8780487804878049,
+      "f1-score": 0.7912087912087912,
+      "support": 41.0
+    },
+    "thrips_pest": {
+      "precision": 0.8108108108108109,
+      "recall": 0.7317073170731707,
+      "f1-score": 0.7692307692307693,
+      "support": 41.0
+    },
+    "tungro_viral": {
+      "precision": 0.975609756097561,
+      "recall": 0.975609756097561,
+      "f1-score": 0.975609756097561,
+      "support": 41.0
+    },
+    "white_rust": {
+      "precision": 0.8666666666666667,
+      "recall": 0.7878787878787878,
+      "f1-score": 0.8253968253968254,
+      "support": 33.0
+    },
+    "whitefly_vector": {
+      "precision": 0.7804878048780488,
+      "recall": 0.8888888888888888,
+      "f1-score": 0.8311688311688312,
+      "support": 36.0
+    },
+    "yellow_mosaic": {
+      "precision": 0.8285714285714286,
+      "recall": 0.7073170731707317,
+      "f1-score": 0.7631578947368421,
+      "support": 41.0
+    },
+    "accuracy": 0.8465909090909091,
+    "macro avg": {
+      "precision": 0.8554654366250455,
+      "recall": 0.8490524226183667,
+      "f1-score": 0.8487844428630237,
+      "support": 2112.0
+    },
+    "weighted avg": {
+      "precision": 0.8538297023211238,
+      "recall": 0.8465909090909091,
+      "f1-score": 0.8468025079635099,
+      "support": 2112.0
+    }
+  },
+  "top_confusions": {
+    "anthracnose": [
+      {
+        "class": "whitefly_vector",
+        "count": 1
+      },
+      {
+        "class": "planthopper_leafhopper",
+        "count": 1
+      }
+    ],
+    "aphids": [
+      {
+        "class": "clubroot_crown_gall",
+        "count": 3
+      },
+      {
+        "class": "botrytis_gray_mold",
+        "count": 2
+      }
+    ],
+    "apple_scab": [
+      {
+        "class": "black_rot",
+        "count": 3
+      },
+      {
+        "class": "leaf_rust",
+        "count": 2
+      }
+    ],
+    "armyworm": [
+      {
+        "class": "planthopper_leafhopper",
+        "count": 2
+      },
+      {
+        "class": "slug_snail_pest",
+        "count": 2
+      }
+    ],
+    "bacterial_blight": [
+      {
+        "class": "late_blight",
+        "count": 3
+      },
+      {
+        "class": "leaf_rust",
+        "count": 2
+      }
+    ],
+    "black_rot": [
+      {
+        "class": "esca_black_measles",
+        "count": 1
+      },
+      {
+        "class": "leaf_mold",
+        "count": 1
+      }
+    ],
+    "black_sigatoka": [
+      {
+        "class": "anthracnose",
+        "count": 1
+      },
+      {
+        "class": "armyworm",
+        "count": 1
+      }
+    ],
+    "blister_gray_blight": [
+      {
+        "class": "alternaria_blight",
+        "count": 1
+      }
+    ],
+    "bollworm_pod_borer": [
+      {
+        "class": "aphids",
+        "count": 4
+      },
+      {
+        "class": "stem_borer",
+        "count": 2
+      }
+    ],
+    "botrytis_gray_mold": [
+      {
+        "class": "stem_borer",
+        "count": 5
+      },
+      {
+        "class": "brown_fruit_rot",
+        "count": 3
+      }
+    ],
+    "brown_fruit_rot": [
+      {
+        "class": "stem_borer",
+        "count": 1
+      },
+      {
+        "class": "smut_bunt",
+        "count": 1
+      }
+    ],
+    "citrus_canker": [
+      {
+        "class": "non_crop",
+        "count": 1
+      },
+      {
+        "class": "leaf_spot",
+        "count": 1
+      }
+    ],
+    "clubroot_crown_gall": [
+      {
+        "class": "non_crop",
+        "count": 2
+      },
+      {
+        "class": "peach_leaf_curl",
+        "count": 1
+      }
+    ],
+    "downy_mildew": [
+      {
+        "class": "nitrogen_deficiency",
+        "count": 1
+      },
+      {
+        "class": "armyworm",
+        "count": 1
+      }
+    ],
+    "early_blight": [
+      {
+        "class": "late_blight",
+        "count": 7
+      },
+      {
+        "class": "nitrogen_deficiency",
+        "count": 1
+      }
+    ],
+    "fusarium_wilt": [
+      {
+        "class": "spider_mites",
+        "count": 1
+      }
+    ],
+    "grasshopper_locust": [
+      {
+        "class": "clubroot_crown_gall",
+        "count": 2
+      },
+      {
+        "class": "red_rot_stalk_rot",
+        "count": 1
+      }
+    ],
+    "healthy_leaf": [
+      {
+        "class": "spider_mites",
+        "count": 2
+      },
+      {
+        "class": "leaf_miner_pest",
+        "count": 2
+      }
+    ],
+    "late_blight": [
+      {
+        "class": "early_blight",
+        "count": 2
+      },
+      {
+        "class": "yellow_mosaic",
+        "count": 1
+      }
+    ],
+    "leaf_beetle": [
+      {
+        "class": "planthopper_leafhopper",
+        "count": 1
+      },
+      {
+        "class": "brown_fruit_rot",
+        "count": 1
+      }
+    ],
+    "leaf_curl_virus": [
+      {
+        "class": "yellow_mosaic",
+        "count": 2
+      },
+      {
+        "class": "planthopper_leafhopper",
+        "count": 1
+      }
+    ],
+    "leaf_miner_pest": [
+      {
+        "class": "whitefly_vector",
+        "count": 1
+      },
+      {
+        "class": "peach_leaf_curl",
+        "count": 1
+      }
+    ],
+    "leaf_mold": [
+      {
+        "class": "bacterial_blight",
+        "count": 4
+      },
+      {
+        "class": "mosaic_virus",
+        "count": 2
+      }
+    ],
+    "leaf_rust": [
+      {
+        "class": "healthy_leaf",
+        "count": 4
+      },
+      {
+        "class": "mosaic_virus",
+        "count": 1
+      }
+    ],
+    "leaf_scorch": [
+      {
+        "class": "bacterial_blight",
+        "count": 1
+      }
+    ],
+    "leaf_spot": [
+      {
+        "class": "mosaic_virus",
+        "count": 3
+      },
+      {
+        "class": "leaf_mold",
+        "count": 3
+      }
+    ],
+    "mealybug_scale": [
+      {
+        "class": "brown_fruit_rot",
+        "count": 3
+      },
+      {
+        "class": "clubroot_crown_gall",
+        "count": 2
+      }
+    ],
+    "mosaic_virus": [
+      {
+        "class": "spider_mites",
+        "count": 5
+      },
+      {
+        "class": "leaf_mold",
+        "count": 3
+      }
+    ],
+    "nitrogen_deficiency": [
+      {
+        "class": "healthy_leaf",
+        "count": 3
+      },
+      {
+        "class": "thrips_pest",
+        "count": 2
+      }
+    ],
+    "non_crop": [
+      {
+        "class": "clubroot_crown_gall",
+        "count": 2
+      },
+      {
+        "class": "thrips_pest",
+        "count": 1
+      }
+    ],
+    "peach_leaf_curl": [
+      {
+        "class": "armyworm",
+        "count": 2
+      },
+      {
+        "class": "red_rot_stalk_rot",
+        "count": 1
+      }
+    ],
+    "phytophthora_blight_rot": [
+      {
+        "class": "fusarium_wilt",
+        "count": 2
+      },
+      {
+        "class": "nitrogen_deficiency",
+        "count": 1
+      }
+    ],
+    "planthopper_leafhopper": [
+      {
+        "class": "stem_borer",
+        "count": 1
+      },
+      {
+        "class": "spider_mites",
+        "count": 1
+      }
+    ],
+    "powdery_mildew": [
+      {
+        "class": "leaf_rust",
+        "count": 4
+      },
+      {
+        "class": "whitefly_vector",
+        "count": 1
+      }
+    ],
+    "purple_blotch_blight": [
+      {
+        "class": "aphids",
+        "count": 1
+      }
+    ],
+    "red_rot_stalk_rot": [
+      {
+        "class": "smut_bunt",
+        "count": 4
+      }
+    ],
+    "rice_blast": [
+      {
+        "class": "slug_snail_pest",
+        "count": 1
+      }
+    ],
+    "sclerotinia_stem_rot": [
+      {
+        "class": "stem_borer",
+        "count": 2
+      },
+      {
+        "class": "white_rust",
+        "count": 1
+      }
+    ],
+    "slug_snail_pest": [
+      {
+        "class": "whitefly_vector",
+        "count": 1
+      },
+      {
+        "class": "stem_borer",
+        "count": 1
+      }
+    ],
+    "smut_bunt": [
+      {
+        "class": "bollworm_pod_borer",
+        "count": 2
+      },
+      {
+        "class": "mealybug_scale",
+        "count": 2
+      }
+    ],
+    "spider_mites": [
+      {
+        "class": "yellow_mosaic",
+        "count": 1
+      },
+      {
+        "class": "thrips_pest",
+        "count": 1
+      }
+    ],
+    "stem_borer": [
+      {
+        "class": "powdery_mildew",
+        "count": 1
+      },
+      {
+        "class": "smut_bunt",
+        "count": 1
+      }
+    ],
+    "thrips_pest": [
+      {
+        "class": "aphids",
+        "count": 3
+      },
+      {
+        "class": "planthopper_leafhopper",
+        "count": 2
+      }
+    ],
+    "tungro_viral": [
+      {
+        "class": "nitrogen_deficiency",
+        "count": 1
+      }
+    ],
+    "white_rust": [
+      {
+        "class": "aphids",
+        "count": 2
+      },
+      {
+        "class": "whitefly_vector",
+        "count": 1
+      }
+    ],
+    "whitefly_vector": [
+      {
+        "class": "aphids",
+        "count": 2
+      },
+      {
+        "class": "planthopper_leafhopper",
+        "count": 1
+      }
+    ],
+    "yellow_mosaic": [
+      {
+        "class": "spider_mites",
+        "count": 4
+      },
+      {
+        "class": "mosaic_virus",
+        "count": 2
+      }
+    ]
+  },
+  "prototype_samples_eval": {
+    "aphids.jpg": {
+      "views": 7,
+      "top3": [
+        {
+          "class": "aphids",
+          "prob": 0.634
+        },
+        {
+          "class": "planthopper_leafhopper",
+          "prob": 0.2447
+        },
+        {
+          "class": "thrips_pest",
+          "prob": 0.0233
+        }
+      ]
+    },
+    "bacterial_blight.jpg": {
+      "views": 3,
+      "top3": [
+        {
+          "class": "bacterial_blight",
+          "prob": 0.9873
+        },
+        {
+          "class": "leaf_spot",
+          "prob": 0.0028
+        },
+        {
+          "class": "apple_scab",
+          "prob": 0.0015
+        }
+      ]
+    },
+    "citrus_greening.jpg": {
+      "views": 3,
+      "top3": [
+        {
+          "class": "citrus_greening",
+          "prob": 0.9853
+        },
+        {
+          "class": "rice_blast",
+          "prob": 0.0023
+        },
+        {
+          "class": "coffee_leaf_rust",
+          "prob": 0.0008
+        }
+      ]
+    },
+    "early_blight.jpg": {
+      "views": 3,
+      "top3": [
+        {
+          "class": "early_blight",
+          "prob": 0.8486
+        },
+        {
+          "class": "late_blight",
+          "prob": 0.1173
+        },
+        {
+          "class": "leaf_miner_pest",
+          "prob": 0.0144
+        }
+      ]
+    },
+    "leaf_rust.jpg": {
+      "views": 3,
+      "top3": [
+        {
+          "class": "leaf_rust",
+          "prob": 0.9957
+        },
+        {
+          "class": "leaf_spot",
+          "prob": 0.0005
+        },
+        {
+          "class": "purple_blotch_blight",
+          "prob": 0.0004
+        }
+      ]
+    },
+    "powdery_mildew.jpg": {
+      "views": 7,
+      "top3": [
+        {
+          "class": "powdery_mildew",
+          "prob": 0.999
+        },
+        {
+          "class": "white_rust",
+          "prob": 0.0004
+        },
+        {
+          "class": "aphids",
+          "prob": 0.0003
+        }
+      ]
+    },
+    "rice_blast.jpg": {
+      "views": 3,
+      "top3": [
+        {
+          "class": "rice_blast",
+          "prob": 0.9963
+        },
+        {
+          "class": "leaf_spot",
+          "prob": 0.0008
+        },
+        {
+          "class": "non_crop",
+          "prob": 0.0007
+        }
+      ]
+    },
+    "stem_borer.jpg": {
+      "views": 7,
+      "top3": [
+        {
+          "class": "stem_borer",
+          "prob": 0.9735
+        },
+        {
+          "class": "bollworm_pod_borer",
+          "prob": 0.0054
+        },
+        {
+          "class": "botrytis_gray_mold",
+          "prob": 0.0046
+        }
+      ]
+    }
+  },
+  "phase1_best_val_acc": 0.7717803120613098,
+  "phase2_best_val_acc": 0.84375
+}

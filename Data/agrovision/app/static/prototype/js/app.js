@@ -1,0 +1,9405 @@
+const {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  Children,
+  isValidElement
+} = React;
+
+// 1. DEFAULT PARCELS DATASET (Multi-Parcel Command Centre Registry)
+const DEFAULT_PARCELS = [{
+  id: "farm_wb_01",
+  name: "Bardhaman North Farm",
+  shortName: "Bardhaman North",
+  block: "Bardhaman North (Parcel 1)",
+  crop: "Wheat",
+  cropHindi: "गेहूं (Triticum aestivum)",
+  stage: "Vegetative (Day 42/120)",
+  acreage: "4.5 ac",
+  soil: "Alluvial Clay Loam",
+  lat: 23.2324,
+  lon: 87.8615,
+  temp: "24.5°C",
+  tempNum: 24.5,
+  humidity: "78%",
+  humidityNum: 78,
+  wind: "4.2 km/h",
+  soil_moisture: 48.2,
+  healthIndex: 88,
+  sgi: "4.2 SGI",
+  n: 74.2,
+  idealN: 80,
+  p: 38.4,
+  idealP: 40,
+  k: 38.0,
+  idealK: 50,
+  ph: 6.7,
+  sprayWindow: "Favorable (06:30 - 09:30 AM)",
+  pathogenAlert: "Low Pre-Symptomatic Risk",
+  sowingDate: "10 Oct 2026",
+  statusBadge: "Optimal Holding"
+}, {
+  id: "farm_wb_02",
+  name: "Kalna Delta Farm",
+  shortName: "Kalna Delta",
+  block: "Kalna South (Parcel 2)",
+  crop: "Paddy",
+  cropHindi: "धान / चावल (Oryza sativa)",
+  stage: "Tillering / Active Vegetative",
+  acreage: "3.2 ac",
+  soil: "Heavy Delta Clay",
+  lat: 23.2189,
+  lon: 88.3648,
+  temp: "26.1°C",
+  tempNum: 26.1,
+  humidity: "82%",
+  humidityNum: 82,
+  wind: "6.5 km/h",
+  soil_moisture: 62.0,
+  healthIndex: 82,
+  sgi: "7.8 SGI",
+  n: 82.0,
+  idealN: 90,
+  p: 35.0,
+  idealP: 40,
+  k: 42.0,
+  idealK: 45,
+  ph: 6.4,
+  sprayWindow: "Caution: High Humidity / Evening Rain",
+  pathogenAlert: "Moderate Sheath Blight Risk",
+  sowingDate: "05 Nov 2026",
+  statusBadge: "Standing Water Normal"
+}, {
+  id: "farm_mp_01",
+  name: "Malwa Black Soil Parcel",
+  shortName: "Malwa Valley",
+  block: "Hoshangabad (Parcel 3)",
+  crop: "Soybean",
+  cropHindi: "सोयाबीन (Glycine max)",
+  stage: "Pod Development Stage",
+  acreage: "5.0 ac",
+  soil: "Deep Vertisol Black Cotton Soil",
+  lat: 22.7196,
+  lon: 75.8577,
+  temp: "29.0°C",
+  tempNum: 29.0,
+  humidity: "64%",
+  humidityNum: 64,
+  wind: "5.0 km/h",
+  soil_moisture: 41.5,
+  healthIndex: 91,
+  sgi: "2.1 SGI",
+  n: 68.0,
+  idealN: 70,
+  p: 44.0,
+  idealP: 45,
+  k: 40.0,
+  idealK: 45,
+  ph: 7.1,
+  sprayWindow: "Favorable (07:00 - 09:30 AM)",
+  pathogenAlert: "Negligible Outbreak Risk",
+  sowingDate: "15 Sep 2026",
+  statusBadge: "Field Capacity Optimal"
+}, {
+  id: "farm_pb_01",
+  name: "Ludhiana Canal Belt",
+  shortName: "Ludhiana Canal",
+  block: "Ludhiana West (Parcel 4)",
+  crop: "Cotton",
+  cropHindi: "कपास (Gossypium hirsutum)",
+  stage: "Square Formation / Early Boll",
+  acreage: "6.0 ac",
+  soil: "Sandy Loam Calcareous",
+  lat: 30.9010,
+  lon: 75.8573,
+  temp: "27.8°C",
+  tempNum: 27.8,
+  humidity: "70%",
+  humidityNum: 70,
+  wind: "7.2 km/h",
+  soil_moisture: 44.0,
+  healthIndex: 85,
+  sgi: "3.4 SGI",
+  n: 90.0,
+  idealN: 100,
+  p: 32.0,
+  idealP: 35,
+  k: 46.0,
+  idealK: 50,
+  ph: 7.4,
+  sprayWindow: "Favorable Morning Window",
+  pathogenAlert: "Low Fungal Risk • Whitefly Watch",
+  sowingDate: "20 Aug 2026",
+  statusBadge: "Irrigation Due Tomorrow"
+}];
+
+// 2. SAMPLE SPECIMENS DATASET (For 1-Click Field Validation across Expanded 26-Class Model)
+const SAMPLE_SPECIMENS = [{
+  id: "leaf_rust",
+  title: "Leaf Rust (Puccinia)",
+  crop: "Wheat",
+  img: "samples/leaf_rust.jpg?v=54",
+  symptom: "Orange-brown uredinial rust pustules erupting along elongated cereal blades.",
+  category: "Fungal Foliar"
+}, {
+  id: "aphids",
+  title: "Aphid Colony",
+  crop: "Wheat",
+  img: "samples/aphids.jpg?v=54",
+  symptom: "Dense clusters of tiny sucking aphids under tender shoot tips with sticky honeydew.",
+  category: "Sucking Pest"
+}, {
+  id: "powdery_mildew",
+  title: "Powdery Mildew",
+  crop: "Squash",
+  img: "samples/powdery_mildew.jpg?v=54",
+  symptom: "Superficial white powdery talcum-like fungal patches expanding across leaf surfaces.",
+  category: "Fungal Spore"
+}, {
+  id: "stem_borer",
+  title: "Stem Borer",
+  crop: "Rice",
+  img: "samples/stem_borer.jpg?v=54",
+  symptom: "Pyralid stem borer adult moth & dead-heart tiller boring risk in paddy/maize.",
+  category: "Borer Pest"
+}, {
+  id: "rice_blast",
+  title: "Rice Blast (Magnaporthe)",
+  crop: "Rice",
+  img: "samples/rice_blast.jpg?v=54",
+  symptom: "Diamond-shaped gray-centered foliar blast lesions with dark brown borders on paddy blade.",
+  category: "Critical Fungal"
+}, {
+  id: "early_blight",
+  title: "Early Blight (Alternaria)",
+  crop: "Potato",
+  img: "samples/early_blight.jpg?v=54",
+  symptom: "Dark concentric bullseye necrotic spots ringed by chlorotic yellowing on potato leaf.",
+  category: "Fungal Blight"
+}, {
+  id: "bacterial_blight",
+  title: "Bacterial Blight / Spot",
+  crop: "Peach",
+  img: "samples/bacterial_blight.jpg?v=54",
+  symptom: "Angular water-soaked bacterial lesions coalescing along leaf margins and veins.",
+  category: "Bacterial Spot"
+}, {
+  id: "citrus_greening",
+  title: "Citrus Greening (HLB)",
+  crop: "Orange",
+  img: "samples/citrus_greening.jpg?v=54",
+  symptom: "Asymmetric blotchy yellow mottling along citrus leaf midribs transmitted by psyllids.",
+  category: "Vector Disease"
+}, {
+  id: "black_sigatoka",
+  title: "Black Sigatoka",
+  crop: "Banana",
+  img: "samples/black_sigatoka.jpg?v=54",
+  symptom: "Reddish-brown necrotic streaks coalescing along leaf margins in banana plantations.",
+  category: "Fungal Streak"
+}, {
+  id: "coffee_leaf_rust",
+  title: "Coffee Leaf Rust",
+  crop: "Coffee",
+  img: "samples/coffee_leaf_rust.jpg?v=54",
+  symptom: "Powdery orange-yellow uredinial pustules developing on undersides of coffee leaves.",
+  category: "Fungal Rust"
+}, {
+  id: "citrus_canker",
+  title: "Citrus Canker",
+  crop: "Lemon",
+  img: "samples/citrus_canker.jpg?v=54",
+  symptom: "Raised corky scab lesions surrounded by water-soaked yellow halos on citrus foliage.",
+  category: "Bacterial Canker"
+}, {
+  id: "downy_mildew",
+  title: "Downy Mildew",
+  crop: "Grapes",
+  img: "samples/downy_mildew.jpg?v=54",
+  symptom: "Yellowish oil-spot patches on upper leaf surface with white sporangiophores beneath.",
+  category: "Oomycete Mildew"
+}, {
+  id: "fusarium_wilt",
+  title: "Fusarium Wilt",
+  crop: "Cotton",
+  img: "samples/fusarium_wilt.jpg?v=54",
+  symptom: "Marginal yellowing, vascular browning, and progressive wilting across cotton canopy.",
+  category: "Vascular Wilt"
+}, {
+  id: "sheath_blight",
+  title: "Sheath Blight (Rhizoctonia)",
+  crop: "Rice (Paddy)",
+  img: "samples/sheath_blight.jpg?v=54",
+  symptom: "Greenish-grey oval lesions with brown margins advancing up rice leaf sheaths.",
+  category: "Fungal Sheath"
+}, {
+  id: "smut_bunt",
+  title: "Whip Smut / Bunt",
+  crop: "Sugarcane",
+  img: "samples/smut_bunt.jpg?v=54",
+  symptom: "Blackened whip-like fungal sori erupting from apical shoots and tillers.",
+  category: "Fungal Smut"
+}, {
+  id: "white_rust",
+  title: "White Rust (Albugo)",
+  crop: "Mustard",
+  img: "samples/white_rust.jpg?v=54",
+  symptom: "Raised creamy-white blister pustules scattered across crucifer foliage.",
+  category: "Oomycete Rust"
+}];
+
+// =========================================================================
+// AGRONOMIC HELPERS & FREE API ADAPTERS
+// =========================================================================
+const INDIA_STATES_LIST = ["Andhra Pradesh", "Assam", "Bihar", "Chhattisgarh", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Odisha", "Punjab", "Rajasthan", "Tamil Nadu", "Telangana", "Uttar Pradesh", "Uttarakhand", "West Bengal"];
+const SOIL_TEXTURES_LIST = ["Alluvial Loam", "Alluvial Clay Loam", "Heavy Delta Clay", "Deep Vertisol Black Cotton Soil", "Red Sandy Loam", "Lateritic Loam", "Silty Clay Loam", "Arid Sandy Loam"];
+const GROWTH_STAGES_LIST = ["Germination", "Seedling", "Vegetative", "Tillering", "Flowering", "Pod / Grain Filling", "Maturity"];
+function getSeasonForMonth(monthIndex0) {
+  if (monthIndex0 >= 9 || monthIndex0 <= 2) return "Rabi Season";
+  if (monthIndex0 >= 3 && monthIndex0 <= 5) return "Zaid Season";
+  return "Kharif Season";
+}
+function findCropMeta(cropName) {
+  const list = typeof window !== "undefined" && Array.isArray(window.CROPS_104_DATA) ? window.CROPS_104_DATA : [];
+  const raw = String(cropName || "Wheat").trim().toLowerCase();
+  const q = raw === "paddy" ? "rice" : raw;
+  const hit = list.find(c => {
+    const cn = (c.crop_name || "").toLowerCase();
+    const dn = (c.display_name || "").toLowerCase();
+    return cn === q || dn === q || cn.includes(q) || q.length > 3 && dn.includes(q);
+  });
+  let idealN = 80,
+    idealP = 40,
+    idealK = 45;
+  if (hit && hit.fertilisers) {
+    const m = String(hit.fertilisers).match(/(\d+)\s*[-/:]\s*(\d+)\s*[-/:]\s*(\d+)/);
+    if (m) {
+      idealN = parseInt(m[1], 10);
+      idealP = parseInt(m[2], 10);
+      idealK = parseInt(m[3], 10);
+    }
+  }
+  const ph = hit && hit.soil_ph ? parseFloat(String(hit.soil_ph).split("-")[0]) || 6.6 : 6.7;
+  return {
+    idealN,
+    idealP,
+    idealK,
+    ph,
+    commonDisease: hit?.common_disease || "Foliar Blight & Rust",
+    preventiveMeasure: hit?.preventive_measure || "Scout abaxial foliage every 4 days and spray bio-control in calm morning windows.",
+    scientificName: hit?.scientific_name || "",
+    tempRange: hit?.temp_c || "20 - 30",
+    rhRange: hit?.humidity_pct || "60 - 80"
+  };
+}
+function _parseLocalCalendarDate(raw) {
+  if (!raw || !String(raw).trim()) return null;
+  const s = String(raw).trim();
+  const isoMatch = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (isoMatch) {
+    return new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10));
+  }
+  const dmyMatch = s.match(/^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})/);
+  if (dmyMatch) {
+    const months = {
+      jan: 0,
+      feb: 1,
+      mar: 2,
+      apr: 3,
+      may: 4,
+      jun: 5,
+      jul: 6,
+      aug: 7,
+      sep: 8,
+      oct: 9,
+      nov: 10,
+      dec: 11
+    };
+    const mIdx = months[dmyMatch[2].slice(0, 3).toLowerCase()];
+    if (mIdx != null) {
+      return new Date(parseInt(dmyMatch[3], 10), mIdx, parseInt(dmyMatch[1], 10));
+    }
+  }
+  const parsed = new Date(s);
+  return isNaN(parsed.getTime()) ? null : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+}
+function getCropCycleDays(cropName = "Wheat") {
+  const c = String(cropName || "").toLowerCase();
+  if (c.includes("sugarcane")) return 300;
+  if (c.includes("cotton")) return 150;
+  if (c.includes("paddy") || c.includes("rice")) return 125;
+  if (c.includes("soybean") || c.includes("gram") || c.includes("mustard")) return 105;
+  if (c.includes("potato") || c.includes("tomato")) return 95;
+  return 120;
+}
+function getStageLabelForPct(pct, cropName = "Wheat") {
+  const c = String(cropName || "").toLowerCase();
+  if (pct < 12) return "Germination & Emergence";
+  if (pct < 26) return "Early Seedling";
+  if (pct < 52) return c.includes("wheat") || c.includes("paddy") || c.includes("rice") ? "Tillering / Vegetative" : "Active Vegetative Growth";
+  if (pct < 74) return c.includes("wheat") || c.includes("paddy") || c.includes("rice") ? "Flowering / Panicle Heading" : "Flowering / Pod & Boll Initiation";
+  if (pct < 92) return "Grain Filling / Ripening";
+  return "Physiological Maturity / Harvest";
+}
+function calcPhenologyProgress(sowingDateStr, cropName = "Wheat") {
+  const totalDays = getCropCycleDays(cropName);
+  const now = new Date();
+  const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let sowMid = _parseLocalCalendarDate(sowingDateStr);
+  if (!sowMid) {
+    sowMid = new Date(todayMid.getTime() - 40 * 86400000);
+  }
+  const diffDays = Math.max(1, Math.min(totalDays, Math.round((todayMid.getTime() - sowMid.getTime()) / 86400000)));
+  const pct = Math.max(4, Math.min(100, Math.round(diffDays / totalDays * 100)));
+  const stageLabel = getStageLabelForPct(pct, cropName);
+  const harv = new Date(sowMid.getTime() + totalDays * 86400000);
+  return {
+    sowingLabel: sowMid.toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric"
+    }),
+    rawSowingIso: `${sowMid.getFullYear()}-${String(sowMid.getMonth() + 1).padStart(2, "0")}-${String(sowMid.getDate()).padStart(2, "0")}`,
+    daysElapsed: diffDays,
+    totalDays,
+    pct,
+    stageLabel,
+    stageDisplay: `${stageLabel} (Day ${diffDays}/${totalDays})`,
+    harvestLabel: harv.toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric"
+    })
+  };
+}
+function enrichParcelDaily(p) {
+  const phen = calcPhenologyProgress(p.rawSowingDate || p.sowingDate, p.crop);
+  const meta = findCropMeta(p.crop || "Wheat");
+  return {
+    ...p,
+    stage: phen.stageDisplay,
+    rawStage: phen.stageLabel,
+    sowingDate: phen.sowingLabel,
+    rawSowingDate: phen.rawSowingIso,
+    phenologyPct: phen.pct,
+    daysElapsed: phen.daysElapsed,
+    totalDays: phen.totalDays,
+    harvestEstimate: phen.harvestLabel,
+    commonDisease: p.commonDisease || meta.commonDisease,
+    preventiveMeasure: p.preventiveMeasure || meta.preventiveMeasure
+  };
+}
+function buildParcelFromRemote(f) {
+  const meta = findCropMeta(f.current_crop || "Wheat");
+  const cropName = f.current_crop || "Wheat";
+  const sowing = f.sowing_date || "";
+  const phen = calcPhenologyProgress(sowing, cropName);
+  const acreageVal = f.acreage != null ? f.acreage : 2.5;
+  const distState = f.region || [f.district, f.state].filter(Boolean).join(", ") || "India";
+  return {
+    id: f.id,
+    farmer_id: f.farmer_id,
+    name: f.farm_name || "My Farm Plot",
+    shortName: (f.farm_name || "My Plot").slice(0, 18),
+    block: distState,
+    state: f.state || (distState.includes(",") ? distState.split(",")[1].trim() : "West Bengal"),
+    district: f.district || (distState.includes(",") ? distState.split(",")[0].trim() : distState),
+    crop: cropName,
+    stage: phen.stageDisplay,
+    rawStage: phen.stageLabel,
+    acreage: `${acreageVal} ac`,
+    acreageNum: acreageVal,
+    soil: f.soil_type || "Alluvial Loam",
+    lat: f.latitude != null ? f.latitude : 23.2324,
+    lon: f.longitude != null ? f.longitude : 87.8615,
+    temp: "--",
+    tempNum: 25.0,
+    humidity: "--",
+    humidityNum: 72,
+    wind: "--",
+    soil_moisture: 48.0,
+    healthIndex: 88,
+    sgi: "3.8 SGI",
+    n: Math.round(meta.idealN * 0.9 * 10) / 10,
+    idealN: meta.idealN,
+    p: Math.round(meta.idealP * 0.92 * 10) / 10,
+    idealP: meta.idealP,
+    k: Math.round(meta.idealK * 0.88 * 10) / 10,
+    idealK: meta.idealK,
+    ph: meta.ph,
+    commonDisease: meta.commonDisease,
+    preventiveMeasure: meta.preventiveMeasure,
+    sprayWindow: "Checking live Open-Meteo telemetry...",
+    pathogenAlert: "Monitoring Pre-Symptomatic Risk",
+    sowingDate: phen.sowingLabel,
+    rawSowingDate: phen.rawSowingIso,
+    phenologyPct: phen.pct,
+    daysElapsed: phen.daysElapsed,
+    totalDays: phen.totalDays,
+    harvestEstimate: phen.harvestLabel,
+    statusBadge: "Root-Zone Monitored"
+  };
+}
+function speakAgroText(text, lang = "en", onFinish = null) {
+  if (!text) return;
+  try {
+    if (window.__agroAudio) {
+      window.__agroAudio.pause();
+      window.__agroAudio = null;
+    }
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  } catch (e) {}
+  const fallbackSpeech = () => {
+    if (window.speechSynthesis) {
+      const utt = new SpeechSynthesisUtterance(text);
+      utt.lang = lang === "pa" ? "pa-IN" : lang === "hi" ? "hi-IN" : "en-IN";
+      utt.rate = 0.95;
+      if (onFinish) {
+        utt.onend = onFinish;
+        utt.onerror = onFinish;
+      }
+      window.speechSynthesis.speak(utt);
+    } else if (onFinish) {
+      onFinish();
+    }
+  };
+  if (window.AgriAPI && typeof window.AgriAPI.getVoiceTTSUrl === "function") {
+    try {
+      const audio = new Audio(window.AgriAPI.getVoiceTTSUrl(text, lang));
+      window.__agroAudio = audio;
+      audio.onended = () => {
+        if (onFinish) onFinish();
+      };
+      audio.onerror = () => fallbackSpeech();
+      audio.play().catch(() => fallbackSpeech());
+      return;
+    } catch (e) {
+      fallbackSpeech();
+      return;
+    }
+  }
+  fallbackSpeech();
+}
+
+// Crisp monochrome Lucide-style stroke icons (eliminates OS/emoji inconsistency)
+const AGRO_ICON_PATHS = {
+  dashboard: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("rect", {
+    x: "3",
+    y: "3",
+    width: "7",
+    height: "7",
+    rx: "1.5"
+  }), /*#__PURE__*/React.createElement("rect", {
+    x: "14",
+    y: "3",
+    width: "7",
+    height: "5",
+    rx: "1.5"
+  }), /*#__PURE__*/React.createElement("rect", {
+    x: "14",
+    y: "12",
+    width: "7",
+    height: "9",
+    rx: "1.5"
+  }), /*#__PURE__*/React.createElement("rect", {
+    x: "3",
+    y: "14",
+    width: "7",
+    height: "7",
+    rx: "1.5"
+  })),
+  user: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "12",
+    cy: "7",
+    r: "4"
+  })),
+  lock: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("rect", {
+    x: "3",
+    y: "11",
+    width: "18",
+    height: "11",
+    rx: "2"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M7 11V7a5 5 0 0 1 10 0v4"
+  })),
+  logout: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"
+  }), /*#__PURE__*/React.createElement("polyline", {
+    points: "16 17 21 12 16 7"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "21",
+    y1: "12",
+    x2: "9",
+    y2: "12"
+  })),
+  trash: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("polyline", {
+    points: "3 6 5 6 21 6"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M10 11v6"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M14 11v6"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"
+  })),
+  alert: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "12",
+    y1: "9",
+    x2: "12",
+    y2: "13"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "12",
+    y1: "17",
+    x2: "12.01",
+    y2: "17"
+  })),
+  info: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("circle", {
+    cx: "12",
+    cy: "12",
+    r: "10"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "12",
+    y1: "16",
+    x2: "12",
+    y2: "12"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "12",
+    y1: "8",
+    x2: "12.01",
+    y2: "8"
+  })),
+  check: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M22 11.08V12a10 10 0 1 1-5.93-9.14"
+  }), /*#__PURE__*/React.createElement("polyline", {
+    points: "22 4 12 14.01 9 11.01"
+  })),
+  volume: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("polygon", {
+    points: "11 5 6 9 2 9 2 15 6 15 11 19 11 5"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M15.54 8.46a5 5 0 0 1 0 7.07"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M19.07 4.93a10 10 0 0 1 0 14.14"
+  })),
+  edit: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
+  })),
+  microscope: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M6 18h8"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M3 22h18"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M14 22a7 7 0 1 0 0-14h-1"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M9 14h2"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"
+  })),
+  zap: /*#__PURE__*/React.createElement("polygon", {
+    points: "13 2 3 14 12 14 11 22 21 10 12 10 13 2"
+  }),
+  leaf: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"
+  })),
+  flask: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M9 3h6"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"
+  })),
+  thumbsUp: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M7 10v12"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2h0a3.13 3.13 0 0 1 3 3.88Z"
+  })),
+  thumbsDown: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M17 14V2"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22h0a3.13 3.13 0 0 1-3-3.88Z"
+  })),
+  mail: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("rect", {
+    width: "20",
+    height: "16",
+    x: "2",
+    y: "4",
+    rx: "2"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"
+  })),
+  message: /*#__PURE__*/React.createElement("path", {
+    d: "M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"
+  }),
+  map: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("polygon", {
+    points: "3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "9",
+    y1: "3",
+    x2: "9",
+    y2: "18"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "15",
+    y1: "6",
+    x2: "15",
+    y2: "21"
+  })),
+  mountain: /*#__PURE__*/React.createElement("path", {
+    d: "m8 3 4 8 5-5 5 15H2L8 3z"
+  }),
+  satellite: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M13 7 9 3 5 7l4 4"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "m17 11 4 4-4 4-4-4"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "m8 12 4 4 6-6-4-4Z"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "m16 8 3-3"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M9 21a6 6 0 0 0-6-6"
+  })),
+  globe: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("circle", {
+    cx: "12",
+    cy: "12",
+    r: "10"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "2",
+    y1: "12",
+    x2: "22",
+    y2: "12"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+  })),
+  tractor: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M3 4h9l1 7"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M4 11V4"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M8 10V4"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M18 5c-.6 0-1 .4-1 1v5.6"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "m10 11 11 .9c.6 0 .9.5.8 1.1l-.8 5h-1"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "7",
+    cy: "15",
+    r: "4"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "18",
+    cy: "18",
+    r: "2"
+  })),
+  pin: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "12",
+    cy: "10",
+    r: "3"
+  })),
+  search: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("circle", {
+    cx: "11",
+    cy: "11",
+    r: "8"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "21",
+    y1: "21",
+    x2: "16.65",
+    y2: "16.65"
+  })),
+  mic: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M19 10v2a7 7 0 0 1-14 0v-2"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "12",
+    y1: "19",
+    x2: "12",
+    y2: "22"
+  })),
+  stop: /*#__PURE__*/React.createElement("rect", {
+    x: "6",
+    y: "6",
+    width: "12",
+    height: "12",
+    rx: "2"
+  }),
+  bell: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M10.3 21a1.94 1.94 0 0 0 3.4 0"
+  })),
+  chart: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("line", {
+    x1: "18",
+    y1: "20",
+    x2: "18",
+    y2: "10"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "12",
+    y1: "20",
+    x2: "12",
+    y2: "4"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "6",
+    y1: "20",
+    x2: "6",
+    y2: "14"
+  })),
+  arrowLeft: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("line", {
+    x1: "19",
+    y1: "12",
+    x2: "5",
+    y2: "12"
+  }), /*#__PURE__*/React.createElement("polyline", {
+    points: "12 19 5 12 12 5"
+  })),
+  arrowRight: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("line", {
+    x1: "5",
+    y1: "12",
+    x2: "19",
+    y2: "12"
+  }), /*#__PURE__*/React.createElement("polyline", {
+    points: "12 5 19 12 12 19"
+  })),
+  file: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+  }), /*#__PURE__*/React.createElement("polyline", {
+    points: "14 2 14 8 20 8"
+  })),
+  image: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("rect", {
+    x: "3",
+    y: "3",
+    width: "18",
+    height: "18",
+    rx: "2"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "8.5",
+    cy: "8.5",
+    r: "1.5"
+  }), /*#__PURE__*/React.createElement("polyline", {
+    points: "21 15 16 10 5 21"
+  })),
+  chevronUp: /*#__PURE__*/React.createElement("polyline", {
+    points: "18 15 12 9 6 15"
+  }),
+  chevronDown: /*#__PURE__*/React.createElement("polyline", {
+    points: "6 9 12 15 18 9"
+  })
+};
+function AgroIcon({
+  name,
+  className = "w-3.5 h-3.5 shrink-0"
+}) {
+  const paths = AGRO_ICON_PATHS[name] || AGRO_ICON_PATHS.info;
+  return /*#__PURE__*/React.createElement("svg", {
+    className: className,
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "1.75",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    viewBox: "0 0 24 24",
+    "aria-hidden": "true"
+  }, paths);
+}
+
+// =========================================================================
+// REACT BITS COMPONENTS: CountUp, AnimatedList, SpotlightCard, GlareHover, Stepper
+// Zero-bundler UMD React 18 ports adapted to AGROVISION botanical palette.
+// =========================================================================
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+const rbClamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const rbClamp01 = value => Math.min(1, Math.max(0, value));
+const rbSmootherstep = t => t * t * t * (t * (t * 6 - 15) + 10);
+const rbMod10 = value => (value % 10 + 10) % 10;
+const rbSize = value => typeof value === "number" ? `${value}px` : value;
+const RB_SPRING = "linear(0, 0.0603, 0.2033, 0.3821, 0.5633, 0.7258, 0.8584, 0.9574, 1.0242, 1.0634, 1.0809, 1.0828, 1.0747, 1.0613, 1.046, 1.0313, 1.0186, 1.0085, 1.0012, 0.9965, 0.994, 0.9931, 0.9933, 0.9941, 0.9953, 0.9966, 0.9978, 0.9988, 1)";
+
+// Browser-native motion primitives replacing motion/react (cubicBezier, useInView, animate)
+function rbCubicBezier(x1, y1, x2, y2) {
+  const sampleX = t => ((1 - 3 * x2 + 3 * x1) * t + (3 * x2 - 6 * x1)) * t * t + 3 * x1 * t;
+  const sampleY = t => ((1 - 3 * y2 + 3 * y1) * t + (3 * y2 - 6 * y1)) * t * t + 3 * y1 * t;
+  return x => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) * 0.5;
+      if (sampleX(mid) < x) lo = mid;else hi = mid;
+    }
+    return sampleY((lo + hi) * 0.5);
+  };
+}
+function rbUseInView(ref, options = {}) {
+  const {
+    once = true,
+    margin = "0px"
+  } = options;
+  const [inView, setInView] = useState(() => typeof window === "undefined" || typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return undefined;
+    }
+    let stopped = false;
+    const obs = new IntersectionObserver(entries => {
+      if (stopped) return;
+      const hit = entries.some(entry => entry.isIntersecting);
+      if (hit) {
+        setInView(true);
+        if (once) {
+          stopped = true;
+          obs.disconnect();
+        }
+      } else if (!once) {
+        setInView(false);
+      }
+    }, {
+      rootMargin: margin
+    });
+    obs.observe(node);
+    return () => {
+      stopped = true;
+      obs.disconnect();
+    };
+  }, [ref, once, margin]);
+  return inView;
+}
+function rbAnimate(from, to, {
+  duration = 1,
+  delay = 0,
+  ease = t => t,
+  onUpdate,
+  onComplete
+} = {}) {
+  const durationMs = Math.max(0, duration * 1000);
+  const delayMs = Math.max(0, delay * 1000);
+  const easeFn = typeof ease === "function" ? ease : t => t;
+  let rafId = 0;
+  let timerId = 0;
+  let stopped = false;
+  const startLoop = () => {
+    if (stopped) return;
+    if (durationMs === 0) {
+      if (onUpdate) onUpdate(to);
+      if (onComplete) onComplete();
+      return;
+    }
+    const startTs = performance.now();
+    const tick = now => {
+      if (stopped) return;
+      const rawT = Math.min(1, Math.max(0, (now - startTs) / durationMs));
+      const easedT = easeFn(rawT);
+      if (onUpdate) onUpdate(from + (to - from) * easedT);
+      if (rawT < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else if (onComplete) {
+        onComplete();
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+  };
+  if (delayMs > 0) timerId = window.setTimeout(startLoop, delayMs);else startLoop();
+  return {
+    stop() {
+      stopped = true;
+      if (timerId) window.clearTimeout(timerId);
+      if (rafId) cancelAnimationFrame(rafId);
+    }
+  };
+}
+
+// --- 1. React Bits: <CountUp /> ---
+const RB_CU_CELL = 1.2;
+const RB_CU_STAGGER = 0.07;
+const RB_CU_UNITS = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]];
+const RB_CU_SLOT_STYLE = {
+  display: "inline-block",
+  height: `${RB_CU_CELL}em`,
+  lineHeight: `${RB_CU_CELL}em`
+};
+const RB_CU_SR_ONLY = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: "hidden",
+  clip: "rect(0, 0, 0, 0)",
+  whiteSpace: "nowrap",
+  border: 0
+};
+const rbSmoothEdge = (edge0, edge1, value) => rbSmootherstep(rbClamp01((value - edge0) / (edge1 - edge0)));
+const rbMakeSpring = overshoot => {
+  const log = Math.log(Math.min(0.5, Math.max(0.001, overshoot)));
+  const zeta = -log / Math.sqrt(Math.PI * Math.PI + log * log);
+  const damped = Math.PI / 0.52;
+  const natural = damped / Math.sqrt(1 - zeta * zeta);
+  const raw = t => 1 - Math.exp(-zeta * natural * t) * (Math.cos(damped * t) + zeta * natural / damped * Math.sin(damped * t));
+  const residual = 1 - raw(1);
+  return t => t >= 1 ? 1 : raw(t) + residual * t * t * t;
+};
+const RB_CU_EASINGS = {
+  linear: t => t,
+  easeOut: rbCubicBezier(0.33, 1, 0.68, 1),
+  expo: t => t >= 1 ? 1 : (1 - Math.pow(2, -10 * t)) / (1 - Math.pow(2, -10)),
+  spring: rbMakeSpring(0.06)
+};
+const rbCuDecimalPlaces = num => {
+  const str = Number(num || 0).toString();
+  if (str.includes(".")) {
+    const decimals = str.split(".")[1];
+    if (parseInt(decimals, 10) !== 0) return decimals.length;
+  }
+  return 0;
+};
+const rbCuUnitFor = value => RB_CU_UNITS.find(([size]) => Math.abs(value) >= size * 0.9995) || [1, ""];
+const rbCuScaleFor = (value, compact, decimals, places) => {
+  if (!compact) return {
+    size: 1,
+    label: "",
+    digits: places
+  };
+  const [size, label] = rbCuUnitFor(value);
+  const digits = decimals ?? (label ? Math.abs(value) / size < 100 ? 1 : 0 : places);
+  return {
+    size,
+    label,
+    digits
+  };
+};
+const rbCuSplitNumber = (value, digits, size) => {
+  const fixed = (Math.abs(value) / size).toFixed(digits);
+  const [int, frac = ""] = fixed.split(".");
+  return {
+    negative: value < 0 && Number(fixed) !== 0,
+    int,
+    frac
+  };
+};
+const rbCuGroup = (int, separator) => separator ? int.replace(/\B(?=(\d{3})+(?!\d))/g, separator) : int;
+const rbCuBuildRoll = (a, b, spin, {
+  compact,
+  decimals,
+  places,
+  separator
+}) => {
+  const {
+    size,
+    label,
+    digits
+  } = rbCuScaleFor(b, compact, decimals, places);
+  const pa = rbCuSplitNumber(a, digits, size);
+  const pb = rbCuSplitNumber(b, digits, size);
+  const length = Math.max(pa.int.length, pb.int.length);
+  const slots = [];
+  const columns = [];
+  if (pa.negative || pb.negative) slots.push({
+    char: "-",
+    enter: !pa.negative,
+    leave: !pb.negative
+  });
+  const digitAt = (parts, place) => {
+    if (place < 0) return Number(parts.frac[-place - 1]);
+    const index = parts.int.length - 1 - place;
+    return index >= 0 ? Number(parts.int[index]) : null;
+  };
+  for (let place = length - 1; place >= -digits; place--) {
+    if (place === -1) slots.push({
+      char: "."
+    });
+    const start = digitAt(pa, place);
+    const end = digitAt(pb, place);
+    const column = {
+      slot: slots.length,
+      index: columns.length,
+      place,
+      from: start ?? 0,
+      to: end ?? 0,
+      enter: start === null,
+      leave: end === null
+    };
+    slots.push(column);
+    columns.push(column);
+    if (separator && place > 0 && place % 3 === 0) slots.push({
+      char: separator,
+      follow: column.index
+    });
+  }
+  const up = spin || b >= a;
+  columns.forEach((column, index) => {
+    const rank = columns.length - 1 - index;
+    const base = up ? rbMod10(column.to - column.from) : -rbMod10(column.from - column.to);
+    const turns = spin ? Math.max(1, 3 - rank) : Math.min(Math.floor(Math.abs(b - a) / (size * Math.pow(10, column.place + 1))), Math.max(0, 3 - rank));
+    column.delta = base + (up ? 10 : -10) * turns;
+  });
+  return {
+    slots,
+    columns,
+    label
+  };
+};
+function CountUp({
+  to,
+  from = 0,
+  direction = "up",
+  delay = 0,
+  duration = 2,
+  className = "",
+  style,
+  startWhen = true,
+  separator = "",
+  prefix = "",
+  suffix = "",
+  mode = "count",
+  easing = "easeOut",
+  decimals,
+  format = "standard",
+  trigger = "view",
+  replayOnHover = false,
+  onStart,
+  onEnd
+}) {
+  const ref = useRef(null);
+  const textRef = useRef(null);
+  const slotRefs = useRef([]);
+  const filterRefs = useRef([]);
+  const fallbackIdRef = useRef("cu-" + Math.random().toString(36).slice(2, 8));
+  const rawUid = typeof useId === "function" ? useId() : fallbackIdRef.current;
+  const uid = rawUid.replace(/[^\w-]/g, "");
+  const startValue = direction === "down" ? to : from;
+  const endValue = direction === "down" ? from : to;
+  const valueRef = useRef(startValue);
+  const startedRef = useRef(false);
+  const runningRef = useRef(false);
+  const [play, setPlay] = useState(null);
+  const isInView = rbUseInView(ref, {
+    once: true,
+    margin: "0px"
+  });
+  const active = trigger === "load" || isInView;
+  const compact = format === "compact";
+  const places = decimals ?? Math.max(rbCuDecimalPlaces(from), rbCuDecimalPlaces(to));
+  const formatValue = useCallback(latest => {
+    const {
+      size,
+      label,
+      digits
+    } = rbCuScaleFor(latest, compact, decimals, places);
+    const parts = rbCuSplitNumber(latest, digits, size);
+    const body = `${parts.negative ? "-" : ""}${rbCuGroup(parts.int, separator)}${parts.frac ? `.${parts.frac}` : ""}`;
+    return `${prefix}${body}${label}${suffix}`;
+  }, [compact, decimals, places, separator, prefix, suffix]);
+  const model = useMemo(() => {
+    if (mode !== "roll") return null;
+    const a = play ? play.from : startValue;
+    const b = play ? play.to : endValue;
+    return rbCuBuildRoll(a, b, !!play?.spin, {
+      compact,
+      decimals,
+      places,
+      separator
+    });
+  }, [mode, play, startValue, endValue, compact, decimals, places, separator]);
+  const [initialText] = useState(() => formatValue(startValue));
+  const latestRef = useRef(null);
+  useIsomorphicLayoutEffect(() => {
+    latestRef.current = {
+      formatValue,
+      onStart,
+      onEnd,
+      model,
+      mode,
+      easing,
+      duration: Math.max(0, duration),
+      delay
+    };
+  });
+  useIsomorphicLayoutEffect(() => {
+    if (!startedRef.current) valueRef.current = startValue;
+    if (mode === "count" && !runningRef.current && textRef.current) {
+      textRef.current.textContent = formatValue(valueRef.current);
+    }
+  }, [mode, startValue, formatValue]);
+  useEffect(() => {
+    if (!active || !startWhen) return;
+    startedRef.current = true;
+    setPlay(previous => ({
+      id: (previous?.id || 0) + 1,
+      from: valueRef.current,
+      to: endValue,
+      spin: false,
+      wait: true
+    }));
+  }, [active, startWhen, endValue]);
+  useEffect(() => {
+    if (!play) return undefined;
+    const live = latestRef.current;
+    const easeFn = RB_CU_EASINGS[live.easing] || RB_CU_EASINGS.easeOut;
+    const total = live.duration;
+    const progress = t => total > 0 ? rbClamp01(t / total) : 1;
+    let render;
+    if (live.mode === "roll" && live.model && ref.current) {
+      const {
+        columns: layout,
+        slots
+      } = live.model;
+      const fontSize = parseFloat(getComputedStyle(ref.current).fontSize) || 16;
+      const cell = RB_CU_CELL * fontSize;
+      const stagger = layout.length > 1 ? Math.min(RB_CU_STAGGER, total * 0.4 / (layout.length - 1)) : 0;
+      const span = Math.max(0.001, total - stagger * (layout.length - 1));
+      const columns = layout.map(column => {
+        const box = slotRefs.current[column.slot];
+        const strip = box?.firstChild;
+        return {
+          ...column,
+          box,
+          strip,
+          blur: filterRefs.current[column.index],
+          cells: strip ? Array.from(strip.childNodes, node => node.firstChild) : [],
+          width: box ? box.scrollWidth : 0,
+          ease: live.easing === "spring" ? rbMakeSpring(Math.min(0.12, Math.max(0.01, 0.35 / Math.max(1, Math.abs(column.delta))))) : easeFn,
+          base: Math.floor(column.from),
+          sigma: 0,
+          presence: column.enter ? 0 : 1
+        };
+      });
+      const marks = slots.map((slot, index) => ({
+        ...slot,
+        node: slotRefs.current[index]
+      })).filter(slot => slot.char !== undefined && slot.node && (slot.enter || slot.leave || slot.follow !== undefined)).map(slot => ({
+        ...slot,
+        width: slot.node.scrollWidth
+      }));
+      const fade = (node, width, presence, settled) => {
+        if (!node) return;
+        node.style.width = settled ? "" : `${(presence * width).toFixed(2)}px`;
+        node.style.opacity = settled ? "" : presence.toFixed(3);
+      };
+      render = t => {
+        columns.forEach((column, index) => {
+          if (!column.strip) return;
+          const u = rbClamp01((t - index * stagger) / span);
+          const pos = column.from + column.delta * column.ease(u);
+          const base = Math.floor(pos);
+          if (base !== column.base) {
+            column.base = base;
+            column.cells.forEach((node, offset) => {
+              if (node) node.nodeValue = String(rbMod10(base + offset - 1));
+            });
+          }
+          column.strip.style.transform = `translateY(${(-(1 + pos - base) * RB_CU_CELL).toFixed(4)}em)`;
+          const u0 = Math.max(0, u - 0.004);
+          const u1 = Math.min(1, u + 0.004);
+          const speed = u1 > u0 ? Math.abs(column.delta) * Math.abs(column.ease(u1) - column.ease(u0)) / (u1 - u0) / span : 0;
+          const sigma = u > 0 && u < 1 ? Math.min(cell * 0.05, speed * cell / 600) : 0;
+          if (Math.abs(sigma - column.sigma) > 0.05 || sigma === 0 && column.sigma !== 0) {
+            column.sigma = sigma;
+            if (sigma > 0.2 && column.blur) {
+              column.blur.setAttribute("stdDeviation", `0 ${sigma.toFixed(2)}`);
+              column.strip.style.filter = `url(#${uid}-${index})`;
+            } else {
+              column.strip.style.filter = "";
+            }
+          }
+          if (column.enter || column.leave) {
+            column.presence = column.enter ? rbSmoothEdge(0, 0.45, u) : 1 - rbSmoothEdge(0.55, 1, u);
+            fade(column.box, column.width, column.presence, column.enter && u >= 1);
+          }
+        });
+        const overall = progress(t);
+        marks.forEach(mark => {
+          if (mark.follow !== undefined) {
+            const column = columns[mark.follow];
+            if (column && (column.enter || column.leave)) fade(mark.node, mark.width, column.presence, column.enter && column.presence >= 1);
+          } else {
+            const presence = mark.enter ? rbSmoothEdge(0, 0.3, overall) : 1 - rbSmoothEdge(0.7, 1, overall);
+            fade(mark.node, mark.width, presence, !!mark.enter && overall >= 1);
+          }
+        });
+        valueRef.current = play.from + (play.to - play.from) * easeFn(overall);
+      };
+    } else {
+      render = t => {
+        const value = play.from + (play.to - play.from) * easeFn(progress(t));
+        valueRef.current = value;
+        if (textRef.current) textRef.current.textContent = latestRef.current.formatValue(value);
+      };
+    }
+    runningRef.current = true;
+    if (typeof live.onStart === "function") live.onStart();
+    const finish = () => {
+      render(Infinity);
+      valueRef.current = play.to;
+      runningRef.current = false;
+      if (typeof latestRef.current.onEnd === "function") latestRef.current.onEnd();
+    };
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      finish();
+      return undefined;
+    }
+    const controls = rbAnimate(0, total, {
+      duration: total,
+      delay: play.wait ? live.delay : 0,
+      ease: "linear",
+      onUpdate: render,
+      onComplete: finish
+    });
+    return () => {
+      controls.stop();
+      runningRef.current = false;
+    };
+  }, [play, uid]);
+  const replay = () => {
+    if (!replayOnHover || runningRef.current || !startedRef.current) return;
+    setPlay(previous => mode === "roll" ? {
+      id: (previous?.id || 0) + 1,
+      from: valueRef.current,
+      to: valueRef.current,
+      spin: true
+    } : {
+      id: (previous?.id || 0) + 1,
+      from: startValue,
+      to: endValue,
+      spin: false
+    });
+  };
+  const finalText = formatValue(play ? play.to : endValue);
+  return /*#__PURE__*/React.createElement("span", {
+    className: className,
+    ref: ref,
+    style: {
+      fontVariantNumeric: "tabular-nums",
+      ...style
+    },
+    onPointerEnter: replayOnHover ? replay : undefined
+  }, model ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
+    key: `roll-${play?.id || 0}`,
+    "aria-hidden": "true",
+    style: {
+      display: "inline-flex",
+      whiteSpace: "pre",
+      userSelect: "none"
+    }
+  }, prefix && /*#__PURE__*/React.createElement("span", {
+    style: RB_CU_SLOT_STYLE
+  }, prefix), model.slots.map((slot, index) => {
+    const hidden = slot.char !== undefined ? slot.enter || slot.follow !== undefined && model.columns[slot.follow].enter : slot.enter;
+    const collapsed = hidden ? {
+      width: 0,
+      opacity: 0
+    } : null;
+    if (slot.char !== undefined) {
+      return /*#__PURE__*/React.createElement("span", {
+        key: index,
+        ref: node => {
+          slotRefs.current[index] = node;
+        },
+        style: {
+          ...RB_CU_SLOT_STYLE,
+          overflow: "hidden",
+          ...collapsed
+        }
+      }, slot.char);
+    }
+    return /*#__PURE__*/React.createElement("span", {
+      key: index,
+      ref: node => {
+        slotRefs.current[index] = node;
+      },
+      style: {
+        ...RB_CU_SLOT_STYLE,
+        position: "relative",
+        overflow: "hidden",
+        ...collapsed
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        display: "flex",
+        flexDirection: "column",
+        transform: `translateY(${-RB_CU_CELL}em)`
+      }
+    }, [-1, 0, 1, 2].map(offset => /*#__PURE__*/React.createElement("span", {
+      key: offset,
+      style: {
+        height: `${RB_CU_CELL}em`
+      }
+    }, rbMod10(slot.from + offset)))));
+  }), model.label && /*#__PURE__*/React.createElement("span", {
+    style: RB_CU_SLOT_STYLE
+  }, model.label), suffix && /*#__PURE__*/React.createElement("span", {
+    style: RB_CU_SLOT_STYLE
+  }, suffix)), /*#__PURE__*/React.createElement("span", {
+    style: RB_CU_SR_ONLY
+  }, finalText), /*#__PURE__*/React.createElement("svg", {
+    "aria-hidden": "true",
+    width: "0",
+    height: "0",
+    style: {
+      position: "absolute"
+    }
+  }, /*#__PURE__*/React.createElement("defs", null, model.columns.map(column => /*#__PURE__*/React.createElement("filter", {
+    key: column.index,
+    id: `${uid}-${column.index}`,
+    x: "-20%",
+    y: "-50%",
+    width: "140%",
+    height: "200%",
+    colorInterpolationFilters: "sRGB"
+  }, /*#__PURE__*/React.createElement("feGaussianBlur", {
+    ref: node => {
+      filterRefs.current[column.index] = node;
+    },
+    stdDeviation: "0 0"
+  })))))) : /*#__PURE__*/React.createElement("span", {
+    key: "count",
+    ref: textRef
+  }, initialText));
+}
+
+// --- 2. React Bits: <AnimatedList /> ---
+const RB_AL_THEMES = {
+  dark: {
+    "--al-frame": "rgba(38, 35, 46, 0.66)",
+    "--al-frame-edge": "rgba(255, 255, 255, 0.08)",
+    "--al-frame-highlight": "rgba(255, 255, 255, 0.07)",
+    "--al-frame-shadow": "0 22px 44px -20px rgba(0, 0, 0, 0.8), 0 6px 16px -8px rgba(0, 0, 0, 0.5)",
+    "--al-tile": "linear-gradient(180deg, #3a3644 0%, #27242f 100%)",
+    "--al-tile-edge": "rgba(255, 255, 255, 0.07)",
+    "--al-tile-highlight": "rgba(255, 255, 255, 0.12)",
+    "--al-tile-shadow": "0 4px 10px -4px rgba(0, 0, 0, 0.7)",
+    "--al-well": "rgba(255, 255, 255, 0.08)",
+    "--al-ink": "#f4f4f5",
+    "--al-muted": "rgba(244, 244, 245, 0.55)",
+    "--al-thumb": "rgba(255, 255, 255, 0.16)",
+    "--al-ring": "rgba(244, 244, 245, 0.3)",
+    "--al-ring-fill": "rgba(244, 244, 245, 0.05)",
+    "--al-hover": "brightness(1.12)",
+    "--al-press": "brightness(0.85)",
+    "--al-active": "brightness(1.16)"
+  },
+  light: {
+    "--al-frame": "rgba(243, 245, 240, 0.88)",
+    "--al-frame-edge": "rgba(62, 79, 71, 0.12)",
+    "--al-frame-highlight": "rgba(255, 255, 255, 0.95)",
+    "--al-frame-shadow": "0 18px 36px -22px rgba(37, 37, 37, 0.18), 0 4px 12px -8px rgba(37, 37, 37, 0.12)",
+    "--al-tile": "linear-gradient(180deg, #ffffff 0%, #f8f7f5 100%)",
+    "--al-tile-edge": "#DCE2D5",
+    "--al-tile-highlight": "rgba(255, 255, 255, 1)",
+    "--al-tile-shadow": "0 2px 6px -3px rgba(37, 37, 37, 0.08)",
+    "--al-well": "#EBF2E4",
+    "--al-ink": "#252525",
+    "--al-muted": "#646E62",
+    "--al-thumb": "rgba(94, 127, 71, 0.25)",
+    "--al-ring": "#5E7F47",
+    "--al-ring-fill": "rgba(94, 127, 71, 0.06)",
+    "--al-hover": "brightness(0.985)",
+    "--al-press": "brightness(0.95)",
+    "--al-active": "none"
+  }
+};
+const RB_AL_HIDDEN = {
+  pop: {
+    above: "translate3d(0, -12px, 0) scale(0.8)",
+    below: "translate3d(0, 12px, 0) scale(0.8)"
+  },
+  slide: {
+    above: "translate3d(0, -28px, 0) scale(0.98)",
+    below: "translate3d(0, 28px, 0) scale(0.98)"
+  },
+  fade: {
+    above: "translate3d(0, -4px, 0)",
+    below: "translate3d(0, 4px, 0)"
+  }
+};
+const RB_AL_FADE_MASK = (() => {
+  const steps = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1];
+  const top = steps.map(t => `rgba(0, 0, 0, ${rbSmootherstep(t).toFixed(3)}) calc(var(--al-fade-top) * ${t})`);
+  const bottom = [...steps].reverse().map(t => `rgba(0, 0, 0, ${rbSmootherstep(t).toFixed(3)}) calc(100% - var(--al-fade-bottom) * ${t})`);
+  return `linear-gradient(to bottom, ${[...top, ...bottom].join(", ")})`;
+})();
+function AnimatedList({
+  items = [],
+  onItemSelect,
+  renderItem,
+  initialSelectedIndex = -1,
+  selectedIndex,
+  selectOnHover = true,
+  enableArrowNavigation = true,
+  loop = false,
+  animation = "pop",
+  animateOnce = false,
+  stagger = 0.05,
+  showGradients = true,
+  fadeSize = 56,
+  displayScrollbar = true,
+  frame = true,
+  theme = "light",
+  accentColor,
+  radius = 12,
+  gap = 8,
+  width = 420,
+  maxHeight = 440,
+  className = "",
+  itemClassName = "",
+  style
+}) {
+  const rootRef = useRef(null);
+  const viewportRef = useRef(null);
+  const trackRef = useRef(null);
+  const indicatorRef = useRef(null);
+  const ringRef = useRef(null);
+  const itemRefs = useRef([]);
+  const engineRef = useRef(null);
+  const keyboardRef = useRef(false);
+  const navigatingRef = useRef(false);
+  const [internalSelected, setInternalSelected] = useState(initialSelectedIndex);
+  const isControlled = typeof selectedIndex === "number";
+  const selected = isControlled ? selectedIndex : internalSelected;
+  const fallbackIdRef = useRef("al-" + Math.random().toString(36).slice(2, 8));
+  const baseId = typeof useId === "function" ? useId() : fallbackIdRef.current;
+  const setSelectedSafe = next => {
+    if (!isControlled) setInternalSelected(next);
+  };
+  const settings = {
+    items,
+    onItemSelect,
+    selected,
+    selectOnHover,
+    enableArrowNavigation,
+    loop,
+    animation,
+    animateOnce,
+    stagger,
+    showGradients,
+    fadeSize
+  };
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  useIsomorphicLayoutEffect(() => {
+    const root = rootRef.current;
+    const viewport = viewportRef.current;
+    const track = trackRef.current;
+    const indicator = indicatorRef.current;
+    const ring = ringRef.current;
+    if (!root || !viewport || !track || !indicator || !ring) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const springEase = CSS.supports?.("transition-timing-function", "linear(0, 1)") ? RB_SPRING : "cubic-bezier(0.34, 1.4, 0.64, 1)";
+    const transition = `transform 620ms ${springEase}, opacity 300ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease`;
+    const motion = {
+      y: 0,
+      h: 0,
+      vy: 0,
+      vh: 0,
+      ty: 0,
+      th: 0,
+      ready: false
+    };
+    const fades = {
+      top: "",
+      bottom: ""
+    };
+    let boxes = [];
+    let current = null;
+    let entered = false;
+    let engaged = false;
+    let pointer = [0, 0];
+    let raf = 0;
+    let last = 0;
+    const mode = () => {
+      const chosen = settingsRef.current.animation;
+      if (chosen === "none" || !RB_AL_HIDDEN[chosen]) return "none";
+      return reduced ? "fade" : chosen;
+    };
+    const apply = (element, state) => {
+      element.dataset.state = state;
+      const pose = current && current !== "none" && state !== "in" ? RB_AL_HIDDEN[current][state] : "";
+      element.style.transform = pose;
+      element.style.opacity = pose ? "0" : "";
+    };
+    const syncRing = () => {
+      const item = itemRefs.current[settingsRef.current.selected];
+      if (!item) return;
+      const state = item.dataset.state || "in";
+      if (state === ring.dataset.state) return;
+      ring.style.transitionDelay = item.style.transitionDelay;
+      apply(ring, state);
+    };
+    const write = () => {
+      indicator.style.transform = `translate3d(0, ${motion.y.toFixed(2)}px, 0)`;
+      indicator.style.height = `${motion.h.toFixed(2)}px`;
+    };
+    const tickFrame = now => {
+      raf = 0;
+      const dt = Math.min(0.05, (now - last) / 1000 || 0);
+      last = now;
+      const omega = 30;
+      const zeta = 0.78;
+      const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
+      const h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        motion.vy += (omega * omega * (motion.ty - motion.y) - 2 * zeta * omega * motion.vy) * h;
+        motion.vh += (omega * omega * (motion.th - motion.h) - 2 * zeta * omega * motion.vh) * h;
+        motion.y += motion.vy * h;
+        motion.h += motion.vh * h;
+      }
+      const moving = Math.abs(motion.ty - motion.y) > 0.05 || Math.abs(motion.th - motion.h) > 0.05 || Math.abs(motion.vy) + Math.abs(motion.vh) > 0.5;
+      if (!moving) {
+        motion.y = motion.ty;
+        motion.h = motion.th;
+        motion.vy = motion.vh = 0;
+      }
+      write();
+      if (moving) raf = requestAnimationFrame(tickFrame);
+    };
+    const place = snap => {
+      const item = itemRefs.current[settingsRef.current.selected];
+      if (!item) {
+        indicator.style.opacity = "0";
+        motion.ready = false;
+        return;
+      }
+      indicator.style.opacity = "1";
+      motion.ty = item.offsetTop;
+      motion.th = item.offsetHeight;
+      if (snap || reduced || !motion.ready) {
+        motion.y = motion.ty;
+        motion.h = motion.th;
+        motion.vy = motion.vh = 0;
+        motion.ready = true;
+        write();
+        return;
+      }
+      if (!raf) {
+        last = performance.now();
+        raf = requestAnimationFrame(tickFrame);
+      }
+    };
+    const updateFades = () => {
+      const s = settingsRef.current;
+      const span = Math.max(1, s.fadeSize);
+      const {
+        scrollTop,
+        scrollHeight,
+        clientHeight
+      } = viewport;
+      const top = s.showGradients ? Math.min(span, Math.max(0, scrollTop)) : 0;
+      const bottom = s.showGradients ? Math.min(span, Math.max(0, scrollHeight - clientHeight - scrollTop)) : 0;
+      const nextTop = `${top.toFixed(1)}px`;
+      const nextBottom = `${bottom.toFixed(1)}px`;
+      if (nextTop !== fades.top) {
+        fades.top = nextTop;
+        viewport.style.setProperty("--al-fade-top", nextTop);
+      }
+      if (nextBottom !== fades.bottom) {
+        fades.bottom = nextBottom;
+        viewport.style.setProperty("--al-fade-bottom", nextBottom);
+      }
+    };
+    const measure = () => {
+      const offset = track.offsetTop;
+      boxes = itemRefs.current.map(item => item ? [offset + item.offsetTop, item.offsetHeight] : null);
+    };
+    const reveal = entrance => {
+      if (!entered) return;
+      const s = settingsRef.current;
+      const top = viewport.scrollTop;
+      const view = viewport.clientHeight;
+      let order = 0;
+      itemRefs.current.forEach((item, index) => {
+        const box = boxes[index];
+        if (!item || !box) return;
+        const start = box[0] - top;
+        const overlap = Math.min(view, start + box[1]) - Math.max(0, start);
+        const hidden = current !== "none" && overlap < Math.min(box[1], view) * 0.5 && !(s.animateOnce && item.dataset.seen);
+        const state = hidden ? start + box[1] / 2 < view / 2 ? "above" : "below" : "in";
+        if (state === item.dataset.state) return;
+        const delayVal = entrance && !hidden ? (order++ * Math.max(0, s.stagger)).toFixed(3) : 0;
+        item.style.transitionDelay = delayVal ? `${delayVal}s, ${delayVal}s, 0s` : "";
+        if (!hidden) item.dataset.seen = "true";
+        apply(item, state);
+      });
+      syncRing();
+    };
+    const sync = () => {
+      const s = settingsRef.current;
+      itemRefs.current.length = s.items.length;
+      const itemsList = itemRefs.current.filter(Boolean);
+      const next = mode();
+      const changed = next !== current;
+      const restyle = changed ? itemsList : itemsList.filter(item => !item.dataset.state);
+      current = next;
+      if (current === "none") entered = true;
+      if (restyle.length) {
+        const elements = changed ? [...restyle, ring] : restyle;
+        for (const element of elements) element.style.transition = "none";
+        for (const item of restyle) apply(item, current === "none" ? "in" : item.dataset.state || "below");
+        if (changed) apply(ring, itemRefs.current[s.selected]?.dataset.state || "in");
+        void root.offsetHeight;
+        for (const element of elements) element.style.transition = transition;
+      }
+      measure();
+      reveal(restyle.length > 0);
+      place(true);
+    };
+    sync();
+    const gate = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries, observer) => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      if (entered) return;
+      entered = true;
+      measure();
+      reveal(true);
+    }, {
+      rootMargin: "0px 0px -5% 0px"
+    });
+    if (!entered) {
+      if (gate) gate.observe(root);else {
+        entered = true;
+        reveal(true);
+      }
+    }
+    const resizeObserver = new ResizeObserver(() => {
+      place(true);
+      updateFades();
+      measure();
+      reveal(false);
+    });
+    resizeObserver.observe(viewport);
+    resizeObserver.observe(track);
+    const onScroll = () => {
+      updateFades();
+      reveal(false);
+    };
+    const onKey = event => {
+      const s = settingsRef.current;
+      if (!s.enableArrowNavigation || event.defaultPrevented) return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const activeEl = document.activeElement;
+      const focused = activeEl === viewport;
+      const idle = !activeEl || activeEl === document.body || activeEl === document.documentElement;
+      if (!focused && !(engaged && idle)) return;
+      const count = s.items.length;
+      if (!count) return;
+      const index = s.selected;
+      let next = null;
+      if (event.key === "ArrowDown") next = index < 0 ? 0 : index + 1;else if (event.key === "ArrowUp") next = index < 0 ? count - 1 : index - 1;else if (event.key === "Home") next = 0;else if (event.key === "End") next = count - 1;else if ((event.key === "Enter" || focused && event.key === " ") && index >= 0 && index < count) {
+        event.preventDefault();
+        s.onItemSelect?.(s.items[index], index);
+        return;
+      }
+      if (next === null) return;
+      event.preventDefault();
+      next = s.loop ? (next + count) % count : Math.min(count - 1, Math.max(0, next));
+      keyboardRef.current = true;
+      navigatingRef.current = true;
+      setSelectedSafe(next);
+      s.onItemSelect?.(s.items[next], next);
+    };
+    const onPointerMove = event => {
+      const moved = event.clientX !== pointer[0] || event.clientY !== pointer[1];
+      pointer = [event.clientX, event.clientY];
+      if (!navigatingRef.current || !moved) return;
+      navigatingRef.current = false;
+      const item = event.target instanceof Element ? event.target.closest("[data-index]") : null;
+      if (item && root.contains(item) && settingsRef.current.selectOnHover) setSelectedSafe(Number(item.dataset.index));
+    };
+    const onEnter = () => {
+      engaged = true;
+    };
+    const onLeave = () => {
+      engaged = false;
+    };
+    viewport.addEventListener("scroll", onScroll, {
+      passive: true
+    });
+    window.addEventListener("keydown", onKey);
+    root.addEventListener("pointerenter", onEnter);
+    root.addEventListener("pointerleave", onLeave);
+    root.addEventListener("pointermove", onPointerMove);
+    updateFades();
+    place(true);
+    syncRing();
+    engineRef.current = {
+      place,
+      syncRing,
+      updateFades,
+      sync
+    };
+    return () => {
+      cancelAnimationFrame(raf);
+      gate?.disconnect();
+      resizeObserver.disconnect();
+      viewport.removeEventListener("scroll", onScroll);
+      window.removeEventListener("keydown", onKey);
+      root.removeEventListener("pointerenter", onEnter);
+      root.removeEventListener("pointerleave", onLeave);
+      root.removeEventListener("pointermove", onPointerMove);
+      engineRef.current = null;
+    };
+  }, []);
+  useIsomorphicLayoutEffect(() => {
+    engineRef.current?.sync();
+  }, [items, animation]);
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.place(false);
+    engine.syncRing();
+    if (!keyboardRef.current) return;
+    keyboardRef.current = false;
+    const viewport = viewportRef.current;
+    const track = trackRef.current;
+    const item = itemRefs.current[selected];
+    if (!viewport || !track || !item) return;
+    const top = track.offsetTop + item.offsetTop;
+    const bottom = top + item.offsetHeight;
+    const room = Math.max(0, (viewport.clientHeight - item.offsetHeight) / 2);
+    const margin = Math.min(showGradients ? Math.max(12, fadeSize) : 12, room);
+    if (top < viewport.scrollTop + margin) {
+      viewport.scrollTo({
+        top: Math.max(0, top - margin),
+        behavior: "smooth"
+      });
+    } else if (bottom > viewport.scrollTop + viewport.clientHeight - margin) {
+      viewport.scrollTo({
+        top: bottom - viewport.clientHeight + margin,
+        behavior: "smooth"
+      });
+    }
+  }, [selected, fadeSize, showGradients]);
+  useEffect(() => {
+    engineRef.current?.updateFades();
+  }, [showGradients, fadeSize, maxHeight, gap]);
+  const hover = index => {
+    if (!navigatingRef.current) setSelectedSafe(index);
+  };
+  const choose = (item, index) => {
+    setSelectedSafe(index);
+    onItemSelect?.(item, index);
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    ref: rootRef,
+    className: `animated-list${frame ? " animated-list--framed" : " animated-list--unframed"} ${className}`.trim(),
+    "data-animated": animation !== "none" ? "" : undefined,
+    style: {
+      ...(RB_AL_THEMES[theme] ?? RB_AL_THEMES.light),
+      "--al-radius": `${Math.max(0, radius)}px`,
+      "--al-gap": `${Math.max(0, gap)}px`,
+      "--al-width": rbSize(width),
+      "--al-accent": accentColor || "var(--al-ink)",
+      ...(accentColor ? {
+        "--al-ring": accentColor,
+        "--al-ring-fill": `color-mix(in srgb, ${accentColor} 8%, transparent)`
+      } : {}),
+      ...style
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    ref: viewportRef,
+    className: `animated-list__viewport${displayScrollbar ? "" : " animated-list__viewport--bare"}`,
+    role: "listbox",
+    tabIndex: 0,
+    "aria-activedescendant": selected >= 0 && selected < items.length ? `${baseId}-${selected}` : undefined,
+    style: {
+      maxHeight: rbSize(maxHeight),
+      maskImage: showGradients ? RB_AL_FADE_MASK : undefined,
+      WebkitMaskImage: showGradients ? RB_AL_FADE_MASK : undefined
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    ref: trackRef,
+    className: "animated-list__track"
+  }, items.map((item, index) => {
+    const entry = item !== null && typeof item === "object" ? item : {
+      title: item
+    };
+    const isSelected = index === selected;
+    return /*#__PURE__*/React.createElement("div", {
+      key: entry.farm_id ?? entry.id ?? entry.crop_name ?? index,
+      ref: element => {
+        itemRefs.current[index] = element;
+      },
+      id: `${baseId}-${index}`,
+      className: `animated-list__item ${itemClassName}`.trim(),
+      role: "option",
+      "aria-selected": isSelected,
+      "data-index": index,
+      "data-selected": isSelected ? "" : undefined,
+      onPointerEnter: selectOnHover ? () => hover(index) : undefined,
+      onClick: () => choose(item, index)
+    }, renderItem ? renderItem(item, index, isSelected) : /*#__PURE__*/React.createElement(React.Fragment, null, (entry.image || entry.icon) && /*#__PURE__*/React.createElement("span", {
+      className: "animated-list__lead"
+    }, entry.image ? /*#__PURE__*/React.createElement("img", {
+      src: entry.image,
+      alt: "",
+      draggable: false
+    }) : entry.icon), /*#__PURE__*/React.createElement("span", {
+      className: "animated-list__text"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "animated-list__title"
+    }, entry.title), entry.description && /*#__PURE__*/React.createElement("span", {
+      className: "animated-list__description"
+    }, entry.description)), entry.meta && /*#__PURE__*/React.createElement("span", {
+      className: "animated-list__meta"
+    }, entry.meta)), /*#__PURE__*/React.createElement("span", {
+      className: "animated-list__rim",
+      "aria-hidden": "true"
+    }));
+  }), /*#__PURE__*/React.createElement("span", {
+    ref: indicatorRef,
+    className: "animated-list__indicator",
+    "aria-hidden": "true"
+  }, /*#__PURE__*/React.createElement("span", {
+    ref: ringRef,
+    className: "animated-list__ring"
+  })))), frame && /*#__PURE__*/React.createElement("span", {
+    className: "animated-list__frame-rim",
+    "aria-hidden": "true"
+  }));
+}
+
+// --- 3. React Bits: <SpotlightCard /> ---
+const RB_SC_THEMES = {
+  dark: {
+    surface: "#111111",
+    border: "rgba(255, 255, 255, 0.08)",
+    shadow: "0 24px 48px -24px rgba(0, 0, 0, 0.6)",
+    light: "#ffffff",
+    fill: 1,
+    edge: 1
+  },
+  light: {
+    surface: "#ffffff",
+    border: "#DCE2D5",
+    shadow: "0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 24px -16px rgba(62, 79, 71, 0.14)",
+    light: "#5E7F47",
+    fill: 0.28,
+    edge: 0.7
+  }
+};
+const RB_SC_SHAPES = ["circle", "beam"];
+const RB_SC_NOISE = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
+const rbScFalloff = (color, softness) => {
+  const soft = rbClamp(softness, 0, 1);
+  const core = Math.pow(1 - soft, 1.5) * 0.85;
+  const stop = (alpha, at) => `color-mix(in srgb, ${color} ${(alpha * 100).toFixed(2)}%, transparent) ${(at * 100).toFixed(2)}%`;
+  const list = [stop(1, 0)];
+  for (let i = 0; i <= 14; i++) {
+    const t = core + (1 - core) * i / 14;
+    const g = (t - core) / (1 - core);
+    const smooth = 1 - g * g * (3 - 2 * g);
+    const glow = Math.exp(-4.6 * g * g) * (1 - Math.pow(g, 6));
+    list.push(stop(smooth + (glow - smooth) * soft, t));
+  }
+  return list.join(", ");
+};
+function SpotlightCard({
+  children,
+  className = "",
+  style,
+  spotlightColor,
+  intensity = 0.15,
+  spotlightSize = 240,
+  softness = 0.7,
+  shape = "circle",
+  borderGlow = 0.6,
+  proximity = 80,
+  smoothing = 0.3,
+  ambient = false,
+  flare = true,
+  grain = 0,
+  theme = "light",
+  ...rest
+}) {
+  const rootRef = useRef(null);
+  const lightRef = useRef(null);
+  const grainRef = useRef(null);
+  const edgeRef = useRef(null);
+  const wakeRef = useRef(null);
+  const palette = RB_SC_THEMES[theme] ?? RB_SC_THEMES.light;
+  const color = spotlightColor ?? palette.light;
+  const form = RB_SC_SHAPES.includes(shape) ? shape : "circle";
+  const settings = {
+    shape: form,
+    fill: rbScFalloff(color, softness),
+    edge: rbScFalloff(color, 1),
+    size: Math.max(20, spotlightSize),
+    intensity: rbClamp(intensity, 0, 1) * palette.fill,
+    borderGlow: rbClamp(borderGlow, 0, 1) * palette.edge,
+    proximity: Math.max(0, proximity),
+    smoothing: rbClamp(smoothing, 0, 1),
+    ambient,
+    flare,
+    grain: rbClamp(grain, 0, 1)
+  };
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  useEffect(() => {
+    wakeRef.current?.();
+  });
+  useEffect(() => {
+    const root = rootRef.current;
+    const light = lightRef.current;
+    const noise = grainRef.current;
+    const edge = edgeRef.current;
+    if (!root || !light || !noise || !edge) return undefined;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const state = {
+      x: 0,
+      y: 0,
+      presence: 0,
+      flare: 0,
+      time: Math.random() * 60,
+      pressed: false,
+      visible: true
+    };
+    const pointer = {
+      x: 0,
+      y: 0,
+      active: false
+    };
+    const drawn = {
+      light: "",
+      edge: "",
+      noise: ""
+    };
+    let focus = null;
+    let raf = 0;
+    let last = 0;
+    let alive = true;
+    const gradient = (s, size, x, y, stops) => {
+      if (s.shape === "beam") {
+        const reach = Math.max(size * 0.6, y + size * 0.55);
+        return `radial-gradient(${(size * 0.55).toFixed(1)}px ${reach.toFixed(1)}px at ${x.toFixed(1)}px 0px, ${stops})`;
+      }
+      return `radial-gradient(circle ${size.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px, ${stops})`;
+    };
+    const paint = s => {
+      const size = s.size * (1 + 0.2 * state.flare);
+      const boost = 1 + 0.7 * state.flare;
+      const fill = gradient(s, size, state.x, state.y, s.fill);
+      const rim = gradient(s, size * 0.6, state.x, s.shape === "beam" ? 0 : state.y, s.edge);
+      if (fill !== drawn.light) {
+        drawn.light = fill;
+        light.style.background = fill;
+      }
+      if (rim !== drawn.edge) {
+        drawn.edge = rim;
+        edge.style.background = rim;
+      }
+      light.style.opacity = String(Math.min(1, state.presence * s.intensity * boost));
+      edge.style.opacity = String(Math.min(1, state.presence * s.borderGlow * boost));
+      const grainy = s.grain > 0 ? gradient(s, size, state.x, state.y, "#000 0%, transparent 100%") : "none";
+      if (grainy !== drawn.noise) {
+        drawn.noise = grainy;
+        noise.style.webkitMaskImage = grainy;
+        noise.style.maskImage = grainy;
+      }
+      noise.style.opacity = String(state.presence * s.grain);
+    };
+    const tick = now => {
+      raf = 0;
+      if (!alive) return;
+      const s = settingsRef.current;
+      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      const rect = root.getBoundingClientRect();
+      let tx = state.x;
+      let ty = state.y;
+      let target = 0;
+      if (focus && root.contains(focus)) {
+        const box = focus.getBoundingClientRect();
+        tx = box.left + box.width / 2 - rect.left;
+        ty = box.top + box.height / 2 - rect.top;
+        target = 1;
+      } else if (pointer.active) {
+        tx = pointer.x - rect.left;
+        ty = pointer.y - rect.top;
+        const gapVal = Math.hypot(Math.max(0, -tx, tx - rect.width), Math.max(0, -ty, ty - rect.height));
+        if (gapVal === 0) target = 1;else if (s.proximity > 0) target = Math.pow(Math.max(0, 1 - gapVal / s.proximity), 2);
+      }
+      if (target < 0.6 && s.ambient && state.visible) {
+        if (!reduce) state.time += dt;
+        const drift = 0.6 - target;
+        tx += (rect.width * (0.5 + 0.34 * Math.sin(state.time * 0.43)) - tx) * (drift / 0.6);
+        ty += (rect.height * (0.5 + 0.3 * Math.sin(state.time * 0.61 + 1.3)) - ty) * (drift / 0.6);
+        target = 0.6;
+      }
+      if (state.presence < 0.02 && target > 0 && !s.ambient) {
+        state.x = tx;
+        state.y = ty;
+      }
+      const follow = reduce || s.smoothing === 0 ? 1 : 1 - Math.exp(-dt / (0.015 + s.smoothing * 0.22));
+      state.x += (tx - state.x) * follow;
+      state.y += (ty - state.y) * follow;
+      const fade = reduce ? 1 : 1 - Math.exp(-dt / (target > state.presence ? 0.1 : 0.32));
+      state.presence += (target - state.presence) * fade;
+      if (Math.abs(target - state.presence) < 0.002) state.presence = target;
+      const press = state.pressed && s.flare && !reduce ? 1 : 0;
+      state.flare += (press - state.flare) * (1 - Math.exp(-dt / (press ? 0.05 : 0.28)));
+      if (Math.abs(press - state.flare) < 0.002) state.flare = press;
+      paint(s);
+      const moving = Math.abs(tx - state.x) > 0.1 || Math.abs(ty - state.y) > 0.1;
+      const settled = !moving && state.presence === target && state.flare === press;
+      if (!settled || s.ambient && state.visible && !reduce) raf = requestAnimationFrame(tick);
+    };
+    const wake = () => {
+      if (raf || !alive) return;
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
+    };
+    wakeRef.current = wake;
+    const onMove = event => {
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+      pointer.active = true;
+      if (state.presence > 0 || settingsRef.current.proximity > 0 || root.contains(event.target)) wake();
+    };
+    const onOut = event => {
+      if (event.relatedTarget) return;
+      pointer.active = false;
+      wake();
+    };
+    const onDown = event => {
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+      pointer.active = true;
+      state.pressed = true;
+      wake();
+    };
+    const onUp = event => {
+      if (event.pointerType !== "mouse") pointer.active = false;
+      if (!state.pressed && event.pointerType === "mouse") return;
+      state.pressed = false;
+      wake();
+    };
+    const onFocusIn = event => {
+      if (!(event.target instanceof Element) || !event.target.matches(":focus-visible")) return;
+      focus = event.target;
+      wake();
+    };
+    const onFocusOut = event => {
+      if (root.contains(event.relatedTarget)) return;
+      focus = null;
+      wake();
+    };
+    const onScroll = () => {
+      if (pointer.active || state.presence > 0) wake();
+    };
+    const observer = new IntersectionObserver(entries => {
+      state.visible = entries.some(entry => entry.isIntersecting);
+      if (state.visible) wake();
+    });
+    observer.observe(root);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    window.addEventListener("scroll", onScroll, {
+      capture: true,
+      passive: true
+    });
+    document.addEventListener("pointerout", onOut);
+    root.addEventListener("pointerdown", onDown);
+    root.addEventListener("focusin", onFocusIn);
+    root.addEventListener("focusout", onFocusOut);
+    wake();
+    return () => {
+      alive = false;
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("scroll", onScroll, {
+        capture: true
+      });
+      document.removeEventListener("pointerout", onOut);
+      root.removeEventListener("pointerdown", onDown);
+      root.removeEventListener("focusin", onFocusIn);
+      root.removeEventListener("focusout", onFocusOut);
+      wakeRef.current = null;
+    };
+  }, []);
+  return /*#__PURE__*/React.createElement("div", {
+    ref: rootRef,
+    className: `spotlight-card${className ? ` ${className}` : ""}`,
+    style: {
+      "--spotlight-card-surface": palette.surface,
+      "--spotlight-card-border": palette.border,
+      "--spotlight-card-shadow": palette.shadow,
+      ...style
+    },
+    ...rest
+  }, /*#__PURE__*/React.createElement("span", {
+    ref: lightRef,
+    className: "spotlight-card__light",
+    "aria-hidden": "true"
+  }), /*#__PURE__*/React.createElement("span", {
+    ref: grainRef,
+    className: "spotlight-card__grain",
+    style: {
+      backgroundImage: RB_SC_NOISE
+    },
+    "aria-hidden": "true"
+  }), children, /*#__PURE__*/React.createElement("span", {
+    className: "spotlight-card__border",
+    "aria-hidden": "true"
+  }), /*#__PURE__*/React.createElement("span", {
+    ref: edgeRef,
+    className: "spotlight-card__edge",
+    "aria-hidden": "true"
+  }));
+}
+
+// --- 4. React Bits: <GlareHover /> ---
+const rbGhBump = (t, center, half) => {
+  const distance = Math.abs(t - center);
+  return distance >= half ? 0 : rbSmootherstep(1 - distance / half);
+};
+const RB_GH_PROFILES = {
+  streak: (t, softness) => rbGhBump(t, 0.5, 0.06 + 0.16 * softness) + 0.32 * rbGhBump(t, 0.5, 0.5),
+  twin: (t, softness) => rbGhBump(t, 0.36, 0.08 + 0.18 * softness) + 0.85 * rbGhBump(t, 0.7, 0.03 + 0.06 * softness) + 0.26 * rbGhBump(t, 0.5, 0.5),
+  sheen: (t, softness) => 0.55 * rbGhBump(t, 0.5, 0.25 + 0.25 * softness) + 0.3 * rbGhBump(t, 0.5, 0.5)
+};
+const rbGhGradient = (color, opacity, variant, softness) => {
+  const profile = RB_GH_PROFILES[variant] ?? RB_GH_PROFILES.streak;
+  const stops = Array.from({
+    length: 33
+  }, (_, index) => {
+    const t = index / 32;
+    const alpha = Math.round(Math.min(1, profile(t, softness) * opacity) * 1000) / 10;
+    return `color-mix(in srgb, ${color} ${alpha}%, transparent) ${(t * 100).toFixed(1)}%`;
+  });
+  return `linear-gradient(90deg, ${stops.join(", ")})`;
+};
+const rbGhEase = t => (1 - Math.cos(Math.PI * t)) / 2;
+function GlareHover({
+  width = "auto",
+  height = "auto",
+  background = "transparent",
+  borderRadius = "10px",
+  borderColor = "transparent",
+  children,
+  glareColor = "#ffffff",
+  glareOpacity = 0.5,
+  glareAngle = -45,
+  glareSize = 30,
+  softness = 0.6,
+  variant = "streak",
+  blendMode = "screen",
+  rimGlint = true,
+  mode = "hover",
+  transitionDuration = 650,
+  interval = 3,
+  playOnce = false,
+  intro = false,
+  className = "",
+  style = {}
+}) {
+  const rootRef = useRef(null);
+  const glareRef = useRef(null);
+  const bandRef = useRef(null);
+  const rimRef = useRef(null);
+  const engineRef = useRef(null);
+  const introRef = useRef(false);
+  const settings = {
+    glareAngle,
+    glareSize,
+    transitionDuration,
+    interval,
+    playOnce,
+    intro
+  };
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  useEffect(() => {
+    const root = rootRef.current;
+    const glare = glareRef.current;
+    if (!root || !glare) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const geometry = {
+      band: 0,
+      reach: 0,
+      ux: 0,
+      uy: -1,
+      angle: 0
+    };
+    const state = {
+      pos: 0,
+      velocity: 0,
+      target: 0,
+      presence: 0,
+      presenceTarget: 0,
+      sweep: null,
+      visible: true
+    };
+    let raf = 0;
+    let last = 0;
+    let timer = 0;
+    const bands = () => [bandRef.current, rimRef.current].filter(Boolean);
+    const write = () => {
+      const transform = `translate(-50%, -50%) rotate(${geometry.angle - 90}deg) translateX(${state.pos.toFixed(2)}px)`;
+      for (const band of bands()) band.style.transform = transform;
+      glare.style.opacity = state.presence.toFixed(3);
+    };
+    const measure = () => {
+      const {
+        glareAngle: angle,
+        glareSize: size
+      } = settingsRef.current;
+      const w = root.clientWidth;
+      const h = root.clientHeight;
+      const radians = angle * Math.PI / 180;
+      const ux = Math.sin(radians);
+      const uy = -Math.cos(radians);
+      const diagonal = Math.hypot(w, h);
+      const band = Math.max(8, diagonal * size / 100);
+      const reach = (Math.abs(w * ux) + Math.abs(h * uy)) / 2 + band / 2 + 2;
+      const resting = !state.sweep && mode !== "follow";
+      Object.assign(geometry, {
+        band,
+        reach,
+        ux,
+        uy,
+        angle
+      });
+      for (const element of bands()) {
+        element.style.width = `${band}px`;
+        element.style.height = `${diagonal + band}px`;
+      }
+      if (resting) state.pos = state.pos > 0 ? reach : -reach;
+      write();
+    };
+    const frame = now => {
+      const dt = Math.min(0.05, (now - last) / 1000 || 0);
+      last = now;
+      let moving = false;
+      if (state.sweep) {
+        const s = state.sweep;
+        const t = Math.min(1, (now - s.start) / s.duration);
+        state.pos = s.from + (s.to - s.from) * rbGhEase(t);
+        if (t < 1) moving = true;else state.sweep = null;
+      } else if (mode === "follow") {
+        const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
+        const h = dt / steps;
+        for (let i = 0; i < steps; i++) {
+          state.velocity += (170 * (state.target - state.pos) - 24 * state.velocity) * h;
+          state.pos += state.velocity * h;
+        }
+        const tau = state.presenceTarget > state.presence ? 0.18 : 0.4;
+        state.presence += (state.presenceTarget - state.presence) * (1 - Math.exp(-dt / tau));
+        moving = Math.abs(state.target - state.pos) > 0.05 || Math.abs(state.velocity) > 0.05 || Math.abs(state.presenceTarget - state.presence) > 0.002;
+        if (!moving) state.presence = state.presenceTarget;
+      }
+      write();
+      raf = moving ? requestAnimationFrame(frame) : 0;
+    };
+    const wake = () => {
+      if (raf) return;
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    };
+    const sweep = sign => {
+      if (reduced || !geometry.reach) return;
+      const end = sign * geometry.reach;
+      const from = state.sweep || Math.abs(state.pos) < geometry.reach ? state.pos : -end;
+      if (from === end) return;
+      const share = Math.abs(end - from) / (2 * geometry.reach);
+      state.sweep = {
+        from,
+        to: end,
+        start: performance.now(),
+        duration: Math.max(120, settingsRef.current.transitionDuration * share)
+      };
+      wake();
+    };
+    const along = event => {
+      const rect = root.getBoundingClientRect();
+      const dx = event.clientX - (rect.left + rect.width / 2);
+      const dy = event.clientY - (rect.top + rect.height / 2);
+      return dx * geometry.ux + dy * geometry.uy;
+    };
+    const follow = event => {
+      state.target = Math.max(-geometry.reach, Math.min(geometry.reach, along(event)));
+      wake();
+    };
+    const onEnter = event => {
+      if (mode === "hover") sweep(along(event) > 0 ? -1 : 1);
+      if (mode === "follow") {
+        if (state.presence < 0.02) {
+          state.pos = Math.max(-geometry.reach, Math.min(geometry.reach, along(event)));
+          state.velocity = 0;
+        }
+        state.presenceTarget = reduced ? 0 : 1;
+        follow(event);
+      }
+    };
+    const onMove = event => {
+      if (mode === "follow") follow(event);
+    };
+    const onLeave = event => {
+      if (mode === "hover" && !settingsRef.current.playOnce) sweep(along(event) > 0 ? 1 : -1);
+      if (mode === "follow") {
+        state.presenceTarget = 0;
+        wake();
+      }
+    };
+    const onDown = event => {
+      if (mode === "click") sweep(along(event) > 0 ? -1 : 1);
+    };
+    const onFocus = event => {
+      if (mode !== "follow" && event.target.matches?.(":focus-visible")) sweep(1);
+    };
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (mode !== "loop" || reduced) return;
+      timer = window.setTimeout(() => {
+        if (state.visible && !document.hidden) sweep(1);
+        schedule();
+      }, Math.max(0.5, settingsRef.current.interval) * 1000);
+    };
+    root.addEventListener("pointerenter", onEnter);
+    root.addEventListener("pointermove", onMove);
+    root.addEventListener("pointerleave", onLeave);
+    root.addEventListener("pointerdown", onDown);
+    root.addEventListener("focusin", onFocus);
+    const resizeObserver = new ResizeObserver(measure);
+    resizeObserver.observe(root);
+    const visibilityObserver = new IntersectionObserver(([entry]) => {
+      state.visible = entry.isIntersecting;
+      if (entry.isIntersecting && settingsRef.current.intro && !introRef.current) {
+        introRef.current = true;
+        sweep(1);
+      }
+    }, {
+      threshold: 0.4
+    });
+    visibilityObserver.observe(root);
+    state.presence = mode === "follow" ? 0 : 1;
+    state.presenceTarget = state.presence;
+    state.pos = -1e4;
+    measure();
+    schedule();
+    engineRef.current = {
+      measure
+    };
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      resizeObserver.disconnect();
+      visibilityObserver.disconnect();
+      root.removeEventListener("pointerenter", onEnter);
+      root.removeEventListener("pointermove", onMove);
+      root.removeEventListener("pointerleave", onLeave);
+      root.removeEventListener("pointerdown", onDown);
+      root.removeEventListener("focusin", onFocus);
+      engineRef.current = null;
+    };
+  }, [mode]);
+  useEffect(() => {
+    engineRef.current?.measure();
+  }, [glareAngle, glareSize, rimGlint]);
+  const glare = rbGhGradient(glareColor, glareOpacity, variant, softness);
+  const rim = rbGhGradient(glareColor, Math.min(1, glareOpacity * 1.8), variant, softness);
+  return /*#__PURE__*/React.createElement("div", {
+    ref: rootRef,
+    className: `glare-hover${width === "100%" ? " glare-hover--fill" : ""} ${className}`.trim(),
+    style: {
+      "--gh-width": width,
+      "--gh-height": height,
+      "--gh-bg": background,
+      "--gh-br": borderRadius,
+      "--gh-border": borderColor,
+      "--gh-glare": glare,
+      "--gh-rim": rim,
+      "--gh-blend": blendMode,
+      ...style
+    }
+  }, children, /*#__PURE__*/React.createElement("span", {
+    ref: glareRef,
+    className: "glare-hover__glare",
+    "aria-hidden": "true"
+  }, /*#__PURE__*/React.createElement("span", {
+    ref: bandRef,
+    className: "glare-hover__band"
+  }), rimGlint && /*#__PURE__*/React.createElement("span", {
+    className: "glare-hover__rim"
+  }, /*#__PURE__*/React.createElement("span", {
+    ref: rimRef,
+    className: "glare-hover__band glare-hover__band--rim"
+  }))));
+}
+
+// --- 5. React Bits: <Stepper /> & <Step /> ---
+const RB_ST_THEMES = {
+  dark: {
+    "--stepper-frame": "rgba(38, 35, 46, 0.66)",
+    "--stepper-frame-edge": "rgba(255, 255, 255, 0.08)",
+    "--stepper-frame-highlight": "rgba(255, 255, 255, 0.07)",
+    "--stepper-frame-shadow": "0 22px 44px -20px rgba(0, 0, 0, 0.8), 0 6px 16px -8px rgba(0, 0, 0, 0.5)",
+    "--stepper-tile": "linear-gradient(180deg, #3a3644 0%, #27242f 100%)",
+    "--stepper-tile-edge": "rgba(255, 255, 255, 0.07)",
+    "--stepper-tile-highlight": "rgba(255, 255, 255, 0.12)",
+    "--stepper-tile-shadow": "0 4px 10px -4px rgba(0, 0, 0, 0.7)",
+    "--stepper-well": "rgba(255, 255, 255, 0.07)",
+    "--stepper-track": "rgba(255, 255, 255, 0.1)",
+    "--stepper-ink": "#f4f4f5",
+    "--stepper-muted": "rgba(244, 244, 245, 0.55)",
+    "--stepper-faint": "rgba(255, 255, 255, 0.22)",
+    "--stepper-ring": "rgba(244, 244, 245, 0.3)",
+    "--stepper-solid": "#f4f4f5",
+    "--stepper-solid-ink": "#18181b",
+    "--stepper-hover": "brightness(1.12)",
+    "--stepper-hover-fill": "rgba(255, 255, 255, 0.04)",
+    "--stepper-solid-hover": "brightness(0.9)",
+    "--stepper-press": "brightness(0.85)"
+  },
+  light: {
+    "--stepper-frame": "rgba(243, 245, 240, 0.85)",
+    "--stepper-frame-edge": "#DCE2D5",
+    "--stepper-frame-highlight": "rgba(255, 255, 255, 0.95)",
+    "--stepper-frame-shadow": "0 22px 44px -22px rgba(24, 24, 27, 0.22), 0 6px 16px -10px rgba(24, 24, 27, 0.12)",
+    "--stepper-tile": "linear-gradient(180deg, #ffffff 0%, #f8f7f5 100%)",
+    "--stepper-tile-edge": "#DCE2D5",
+    "--stepper-tile-highlight": "rgba(255, 255, 255, 1)",
+    "--stepper-tile-shadow": "0 2px 6px -2px rgba(37, 37, 37, 0.14)",
+    "--stepper-well": "#F3F5F0",
+    "--stepper-track": "#DCE2D5",
+    "--stepper-ink": "#252525",
+    "--stepper-muted": "#646E62",
+    "--stepper-faint": "#B8CFA6",
+    "--stepper-ring": "#5E7F47",
+    "--stepper-solid": "#5E7F47",
+    "--stepper-solid-ink": "#ffffff",
+    "--stepper-hover": "brightness(0.97)",
+    "--stepper-hover-fill": "rgba(94, 127, 71, 0.06)",
+    "--stepper-solid-hover": "brightness(0.94)",
+    "--stepper-press": "brightness(0.92)"
+  }
+};
+const RB_ST_SETTLE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const rbStReadableOn = color => {
+  let hex = String(color || "").trim().replace("#", "");
+  if (hex.length === 3) hex = hex.replace(/./g, c => c + c);
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return "#ffffff";
+  const [r, g, b] = [0, 2, 4].map(index => {
+    const c = parseInt(hex.slice(index, index + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "#18181b" : "#ffffff";
+};
+const rbStEase = () => typeof CSS !== "undefined" && CSS.supports?.("transition-timing-function", "linear(0, 1)") ? RB_SPRING : "cubic-bezier(0.34, 1.4, 0.64, 1)";
+function StepperCheck() {
+  const ref = useRef(null);
+  useIsomorphicLayoutEffect(() => {
+    const path = ref.current?.querySelector("path");
+    if (!path || typeof path.animate !== "function") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    path.style.strokeDasharray = "24";
+    path.animate([{
+      strokeDashoffset: 24
+    }, {
+      strokeDashoffset: 0
+    }], {
+      duration: 360,
+      easing: RB_ST_SETTLE
+    });
+  }, []);
+  return /*#__PURE__*/React.createElement("span", {
+    ref: ref,
+    className: "stepper__check"
+  }, /*#__PURE__*/React.createElement("svg", {
+    className: "w-3.5 h-3.5",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2.4",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    viewBox: "0 0 24 24",
+    "aria-hidden": "true"
+  }, /*#__PURE__*/React.createElement("path", {
+    d: "M5 13l4 4L19 7"
+  })));
+}
+function Step({
+  children
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    className: "stepper__step"
+  }, children);
+}
+function Stepper({
+  children,
+  step,
+  initialStep = 1,
+  onStepChange = () => {},
+  onFinalStepCompleted = () => {},
+  indicator = "numbers",
+  orientation = "horizontal",
+  transition = "slide",
+  linear = false,
+  disableStepIndicators = false,
+  renderStepIndicator,
+  showFooter = true,
+  backButtonText = "Back",
+  nextButtonText = "Continue",
+  completeButtonText = "Complete",
+  backButtonProps = {},
+  nextButtonProps = {},
+  completedContent,
+  theme = "light",
+  accentColor,
+  frame = true,
+  radius = 24,
+  width = 440,
+  className = "",
+  stepCircleContainerClassName = "",
+  stepContainerClassName = "",
+  contentClassName = "",
+  footerClassName = "",
+  style,
+  ...rest
+}) {
+  const steps = Children.toArray(children).filter(isValidElement);
+  const total = steps.length;
+  const controlled = typeof step === "number";
+  const [internal, setInternal] = useState(initialStep);
+  const current = rbClamp(Math.round(controlled ? step : internal), 1, total + 1);
+  const completed = current > total;
+  const vertical = orientation === "vertical";
+  const kind = vertical ? "numbers" : indicator;
+  const labelled = steps.some(entry => entry.props.title);
+  const [compact, setCompact] = useState(false);
+  const [tight, setTight] = useState(false);
+  const rail = vertical && !compact;
+  const [reached, setReached] = useState(current);
+  if (current > reached) setReached(current);
+  const [view, setView] = useState({
+    step: current,
+    previous: null,
+    direction: 1,
+    id: 0
+  });
+  if (view.step !== current) {
+    setView({
+      step: current,
+      previous: view.step,
+      direction: current > view.step ? 1 : -1,
+      id: view.id + 1
+    });
+  }
+  const rootRef = useRef(null);
+  const trackRef = useRef(null);
+  const gliderRef = useRef(null);
+  const markerRefs = useRef([]);
+  const titleRefs = useRef([]);
+  const viewportRef = useRef(null);
+  const paneRef = useRef(null);
+  const leavingRef = useRef(null);
+  const heightRef = useRef(0);
+  const labelWidths = useRef([]);
+  const tightRef = useRef(false);
+  tightRef.current = tight;
+  const placedRef = useRef(false);
+  const go = target => {
+    const next = rbClamp(target, 1, total + 1);
+    if (next === current) return;
+    if (!controlled) setInternal(next);
+    if (next > total) onFinalStepCompleted();else onStepChange(next);
+  };
+  const reachable = number => !disableStepIndicators && number !== current && (!linear || number <= Math.min(reached, total));
+  useIsomorphicLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const measure = () => {
+      const folded = vertical && root.clientWidth < 520;
+      setCompact(folded);
+      const track = trackRef.current;
+      if (!track || !labelled || vertical && !folded) {
+        setTight(false);
+        return;
+      }
+      const segments = markerRefs.current.slice(0, total);
+      if (!tightRef.current) {
+        segments.forEach((segment, index) => {
+          const title = titleRefs.current[index];
+          labelWidths.current[index] = title && segment?.contains(title) ? title.scrollWidth + 8 : 0;
+        });
+      }
+      const badges = segments.reduce((sum, segment) => sum + (segment?.firstElementChild?.getBoundingClientRect().width ?? 22) + 20, 0);
+      const labels = labelWidths.current.slice(0, total).reduce((sum, value) => sum + (value || 0), 0);
+      const room = track.clientWidth - 8 - 4 * Math.max(0, total - 1);
+      setTight(badges + labels > room + 0.5);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [vertical, labelled, frame, total, kind]);
+  useIsomorphicLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    heightRef.current = viewport.offsetHeight;
+    const observer = new ResizeObserver(() => {
+      heightRef.current = viewport.offsetHeight;
+    });
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, []);
+  useIsomorphicLayoutEffect(() => {
+    if (view.id === 0) return;
+    const viewport = viewportRef.current;
+    const pane = paneRef.current;
+    const leaving = leavingRef.current;
+    const id = view.id;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const mode = transition === "none" ? "none" : reduced ? "fade" : transition;
+    const finish = () => setView(state => state.id === id ? {
+      ...state,
+      previous: null
+    } : state);
+    if (leaving && pane && leaving.contains(document.activeElement)) pane.focus({
+      preventScroll: true
+    });
+    if (!viewport || typeof viewport.animate !== "function" || mode === "none") {
+      finish();
+      return;
+    }
+    for (const element of [viewport, pane, leaving]) element?.getAnimations?.().forEach(animation => animation.cancel());
+    const from = heightRef.current;
+    const to = viewport.offsetHeight;
+    const spring = rbStEase();
+    if (Math.abs(from - to) > 0.5) {
+      viewport.animate([{
+        height: `${from}px`
+      }, {
+        height: `${to}px`
+      }], {
+        duration: reduced ? 200 : 560,
+        easing: reduced ? RB_ST_SETTLE : spring
+      });
+    }
+    const axis = vertical ? "Y" : "X";
+    const shift = mode === "slide" ? 36 : 0;
+    if (pane) {
+      if (shift) {
+        pane.animate([{
+          transform: `translate${axis}(${view.direction * shift}px)`
+        }, {
+          transform: "none"
+        }], {
+          duration: 560,
+          easing: spring
+        });
+      }
+      pane.animate([{
+        opacity: 0
+      }, {
+        opacity: 0,
+        offset: 0.25
+      }, {
+        opacity: 1
+      }], {
+        duration: 420,
+        easing: "ease-out"
+      });
+    }
+    if (leaving) {
+      leaving.animate([{
+        opacity: 1
+      }, {
+        opacity: 0
+      }], {
+        duration: 140,
+        easing: "cubic-bezier(0.2, 0, 0.4, 1)",
+        fill: "forwards"
+      });
+      const exit = leaving.animate([{
+        transform: "none"
+      }, {
+        transform: `translate${axis}(${-view.direction * shift}px)`
+      }], {
+        duration: 200,
+        easing: "cubic-bezier(0.4, 0, 1, 1)",
+        fill: "forwards"
+      });
+      exit.onfinish = finish;
+    } else finish();
+  }, [view.id]);
+  useIsomorphicLayoutEffect(() => {
+    const track = trackRef.current;
+    const glider = gliderRef.current;
+    if (!track || !glider) return;
+    const place = shouldAnimate => {
+      const segment = markerRefs.current[Math.min(current, total) - 1];
+      if (!segment) return;
+      const spring = rbStEase();
+      glider.style.transition = shouldAnimate ? `transform 560ms ${spring}, width 560ms ${spring}, height 560ms ${spring}, opacity 200ms ease` : "opacity 200ms ease";
+      glider.style.transform = `translate3d(${segment.offsetLeft}px, ${segment.offsetTop}px, 0)`;
+      glider.style.width = `${segment.offsetWidth}px`;
+      glider.style.height = `${segment.offsetHeight}px`;
+      glider.style.opacity = completed ? "0" : "1";
+    };
+    place(placedRef.current && !(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false));
+    placedRef.current = true;
+    const observer = new ResizeObserver(() => place(false));
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, [current, total, completed, kind, labelled, vertical, compact, tight]);
+  const paneContent = number => number > total ? completedContent ?? null : steps[number - 1];
+  const accentVars = accentColor ? {
+    "--stepper-solid": accentColor,
+    "--stepper-solid-ink": rbStReadableOn(accentColor)
+  } : {};
+  const badge = (entry, number, status) => /*#__PURE__*/React.createElement("span", {
+    className: "stepper__badge",
+    "data-status": status
+  }, status === "complete" ? /*#__PURE__*/React.createElement(StepperCheck, null) : entry.props.icon ? /*#__PURE__*/React.createElement("span", {
+    className: "stepper__glyph"
+  }, entry.props.icon) : number);
+  const header = () => {
+    if (kind === "dots") {
+      return /*#__PURE__*/React.createElement("div", {
+        className: "stepper__dots"
+      }, steps.map((entry, index) => {
+        const number = index + 1;
+        const status = completed || number < current ? "complete" : number === current ? "active" : "upcoming";
+        return /*#__PURE__*/React.createElement("button", {
+          key: number,
+          type: "button",
+          className: "stepper__dot",
+          "data-status": status,
+          "aria-label": entry.props.title ? `Step ${number}: ${entry.props.title}` : `Step ${number}`,
+          "aria-current": number === current ? "step" : undefined,
+          disabled: !reachable(number),
+          onClick: () => go(number)
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "stepper__dot-mark",
+          "data-status": status
+        }));
+      }));
+    }
+    if (kind === "bars") {
+      return /*#__PURE__*/React.createElement("div", {
+        className: "stepper__bars"
+      }, steps.map((entry, index) => {
+        const number = index + 1;
+        const filled = completed || number <= current;
+        return /*#__PURE__*/React.createElement("button", {
+          key: number,
+          type: "button",
+          className: "stepper__bar",
+          "data-status": completed || number < current ? "complete" : number === current ? "active" : "upcoming",
+          "aria-label": entry.props.title ? `Step ${number}: ${entry.props.title}` : `Step ${number}`,
+          "aria-current": number === current ? "step" : undefined,
+          disabled: !reachable(number),
+          onClick: () => go(number)
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "stepper__bar-track"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "stepper__bar-fill",
+          "data-filled": filled ? "" : undefined
+        })));
+      }));
+    }
+    return /*#__PURE__*/React.createElement("div", {
+      ref: trackRef,
+      className: "stepper__track",
+      "data-layout": rail ? "rail" : "row"
+    }, /*#__PURE__*/React.createElement("span", {
+      ref: gliderRef,
+      className: "stepper__glider",
+      "aria-hidden": "true"
+    }), steps.map((entry, index) => {
+      const number = index + 1;
+      const status = completed || number < current ? "complete" : number === current ? "active" : "upcoming";
+      const title = entry.props.title;
+      const text = title && !(tight && !rail) && /*#__PURE__*/React.createElement("span", {
+        className: "stepper__text"
+      }, /*#__PURE__*/React.createElement("span", {
+        ref: element => {
+          titleRefs.current[index] = element;
+        },
+        className: "stepper__title",
+        "data-status": status
+      }, title), rail && entry.props.description && /*#__PURE__*/React.createElement("span", {
+        className: "stepper__description"
+      }, entry.props.description));
+      const refCb = element => {
+        markerRefs.current[index] = element;
+      };
+      if (renderStepIndicator) {
+        return /*#__PURE__*/React.createElement("div", {
+          key: number,
+          ref: refCb,
+          className: "stepper__segment",
+          "data-status": status
+        }, renderStepIndicator({
+          step: number,
+          currentStep: current,
+          onStepClick: clicked => go(clicked)
+        }), text);
+      }
+      return /*#__PURE__*/React.createElement("button", {
+        key: number,
+        ref: refCb,
+        type: "button",
+        className: "stepper__segment",
+        "data-status": status,
+        "aria-label": typeof title === "string" ? `Step ${number}: ${title}` : `Step ${number}`,
+        "aria-current": number === current ? "step" : undefined,
+        disabled: !reachable(number),
+        onClick: () => go(number)
+      }, badge(entry, number, status), text);
+    }));
+  };
+  const isLast = current === total;
+  const nextLabel = isLast ? completeButtonText : nextButtonText;
+  const {
+    className: backClass = "",
+    onClick: onBackClick,
+    ...backRest
+  } = backButtonProps;
+  const {
+    className: nextClass = "",
+    onClick: onNextClick,
+    ...nextRest
+  } = nextButtonProps;
+  return /*#__PURE__*/React.createElement("div", {
+    ...rest,
+    ref: rootRef,
+    className: `stepper stepper--${rail ? "vertical" : "horizontal"}${frame ? " stepper--framed" : ""} ${stepCircleContainerClassName} ${className}`.replace(/\s+/g, " ").trim(),
+    "data-completed": completed ? "" : undefined,
+    style: {
+      ...(RB_ST_THEMES[theme] ?? RB_ST_THEMES.light),
+      "--stepper-radius": `${Math.max(0, radius)}px`,
+      "--stepper-spring": RB_SPRING,
+      "--stepper-width": rbSize(width),
+      ...accentVars,
+      ...style
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: `stepper__header stepper__header--${kind} ${stepContainerClassName}`.trim()
+  }, header()), /*#__PURE__*/React.createElement("div", {
+    className: "stepper__body"
+  }, /*#__PURE__*/React.createElement("div", {
+    ref: viewportRef,
+    className: `stepper__viewport ${contentClassName}`.trim(),
+    "aria-live": "polite"
+  }, view.previous !== null && /*#__PURE__*/React.createElement("div", {
+    key: view.id - 1,
+    ref: leavingRef,
+    className: "stepper__pane stepper__pane--leaving",
+    "aria-hidden": "true"
+  }, paneContent(view.previous)), /*#__PURE__*/React.createElement("div", {
+    key: view.id,
+    ref: paneRef,
+    className: "stepper__pane",
+    tabIndex: -1
+  }, paneContent(view.step))), showFooter && /*#__PURE__*/React.createElement("div", {
+    className: "stepper__footer-wrap",
+    "data-hidden": completed ? "" : undefined,
+    "aria-hidden": completed ? true : undefined
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "stepper__footer-clip"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: `stepper__footer ${footerClassName}`.trim()
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    ...backRest,
+    className: `stepper__button stepper__button--back ${backClass}`.trim(),
+    "data-hidden": current <= 1 ? "" : undefined,
+    tabIndex: completed ? -1 : backRest.tabIndex,
+    onClick: event => {
+      onBackClick?.(event);
+      if (!event.defaultPrevented) go(current - 1);
+    }
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "arrowLeft",
+    className: "w-4 h-4"
+  }), /*#__PURE__*/React.createElement("span", null, backButtonText)), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    ...nextRest,
+    className: `stepper__button stepper__button--next ${nextClass}`.trim(),
+    tabIndex: completed ? -1 : nextRest.tabIndex,
+    onClick: event => {
+      onNextClick?.(event);
+      if (!event.defaultPrevented) go(current + 1);
+    }
+  }, /*#__PURE__*/React.createElement("span", null, nextLabel), isLast ? /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "check",
+    className: "w-4 h-4"
+  }) : /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "arrowRight",
+    className: "w-4 h-4"
+  })))))), frame && /*#__PURE__*/React.createElement("span", {
+    className: "stepper__rim",
+    "aria-hidden": "true"
+  }));
+}
+function rbPrefersReducedMotion() {
+  return typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+}
+
+// =========================================================================
+// 6. <BlurText /> — Staggered word reveal tuned for multilingual headlines
+// =========================================================================
+function BlurText({
+  text = "",
+  delay = 40,
+  duration = 380,
+  trigger = "load",
+  className = "",
+  style
+}) {
+  const ref = useRef(null);
+  const inView = rbUseInView(ref, {
+    once: true,
+    margin: "0px"
+  });
+  const [mountedReady, setMountedReady] = useState(() => rbPrefersReducedMotion());
+  const words = useMemo(() => String(text || "").trim().split(/\s+/).filter(Boolean), [text]);
+  useEffect(() => {
+    if (trigger !== "load") return undefined;
+    if (rbPrefersReducedMotion()) {
+      setMountedReady(true);
+      return undefined;
+    }
+    setMountedReady(false);
+    const id = requestAnimationFrame(() => setMountedReady(true));
+    return () => cancelAnimationFrame(id);
+  }, [text, trigger]);
+  const visible = rbPrefersReducedMotion() || (trigger === "load" ? mountedReady : inView);
+  return /*#__PURE__*/React.createElement("span", {
+    ref: ref,
+    className: `rb-blur-text ${className}`.trim(),
+    "data-visible": visible ? "true" : "false",
+    style: {
+      "--rb-blur-ms": `${Math.max(120, duration)}ms`,
+      ...style
+    }
+  }, words.map((word, idx) => /*#__PURE__*/React.createElement("span", {
+    key: `${word}-${idx}`,
+    className: "rb-blur-word",
+    style: {
+      "--rb-blur-delay": `${idx * Math.max(0, delay)}ms`,
+      marginRight: idx < words.length - 1 ? "0.26em" : 0
+    }
+  }, word)));
+}
+
+// =========================================================================
+// 7. <FadeContent /> — Soft entrance reveal for cards and diagnosis output
+// =========================================================================
+function FadeContent({
+  children,
+  blur = false,
+  duration = 380,
+  delay = 0,
+  yOffset = 10,
+  initialOpacity = 0,
+  trigger = "view",
+  className = "",
+  style
+}) {
+  const ref = useRef(null);
+  const inView = rbUseInView(ref, {
+    once: true,
+    margin: "-24px"
+  });
+  const [loaded, setLoaded] = useState(() => rbPrefersReducedMotion());
+  useEffect(() => {
+    if (trigger !== "load") return undefined;
+    if (rbPrefersReducedMotion()) {
+      setLoaded(true);
+      return undefined;
+    }
+    const id = requestAnimationFrame(() => setLoaded(true));
+    return () => cancelAnimationFrame(id);
+  }, [trigger]);
+  const visible = rbPrefersReducedMotion() || (trigger === "load" ? loaded : inView);
+  return /*#__PURE__*/React.createElement("div", {
+    ref: ref,
+    className: `rb-fade-content ${className}`.trim(),
+    "data-visible": visible ? "true" : "false",
+    style: {
+      "--rb-fade-ms": `${Math.max(120, duration)}ms`,
+      "--rb-fade-delay": `${Math.max(0, delay)}ms`,
+      "--rb-fade-y": `${yOffset}px`,
+      "--rb-fade-blur": blur ? "6px" : "0px",
+      "--rb-fade-init": String(initialOpacity),
+      ...style
+    }
+  }, children);
+}
+
+// =========================================================================
+// 8. <ShinyText /> — Restrained olive/amber shimmer badge accent
+// =========================================================================
+function ShinyText({
+  text,
+  children,
+  variant = "olive",
+  speed = 4.5,
+  disabled = false,
+  className = ""
+}) {
+  const content = children !== undefined ? children : text;
+  const paused = disabled || rbPrefersReducedMotion();
+  return /*#__PURE__*/React.createElement("span", {
+    className: `rb-shiny-text ${variant === "amber" ? "rb-shiny-text--amber" : ""} ${paused ? "rb-shiny-text--paused" : ""} ${className}`.trim(),
+    style: {
+      "--rb-shine-speed": `${Math.max(1.5, speed)}s`
+    }
+  }, content);
+}
+
+// =========================================================================
+// 9. <Magnet /> — Tactile magnetic pull on primary buttons (mouse only)
+// =========================================================================
+function Magnet({
+  children,
+  padding = 32,
+  disabled = false,
+  magnetStrength = 7,
+  block = false,
+  activeTransition = "transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)",
+  inactiveTransition = "transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)",
+  className = "",
+  innerClassName = "",
+  style
+}) {
+  const magnetRef = useRef(null);
+  const [isActive, setIsActive] = useState(false);
+  const [position, setPosition] = useState({
+    x: 0,
+    y: 0
+  });
+  useEffect(() => {
+    const coarse = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+    if (disabled || coarse || rbPrefersReducedMotion()) {
+      setPosition({
+        x: 0,
+        y: 0
+      });
+      setIsActive(false);
+      return undefined;
+    }
+    const onMove = e => {
+      const node = magnetRef.current;
+      if (!node) return;
+      const rect = node.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const distX = Math.abs(cx - e.clientX);
+      const distY = Math.abs(cy - e.clientY);
+      if (distX < rect.width / 2 + padding && distY < rect.height / 2 + padding) {
+        setIsActive(true);
+        const stepX = (e.clientX - cx) / Math.max(1, magnetStrength);
+        const stepY = (e.clientY - cy) / Math.max(1, magnetStrength);
+        setPosition({
+          x: stepX,
+          y: stepY
+        });
+      } else {
+        setIsActive(false);
+        setPosition({
+          x: 0,
+          y: 0
+        });
+      }
+    };
+    window.addEventListener("mousemove", onMove, {
+      passive: true
+    });
+    return () => window.removeEventListener("mousemove", onMove);
+  }, [padding, disabled, magnetStrength]);
+  return /*#__PURE__*/React.createElement("div", {
+    ref: magnetRef,
+    className: `rb-magnet ${block ? "rb-magnet--block" : ""} ${className}`.trim(),
+    style: style
+  }, /*#__PURE__*/React.createElement("div", {
+    className: `rb-magnet__inner ${innerClassName}`.trim(),
+    style: {
+      transform: `translate3d(${position.x.toFixed(2)}px, ${position.y.toFixed(2)}px, 0)`,
+      transition: isActive ? activeTransition : inactiveTransition
+    }
+  }, children));
+}
+
+// =========================================================================
+// 10. <ClickSpark /> — Subtle botanical spark feedback on interactive taps
+// =========================================================================
+function ClickSpark({
+  children,
+  sparkColor = "#5E7F47",
+  sparkSize = 8,
+  sparkRadius = 15,
+  sparkCount = 7,
+  duration = 320,
+  block = false,
+  className = "",
+  style
+}) {
+  const wrapRef = useRef(null);
+  const canvasRef = useRef(null);
+  const sparksRef = useRef([]);
+  const rafRef = useRef(0);
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    const canvas = canvasRef.current;
+    if (!wrap || !canvas) return undefined;
+    const resize = () => {
+      const rect = wrap.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(rect.width));
+      const h = Math.max(1, Math.round(rect.height));
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
+      }
+    };
+    resize();
+    let frameId = 0;
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => {
+      if (frameId) cancelAnimationFrame(frameId);
+      frameId = requestAnimationFrame(resize);
+    }) : null;
+    ro?.observe(wrap);
+    return () => {
+      if (frameId) cancelAnimationFrame(frameId);
+      ro?.disconnect();
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+  const startLoop = useCallback(() => {
+    if (rafRef.current) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const tick = now => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      sparksRef.current = sparksRef.current.filter(spark => {
+        const elapsed = now - spark.startTime;
+        if (elapsed >= duration) return false;
+        const progress = elapsed / duration;
+        const eased = progress * (2 - progress);
+        const dist = eased * sparkRadius;
+        const len = sparkSize * (1 - eased);
+        const cos = Math.cos(spark.angle);
+        const sin = Math.sin(spark.angle);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - progress * 0.9);
+        ctx.strokeStyle = sparkColor;
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(spark.x + dist * cos, spark.y + dist * sin);
+        ctx.lineTo(spark.x + (dist + len) * cos, spark.y + (dist + len) * sin);
+        ctx.stroke();
+        ctx.restore();
+        return true;
+      });
+      if (sparksRef.current.length > 0) {
+        rafRef.current = requestAnimationFrame(tick);
+      } else {
+        rafRef.current = 0;
+      }
+    };
+    rafRef.current = requestAnimationFrame(tick);
+  }, [duration, sparkColor, sparkRadius, sparkSize]);
+  const handleTrigger = e => {
+    if (rbPrefersReducedMotion()) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const now = performance.now();
+    for (let i = 0; i < sparkCount; i += 1) {
+      sparksRef.current.push({
+        x,
+        y,
+        angle: 2 * Math.PI * i / sparkCount + (Math.random() - 0.5) * 0.2,
+        startTime: now
+      });
+    }
+    startLoop();
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    ref: wrapRef,
+    onPointerDownCapture: handleTrigger,
+    className: `relative ${block ? "block w-full" : "inline-block"} ${className}`.trim(),
+    style: style
+  }, /*#__PURE__*/React.createElement("canvas", {
+    ref: canvasRef,
+    "aria-hidden": "true",
+    className: "pointer-events-none absolute inset-0 z-20"
+  }), children);
+}
+
+// =========================================================================
+// 11. <TiltedCard /> — Gentle perspective depth tilt for specimen thumbnails
+// =========================================================================
+function TiltedCard({
+  children,
+  rotateAmplitude = 5,
+  scaleOnHover = 1.015,
+  glare = true,
+  className = "",
+  style
+}) {
+  const cardRef = useRef(null);
+  const glareRef = useRef(null);
+  const handleMove = e => {
+    if (rbPrefersReducedMotion() || !cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    const nx = rbClamp((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5, -0.5, 0.5);
+    const ny = rbClamp((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5, -0.5, 0.5);
+    const rx = (-ny * rotateAmplitude * 2).toFixed(2);
+    const ry = (nx * rotateAmplitude * 2).toFixed(2);
+    cardRef.current.style.transform = `perspective(700px) rotateX(${rx}deg) rotateY(${ry}deg) scale3d(${scaleOnHover}, ${scaleOnHover}, 1)`;
+    if (glareRef.current) {
+      glareRef.current.style.setProperty("--rb-tilt-gx", `${((nx + 0.5) * 100).toFixed(1)}%`);
+      glareRef.current.style.setProperty("--rb-tilt-gy", `${((ny + 0.5) * 100).toFixed(1)}%`);
+      glareRef.current.style.opacity = "1";
+    }
+  };
+  const handleLeave = () => {
+    if (cardRef.current) {
+      cardRef.current.style.transform = "perspective(700px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)";
+    }
+    if (glareRef.current) glareRef.current.style.opacity = "0";
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    ref: cardRef,
+    onPointerMove: handleMove,
+    onPointerLeave: handleLeave,
+    className: `rb-tilted-card ${className}`.trim(),
+    style: style
+  }, children, glare && /*#__PURE__*/React.createElement("span", {
+    ref: glareRef,
+    className: "rb-tilted-glare",
+    "aria-hidden": "true"
+  }));
+}
+
+// =========================================================================
+// 12. <AnimatedNavTabs /> — Spring sliding active indicator for desktop nav
+// =========================================================================
+function AnimatedNavTabs({
+  items,
+  activeId,
+  onSelect
+}) {
+  const navRef = useRef(null);
+  const pillRef = useRef(null);
+  const btnRefs = useRef({});
+  const labelsKey = useMemo(() => (items || []).map(i => `${i.id}:${i.label}`).join("|"), [items]);
+  const positionPill = useCallback(() => {
+    const nav = navRef.current;
+    const pill = pillRef.current;
+    const activeBtn = btnRefs.current[activeId];
+    if (!nav || !pill || !activeBtn) return;
+    pill.style.width = `${activeBtn.offsetWidth}px`;
+    pill.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
+    pill.dataset.ready = "true";
+  }, [activeId]);
+  useIsomorphicLayoutEffect(() => {
+    positionPill();
+  }, [positionPill, labelsKey]);
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || typeof ResizeObserver === "undefined") return undefined;
+    let frameId = 0;
+    const ro = new ResizeObserver(() => {
+      if (frameId) cancelAnimationFrame(frameId);
+      frameId = requestAnimationFrame(() => positionPill());
+    });
+    ro.observe(nav);
+    return () => {
+      if (frameId) cancelAnimationFrame(frameId);
+      ro.disconnect();
+    };
+  }, [positionPill]);
+  return /*#__PURE__*/React.createElement("nav", {
+    ref: navRef,
+    className: "rb-nav-track hidden xl:flex items-center gap-0.5 2xl:gap-1 min-w-0 overflow-x-auto no-scrollbar"
+  }, /*#__PURE__*/React.createElement("span", {
+    ref: pillRef,
+    className: "rb-nav-pill",
+    "aria-hidden": "true"
+  }), (items || []).map(item => {
+    const active = activeId === item.id;
+    return /*#__PURE__*/React.createElement("button", {
+      key: item.id,
+      ref: el => {
+        btnRefs.current[item.id] = el;
+      },
+      onClick: () => onSelect(item.id),
+      className: `rb-nav-btn px-2 2xl:px-2.5 py-1.5 2xl:py-2 rounded-xl text-[11px] 2xl:text-xs font-bold transition-colors flex items-center gap-1 2xl:gap-1.5 whitespace-nowrap shrink-0 ${active ? "text-[#3E4F47]" : "text-[#646E62] hover:text-[#252525] hover:bg-[#F3F5F0]/60"}`
+    }, /*#__PURE__*/React.createElement("svg", {
+      className: "w-3.5 h-3.5 shrink-0",
+      fill: "none",
+      stroke: "currentColor",
+      viewBox: "0 0 24 24"
+    }, /*#__PURE__*/React.createElement("path", {
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      strokeWidth: "2",
+      d: item.icon
+    })), /*#__PURE__*/React.createElement("span", null, item.label));
+  }));
+}
+
+// Restrained KPI transition powered by React Bits <CountUp />
+function MetricValue({
+  value,
+  decimals = 0,
+  duration = 650,
+  suffix = "",
+  mode = "count",
+  replayOnHover = true
+}) {
+  const target = Number(value) || 0;
+  return /*#__PURE__*/React.createElement(CountUp, {
+    to: target,
+    decimals: decimals,
+    duration: Math.max(0.25, duration / 1000),
+    suffix: suffix,
+    mode: mode,
+    easing: "easeOut",
+    trigger: "load",
+    replayOnHover: replayOnHover,
+    className: "tabular-nums"
+  });
+}
+
+// =========================================================================
+// MAIN APP COMPONENT
+// =========================================================================
+function App() {
+  const [activeTab, setActiveTab] = useState("auth");
+  const [parcels, setParcels] = useState([]);
+  const [currentParcelId, setCurrentParcelId] = useState(null);
+  const [lang, setLang] = useState(() => {
+    return localStorage.getItem("agro_lang") || "en";
+  });
+  const t = (key, fallback) => {
+    if (typeof window !== "undefined" && window.t) {
+      return window.t(key, fallback);
+    }
+    return fallback || key;
+  };
+  const handleSetLang = newLang => {
+    setLang(newLang);
+    if (typeof window !== "undefined") {
+      window.currentAgroLang = newLang;
+      localStorage.setItem("agro_lang", newLang);
+    }
+  };
+  const [reports, setReports] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [toast, setToast] = useState(null);
+
+  // Notifications State
+  const [notifications, setNotifications] = useState([{
+    id: "notif-1",
+    title: "Sporulation Risk Alert",
+    desc: "Microclimate conditions in Bardhaman North (RH 88%, 24.5°C) are approaching the sporulation threshold for Foliar Rust.",
+    time: "10m ago",
+    type: "alert",
+    read: false,
+    tab: "diagnosis"
+  }, {
+    id: "notif-2",
+    title: "Optimal Spray Window Open",
+    desc: "Atmospheric inversion & low wind speed (3.2 km/h) forecasted for tomorrow morning 06:30 - 09:30 AM.",
+    time: "45m ago",
+    type: "advisory",
+    read: false,
+    tab: "analytics"
+  }, {
+    id: "notif-3",
+    title: "Sub-Surface Soil Moisture",
+    desc: "Root probe #1 telemetry reports 48.2% moisture content (Target holding capacity 40-65%).",
+    time: "2h ago",
+    type: "telemetry",
+    read: false,
+    tab: "dashboard"
+  }, {
+    id: "notif-4",
+    title: "Clinical Report Generated",
+    desc: "Vision AI model verified healthy leaf regions across Kalna Delta parcel with 98.4% confidence.",
+    time: "Yesterday",
+    type: "system",
+    read: true,
+    tab: "profile"
+  }]);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [notifFilter, setNotifFilter] = useState("all");
+
+  // Authenticated User State & Modals
+  const [currentUser, setCurrentUser] = useState(() => {
+    return null;
+  });
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [liveForecast, setLiveForecast] = useState(null);
+  const [dailyPrediction, setDailyPrediction] = useState(null);
+  const [telemetryTick, setTelemetryTick] = useState(0);
+  const [todayDateKey, setTodayDateKey] = useState(() => new Date().toISOString().slice(0, 10));
+  const [selectedReport, setSelectedReport] = useState(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [parcelModal, setParcelModal] = useState(null);
+  const [deletingParcelId, setDeletingParcelId] = useState(null);
+  const [notifTargetPhone, setNotifTargetPhone] = useState(() => {
+    try {
+      const saved = localStorage.getItem("agro_notif_target");
+      const digits = String(saved || "").replace(/\D/g, "").slice(-10);
+      if (digits.length >= 10) return digits;
+    } catch (e) {}
+    return "9382657200";
+  });
+  const updateNotifTargetPhone = val => {
+    const raw = String(val || "").replace(/\D/g, "").slice(0, 10);
+    setNotifTargetPhone(raw);
+    try {
+      localStorage.setItem("agro_notif_target", raw || "9382657200");
+    } catch (e) {}
+  };
+  const notifRef = useRef(null);
+  const profileRef = useRef(null);
+  const showToast = (title, message = "", type = "success") => {
+    setToast({
+      title,
+      message,
+      type
+    });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  // Close popovers on click outside
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (notifRef.current && !notifRef.current.contains(event.target)) {
+        setShowNotifications(false);
+      }
+      if (profileRef.current && !profileRef.current.contains(event.target)) {
+        setShowProfileMenu(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Load user-specific farms and diagnostic reports whenever currentUser changes
+  const refreshUserWorkspaceData = async userObj => {
+    if (!userObj || !userObj.farmer_id) {
+      setParcels([]);
+      setReports([]);
+      return;
+    }
+    const remoteFarms = await window.AgriAPI.getFarms(userObj.farmer_id);
+    if (Array.isArray(remoteFarms) && remoteFarms.length > 0) {
+      const mapped = remoteFarms.map(buildParcelFromRemote);
+      setParcels(mapped);
+      setCurrentParcelId(prev => mapped.some(p => p.id === prev) ? prev : mapped[0].id);
+    } else if (userObj.phone === "9876543210") {
+      let hidden = [];
+      try {
+        hidden = JSON.parse(localStorage.getItem(`agro_hidden_defaults_${userObj.farmer_id}`) || "[]");
+      } catch (e) {}
+      const visibleDefaults = DEFAULT_PARCELS.filter(dp => !hidden.includes(dp.id)).map(enrichParcelDaily);
+      setParcels(visibleDefaults);
+      setCurrentParcelId(prev => visibleDefaults.some(p => p.id === prev) ? prev : visibleDefaults[0]?.id || null);
+    } else {
+      setParcels([]);
+      setCurrentParcelId(null);
+    }
+    const reps = await window.AgriAPI.getReports(userObj.farmer_id);
+    setReports(Array.isArray(reps) ? reps : []);
+  };
+  useEffect(() => {
+    if (currentUser && currentUser.farmer_id && currentUser.onboarded) {
+      refreshUserWorkspaceData(currentUser);
+    } else if (!currentUser) {
+      setParcels([]);
+      setReports([]);
+      setLiveForecast(null);
+      setDailyPrediction(null);
+    }
+  }, [currentUser?.farmer_id, currentUser?.onboarded, todayDateKey]);
+  const currentParcel = enrichParcelDaily(parcels.find(p => p.id === currentParcelId) || parcels[0] || DEFAULT_PARCELS[0]);
+
+  // Automatic daily rollover detection & periodic background sync (every 5 minutes + tab focus)
+  useEffect(() => {
+    if (!currentUser || !currentUser.onboarded) return undefined;
+    const checkRollover = () => {
+      const nowKey = new Date().toISOString().slice(0, 10);
+      if (nowKey !== todayDateKey) {
+        setTodayDateKey(nowKey);
+      }
+      setTelemetryTick(n => n + 1);
+    };
+    const dateTimer = window.setInterval(() => {
+      const nowKey = new Date().toISOString().slice(0, 10);
+      if (nowKey !== todayDateKey) {
+        setTodayDateKey(nowKey);
+        setTelemetryTick(n => n + 1);
+      }
+    }, 60000);
+    const refreshTimer = window.setInterval(() => {
+      setTelemetryTick(n => n + 1);
+    }, 300000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") checkRollover();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearInterval(dateTimer);
+      window.clearInterval(refreshTimer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [currentUser?.onboarded, todayDateKey]);
+
+  // Fetch free Open-Meteo live telemetry & persistent daily prediction model whenever active parcel or day changes
+  useEffect(() => {
+    if (!currentUser || !currentUser.onboarded || !parcels.length || !currentParcel) return;
+    let active = true;
+    Promise.all([window.AgriAPI.getLiveForecast(currentParcel.lat, currentParcel.lon, currentParcel.block, currentParcel.id), window.AgriAPI.getDailyPredictions({
+      farm_id: currentParcel.id,
+      lat: currentParcel.lat,
+      lon: currentParcel.lon,
+      crop: currentParcel.crop,
+      sowing_date: currentParcel.rawSowingDate || currentParcel.sowingDate,
+      state: currentParcel.state || "",
+      district: currentParcel.district || ""
+    })]).then(([data, predData]) => {
+      if (!active) return;
+      if (predData) setDailyPrediction(predData);
+      if (data) {
+        setLiveForecast(data);
+        const effSgi = predData?.current_prediction?.sporulation_index ?? data.sgi;
+        setNotifications(prev => {
+          const rest = prev.filter(n => !String(n.id).startsWith("live-"));
+          return [{
+            id: "live-weather",
+            title: data.can_spray ? "Optimal Spray Window Open" : "Spray Precaution Active",
+            desc: `${currentParcel.shortName}: ${data.temperature}°C, RH ${data.humidity}%, Wind ${data.wind_speed_kmh} km/h (${data.spray_window})`,
+            time: `Live (${todayDateKey})`,
+            type: data.can_spray ? "advisory" : "alert",
+            read: false,
+            tab: "analytics"
+          }, {
+            id: "live-crop",
+            title: `${currentParcel.crop} Pathology Watch`,
+            desc: `Monitoring ${currentParcel.commonDisease} • SGI ${effSgi}. ${currentParcel.preventiveMeasure}`,
+            time: "Auto Daily",
+            type: "telemetry",
+            read: false,
+            tab: "dashboard"
+          }, ...rest.slice(0, 2)];
+        });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.onboarded, currentParcel?.id, currentParcel?.lat, currentParcel?.lon, currentParcel?.crop, currentParcel?.rawSowingDate, telemetryTick, todayDateKey]);
+  const unreadCount = notifications.filter(n => !n.read).length;
+  const markAllRead = () => {
+    setNotifications(notifications.map(n => ({
+      ...n,
+      read: true
+    })));
+  };
+  const markOneRead = id => {
+    setNotifications(notifications.map(n => n.id === id ? {
+      ...n,
+      read: true
+    } : n));
+  };
+  const deleteNotification = (id, e) => {
+    e.stopPropagation();
+    setNotifications(notifications.filter(n => n.id !== id));
+  };
+  const handleLogout = () => {
+    setCurrentUser(null);
+    setParcels([]);
+    setReports([]);
+    setSelectedReport(null);
+    setLiveForecast(null);
+    if (window.AgroFirebaseAuth && typeof window.AgroFirebaseAuth.signOutGoogle === "function") {
+      window.AgroFirebaseAuth.signOutGoogle();
+    }
+    try {
+      localStorage.removeItem("agrovision_user");
+      localStorage.setItem("agrovision_signed_out", "true");
+    } catch (e) {}
+    setShowProfileMenu(false);
+    setActiveTab("auth");
+    showToast(lang === "hi" ? "लॉग आउट" : lang === "pa" ? "ਲਾਗ ਆਉਟ" : "Logged Out", lang === "hi" ? "आप सफलतापूर्वक साइन आउट हो गए हैं।" : lang === "pa" ? "ਤੁਸੀਂ ਸਫਲਤਾਪੂਰਵਕ ਸਾਈਨ ਆਉਟ ਹੋ ਗਏ ਹੋ।" : "You have been signed out.", "info");
+  };
+  const handleDeleteAccount = async () => {
+    if (!currentUser) return;
+    setDeletingAccount(true);
+    try {
+      if (currentUser.farmer_id) {
+        await window.AgriAPI.deleteAccount(currentUser.farmer_id);
+      }
+      if (currentUser.auth_provider === "google" && window.AgroFirebaseAuth?.deleteCurrentGoogleUser) {
+        try {
+          await window.AgroFirebaseAuth.deleteCurrentGoogleUser();
+        } catch (fbErr) {
+          console.warn("Firebase account removal warning:", fbErr);
+        }
+      }
+      try {
+        localStorage.removeItem("agrovision_user");
+        localStorage.setItem("agrovision_signed_out", "true");
+      } catch (e) {}
+      setShowDeleteModal(false);
+      setShowProfileMenu(false);
+      setCurrentUser(null);
+      setParcels([]);
+      setReports([]);
+      setSelectedReport(null);
+      setLiveForecast(null);
+      setActiveTab("auth");
+      showToast(t("del_acc_done", "Account permanently deleted."), "", "info");
+    } catch (err) {
+      showToast("Account Deletion Failed", err.message || "Unable to complete deletion.", "error");
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+  const handleDeleteParcel = async parcelObj => {
+    if (!parcelObj || !parcelObj.id) return;
+    const pid = parcelObj.id;
+    setDeletingParcelId(pid);
+    try {
+      const isFallbackDefault = String(pid).startsWith("farm_");
+      if (!isFallbackDefault) {
+        await window.AgriAPI.deleteFarm(pid);
+      } else if (currentUser?.farmer_id) {
+        try {
+          const key = `agro_hidden_defaults_${currentUser.farmer_id}`;
+          const curHidden = JSON.parse(localStorage.getItem(key) || "[]");
+          if (!curHidden.includes(pid)) {
+            localStorage.setItem(key, JSON.stringify([...curHidden, pid]));
+          }
+        } catch (e) {}
+      }
+      setParcels(prev => {
+        const next = prev.filter(p => p.id !== pid);
+        if (currentParcelId === pid) {
+          setCurrentParcelId(next.length > 0 ? next[0].id : null);
+        }
+        return next;
+      });
+      if (!isFallbackDefault && currentUser) {
+        await refreshUserWorkspaceData(currentUser);
+      }
+      showToast(t("parcel_deleted_title", "Parcel Removed"), `${parcelObj.name || parcelObj.shortName || "Field"} deleted.`, "info");
+    } catch (err) {
+      showToast("Delete Failed", err.message || "Could not delete parcel.", "error");
+    } finally {
+      setDeletingParcelId(null);
+    }
+  };
+  const isAuthScreen = activeTab === "auth" || !currentUser;
+  const needsOnboarding = Boolean(currentUser && !currentUser.onboarded);
+  useEffect(() => {
+    if (!currentUser && activeTab !== "auth") {
+      setActiveTab("auth");
+    }
+  }, [currentUser, activeTab]);
+  const navItems = [{
+    id: "dashboard",
+    label: t("nav_dashboard", "Dashboard"),
+    icon: "M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 12a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z"
+  }, {
+    id: "diagnosis",
+    label: t("nav_diagnosis", "Diagnosis Lab"),
+    icon: "M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"
+  }, {
+    id: "geospatial",
+    label: t("nav_geospatial", "GIS Farm Map"),
+    icon: "M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
+  }, {
+    id: "analytics",
+    label: t("nav_climate", "Climate Analytics"),
+    icon: "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+  }, {
+    id: "advisory",
+    label: t("nav_crops", "104 Crops Guide"),
+    icon: "M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+  }, {
+    id: "assistant",
+    label: t("nav_chat", "Kisan AI Assistant"),
+    icon: "M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+  }];
+
+  // Real-time Server-Sent Events (SSE) subscription for WhatsApp & SMS inbound/outbound alerts
+  useEffect(() => {
+    if (!currentUser || !currentUser.farmer_id) return;
+    let cancelled = false;
+    window.AgriAPI.getNotificationLogs(currentUser.farmer_id, "all", 15).then(logs => {
+      if (cancelled || !Array.isArray(logs) || logs.length === 0) return;
+      const mapped = logs.map(l => ({
+        id: `log-${l.id}`,
+        title: `${l.channel === "whatsapp" ? "WhatsApp" : "SMS"} (${l.direction === "inbound" ? "Received" : "Sent"}) · +91 ${l.phone_number}`,
+        desc: l.message_text,
+        time: l.direction === "inbound" ? "Inbound" : l.status || "Sent",
+        type: l.direction === "inbound" ? "alert" : "advisory",
+        read: Boolean(l.read),
+        channel: l.channel,
+        waUrl: l.detail?.wa_url,
+        smsUrl: l.detail?.sms_url,
+        tab: null
+      }));
+      setNotifications(prev => {
+        const liveWeatherOnly = prev.filter(n => String(n.id).startsWith("live-"));
+        return [...mapped.slice(0, 8), ...liveWeatherOnly];
+      });
+    });
+    let es = null;
+    try {
+      es = new EventSource(window.AgriAPI.getNotificationsStreamUrl(currentUser.farmer_id));
+      es.onmessage = evt => {
+        try {
+          const data = JSON.parse(evt.data);
+          if (!data || data.type === "connected" || !data.id) return;
+          const isInbound = data.direction === "inbound";
+          const chLabel = data.channel === "whatsapp" ? "WhatsApp" : "SMS";
+          const newNotif = {
+            id: `log-${data.id}`,
+            title: `${chLabel} ${isInbound ? "Received from" : "Sent to"} +91 ${data.phone_number}`,
+            desc: data.message_text,
+            time: "Just now",
+            type: isInbound ? "alert" : "advisory",
+            channel: data.channel,
+            waUrl: data.detail?.wa_url,
+            smsUrl: data.detail?.sms_url,
+            read: !isInbound,
+            tab: null
+          };
+          setNotifications(prev => [newNotif, ...prev.filter(n => n.id !== newNotif.id).slice(0, 14)]);
+          if (isInbound) {
+            showToast(`New ${chLabel} from +91 ${data.phone_number}`, data.message_text.slice(0, 80), "info");
+            if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+              try {
+                new Notification(`AGROVISION ${chLabel} Alert`, {
+                  body: `+91 ${data.phone_number}: ${data.message_text.slice(0, 120)}`
+                });
+              } catch (ne) {}
+            }
+          }
+        } catch (e) {}
+      };
+    } catch (e) {}
+    return () => {
+      cancelled = true;
+      if (es) try {
+        es.close();
+      } catch (e) {}
+    };
+  }, [currentUser?.farmer_id]);
+  const filteredNotifications = notifications.filter(n => {
+    if (notifFilter === "all") return true;
+    if (notifFilter === "alerts") return n.type === "alert";
+    if (notifFilter === "advisory") return n.type === "advisory" || n.type === "telemetry";
+    return true;
+  });
+  return /*#__PURE__*/React.createElement("div", {
+    className: "min-h-screen bg-[#F8F7F5] text-[#252525] flex flex-col font-sans"
+  }, !isAuthScreen && !needsOnboarding && /*#__PURE__*/React.createElement("header", {
+    className: "sticky top-0 z-40 bg-white border-b border-[#DCE2D5] shadow-xs select-none"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-full px-4 xl:px-5 h-16 flex items-center justify-between gap-2 2xl:gap-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2.5 shrink-0"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-9 h-9 2xl:w-10 2xl:h-10 rounded-xl bg-[#14281F] flex items-center justify-center overflow-hidden shadow-xs border border-[#28402D] p-1"
+  }, /*#__PURE__*/React.createElement("img", {
+    src: "images/agrovision_logo.jpg",
+    alt: "AGROVISION Logo",
+    className: "w-full h-full object-contain"
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-baseline gap-1.5"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-lg 2xl:text-xl font-extrabold tracking-tight text-[#252525] font-sans"
+  }, "AGROVISION"))), /*#__PURE__*/React.createElement("div", {
+    className: "hidden 2xl:flex items-center flex-1 max-w-xs mx-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "relative w-full"
+  }, /*#__PURE__*/React.createElement("svg", {
+    className: "w-4 h-4 text-[#646E62] absolute left-3 top-2.5",
+    fill: "none",
+    stroke: "currentColor",
+    viewBox: "0 0 24 24"
+  }, /*#__PURE__*/React.createElement("path", {
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    strokeWidth: "2",
+    d: "M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+  })), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    placeholder: t("search_parcels", "Search parcels, pathogens, nutrients..."),
+    value: searchQuery,
+    onChange: e => setSearchQuery(e.target.value),
+    className: "w-full bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl pl-9 pr-3 py-1.5 text-xs text-[#252525] placeholder-[#646E62] focus:outline-none focus:ring-2 focus:ring-[#88A76E]"
+  }))), /*#__PURE__*/React.createElement(AnimatedNavTabs, {
+    items: navItems,
+    activeId: activeTab,
+    onSelect: setActiveTab
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2 shrink-0"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center bg-[#EBF2E4] p-1 rounded-xl border-2 border-[#B8CFA6]/70 shadow-xs"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "px-1.5 text-[#5E7F47] hidden 2xl:inline-flex items-center"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "globe",
+    className: "w-3.5 h-3.5"
+  })), /*#__PURE__*/React.createElement("button", {
+    onClick: () => handleSetLang("en"),
+    className: `px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[11px] 2xl:text-xs font-bold transition ${lang === "en" ? "bg-[#5E7F47] text-white shadow-xs font-extrabold" : "text-[#3E4F47] hover:text-[#252525] hover:bg-white/70"}`,
+    title: "Switch interface to English"
+  }, "English"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => handleSetLang("hi"),
+    className: `px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[11px] 2xl:text-xs font-bold transition ${lang === "hi" ? "bg-[#5E7F47] text-white shadow-xs font-extrabold" : "text-[#3E4F47] hover:text-[#252525] hover:bg-white/70"}`,
+    title: "हिन्दी में बदलें (Hindi)"
+  }, "हिन्दी"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => handleSetLang("pa"),
+    className: `px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[11px] 2xl:text-xs font-bold transition ${lang === "pa" ? "bg-[#5E7F47] text-white shadow-xs font-extrabold" : "text-[#3E4F47] hover:text-[#252525] hover:bg-white/70"}`,
+    title: "ਪੰਜਾਬੀ ਵਿੱਚ ਬਦਲੋ (Punjabi)"
+  }, "ਪੰਜਾਬੀ")), /*#__PURE__*/React.createElement("div", {
+    className: "relative",
+    ref: notifRef
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => setShowNotifications(!showNotifications),
+    className: "w-9 h-9 rounded-xl bg-[#F3F5F0] border border-[#DCE2D5] text-[#3E4F47] flex items-center justify-center hover:bg-[#DCE2D5]/50 transition relative",
+    "aria-label": "Notifications"
+  }, /*#__PURE__*/React.createElement("svg", {
+    className: "w-4 h-4",
+    fill: "none",
+    stroke: "currentColor",
+    viewBox: "0 0 24 24"
+  }, /*#__PURE__*/React.createElement("path", {
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    strokeWidth: "2",
+    d: "M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+  })), unreadCount > 0 && /*#__PURE__*/React.createElement("span", {
+    className: "absolute -top-1 -right-1 bg-[#C98842] text-white text-[9px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center shadow-xs"
+  }, unreadCount)), showNotifications && /*#__PURE__*/React.createElement(NotificationBellPopover, {
+    lang: lang,
+    currentUser: currentUser,
+    parcel: currentParcel,
+    notifications: notifications,
+    filteredNotifications: filteredNotifications,
+    unreadCount: unreadCount,
+    notifFilter: notifFilter,
+    setNotifFilter: setNotifFilter,
+    markAllRead: markAllRead,
+    markOneRead: markOneRead,
+    deleteNotification: deleteNotification,
+    onNavigate: tab => {
+      if (tab) setActiveTab(tab);
+      setShowNotifications(false);
+    },
+    onToast: showToast,
+    onNotificationsUpdated: updater => setNotifications(updater),
+    defaultTargetPhone: notifTargetPhone,
+    onChangeTargetPhone: updateNotifTargetPhone
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "relative",
+    ref: profileRef
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => setShowProfileMenu(!showProfileMenu),
+    className: "flex items-center gap-2 p-1 pl-2 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl hover:bg-[#DCE2D5]/50 transition"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-left hidden sm:block"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] font-bold text-[#252525] leading-tight"
+  }, currentUser?.name || "Ramesh Patel"), /*#__PURE__*/React.createElement("div", {
+    className: "text-[9px] font-semibold text-[#646E62]"
+  }, currentParcel.shortName)), /*#__PURE__*/React.createElement("div", {
+    className: "w-7 h-7 rounded-lg bg-[#5E7F47] text-white flex items-center justify-center text-xs font-extrabold shadow-xs overflow-hidden"
+  }, currentUser?.photo_url ? /*#__PURE__*/React.createElement("img", {
+    src: currentUser.photo_url,
+    alt: currentUser.name || "User",
+    referrerPolicy: "no-referrer",
+    className: "w-full h-full object-cover"
+  }) : currentUser?.name ? currentUser.name.split(" ").map(w => w[0]).join("").slice(0, 2) : "RP")), showProfileMenu && /*#__PURE__*/React.createElement("div", {
+    className: "absolute right-0 mt-2 w-64 bg-white border border-[#DCE2D5] rounded-2xl shadow-xl z-50 p-2 overflow-hidden animate-in fade-in duration-150 text-xs"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-2.5 border-b border-[#DCE2D5] bg-[#F3F5F0] rounded-xl mb-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "font-extrabold text-[#252525]"
+  }, currentUser?.name || "Ramesh Kumar Patel"), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62] truncate"
+  }, currentUser?.email ? currentUser.email : currentUser?.phone ? `+91 ${currentUser.phone}` : "+91 9876543210"), /*#__PURE__*/React.createElement("span", {
+    className: "inline-block mt-1 text-[9px] font-bold bg-[#5E7F47] text-white px-2 py-0.5 rounded-full"
+  }, currentUser?.auth_provider === "google" ? t("auth_google_verified", "Google Verified") : currentUser?.role || "Lead Agronomist")), /*#__PURE__*/React.createElement("div", {
+    className: "py-1 space-y-0.5"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      setActiveTab("dashboard");
+      setShowProfileMenu(false);
+    },
+    className: "w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#EBF2E4] text-[#425C31] font-semibold flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "dashboard"
+  }), " ", t("command_dashboard", "Command Dashboard")), /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      setActiveTab("profile");
+      setShowProfileMenu(false);
+    },
+    className: "w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#EBF2E4] text-[#425C31] font-semibold flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "user"
+  }), " ", t("farm_profile", "Farm Profile & Telemetry")), /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      setActiveTab("auth");
+      setShowProfileMenu(false);
+    },
+    className: "w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#EBF2E4] text-[#425C31] font-semibold flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "lock"
+  }), " ", t("switch_account", "Switch Account / Register"))), /*#__PURE__*/React.createElement("div", {
+    className: "pt-1 mt-1 border-t border-[#DCE2D5] space-y-0.5"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: handleLogout,
+    className: "w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#FDF4E7] text-[#9A6121] font-bold flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "logout"
+  }), " ", t("sign_out", "Sign Out")), /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      setShowProfileMenu(false);
+      setShowDeleteModal(true);
+    },
+    className: "w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#FAF0ED] text-[#96473A] font-bold flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "trash"
+  }), " ", t("del_acc_btn", "Delete Account Permanently"))))))), /*#__PURE__*/React.createElement("div", {
+    className: "xl:hidden px-4 py-2 bg-[#F3F5F0] border-t border-[#DCE2D5] flex items-center gap-2 overflow-x-auto no-scrollbar"
+  }, navItems.map(item => {
+    const active = activeTab === item.id;
+    return /*#__PURE__*/React.createElement("button", {
+      key: item.id,
+      onClick: () => setActiveTab(item.id),
+      className: `px-2.5 py-1.5 rounded-lg text-xs font-bold shrink-0 transition flex items-center gap-1 ${active ? "bg-[#5E7F47] text-white shadow-xs" : "text-[#646E62] hover:bg-white/60"}`
+    }, /*#__PURE__*/React.createElement("span", null, item.label));
+  }))), toast && /*#__PURE__*/React.createElement("div", {
+    className: "fixed bottom-6 right-6 z-50 animate-in slide-in-from-bottom duration-200"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: `p-4 rounded-2xl shadow-xl border flex items-center gap-3 text-xs font-semibold ${toast.type === "error" ? "bg-[#FAF0ED] text-[#96473A] border-[#E8C4BE]" : toast.type === "info" ? "bg-[#FDF4E7] text-[#9A6121] border-[#E8CCA4]" : "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6]"}`
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "shrink-0"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: toast.type === "error" ? "alert" : toast.type === "info" ? "info" : "check",
+    className: "w-4 h-4"
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "font-extrabold text-[#252525]"
+  }, toast.title), toast.message && /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] text-[#3E4F47]"
+  }, toast.message)), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setToast(null),
+    className: "ml-2 text-[#646E62] hover:text-[#252525] text-sm font-bold"
+  }, "×"))), /*#__PURE__*/React.createElement("main", {
+    className: isAuthScreen || needsOnboarding ? "flex-1 flex flex-col w-full" : "flex-1 p-6 space-y-6 max-w-[1600px] w-full mx-auto"
+  }, !isAuthScreen && needsOnboarding && /*#__PURE__*/React.createElement(OnboardingView, {
+    lang: lang,
+    onSetLang: handleSetLang,
+    currentUser: currentUser,
+    onToast: showToast,
+    onLogout: handleLogout,
+    onDeleteRequest: () => setShowDeleteModal(true),
+    onComplete: async updatedUser => {
+      setCurrentUser(updatedUser);
+      try {
+        localStorage.setItem("agrovision_user", JSON.stringify(updatedUser));
+      } catch (e) {}
+      await refreshUserWorkspaceData(updatedUser);
+      setActiveTab("dashboard");
+    }
+  }), !isAuthScreen && !needsOnboarding && activeTab === "dashboard" && /*#__PURE__*/React.createElement(DashboardView, {
+    lang: lang,
+    parcel: currentParcel,
+    parcels: parcels,
+    currentParcelId: currentParcelId,
+    onSelectParcel: id => setCurrentParcelId(id),
+    onOpenParcelModal: (mode, parcelObj = null) => setParcelModal({
+      mode,
+      parcel: parcelObj
+    }),
+    onDeleteParcel: handleDeleteParcel,
+    deletingParcelId: deletingParcelId,
+    reports: reports,
+    onOpenReport: rep => setSelectedReport(rep),
+    onNavigate: tab => setActiveTab(tab),
+    currentUser: currentUser,
+    liveForecast: liveForecast,
+    dailyPrediction: dailyPrediction,
+    onRefreshDaily: () => setTelemetryTick(n => n + 1),
+    onToast: showToast
+  }), !isAuthScreen && !needsOnboarding && activeTab === "diagnosis" && /*#__PURE__*/React.createElement(DiagnosisView, {
+    lang: lang,
+    parcel: currentParcel,
+    currentUser: currentUser,
+    onNavigate: tab => setActiveTab(tab),
+    onToast: showToast,
+    onNewReport: rep => setReports(prev => [rep, ...prev]),
+    notifTargetPhone: notifTargetPhone,
+    onChangeNotifTargetPhone: updateNotifTargetPhone
+  }), !isAuthScreen && !needsOnboarding && activeTab === "geospatial" && /*#__PURE__*/React.createElement(GeospatialView, {
+    lang: lang,
+    parcel: currentParcel,
+    parcels: parcels,
+    onNavigate: tab => setActiveTab(tab)
+  }), !isAuthScreen && !needsOnboarding && activeTab === "analytics" && /*#__PURE__*/React.createElement(AnalyticsView, {
+    lang: lang,
+    parcel: currentParcel,
+    liveForecast: liveForecast,
+    dailyPrediction: dailyPrediction,
+    onDailyPredictionUpdated: p => setDailyPrediction(p),
+    onNavigate: tab => setActiveTab(tab)
+  }), !isAuthScreen && !needsOnboarding && activeTab === "advisory" && /*#__PURE__*/React.createElement(AdvisoryView, {
+    lang: lang,
+    parcel: currentParcel,
+    onNavigate: tab => setActiveTab(tab)
+  }), !isAuthScreen && !needsOnboarding && activeTab === "assistant" && /*#__PURE__*/React.createElement(AssistantView, {
+    lang: lang,
+    parcel: currentParcel,
+    currentUser: currentUser
+  }), !isAuthScreen && !needsOnboarding && activeTab === "overview" && /*#__PURE__*/React.createElement(OverviewView, {
+    lang: lang,
+    onNavigate: tab => setActiveTab(tab)
+  }), !isAuthScreen && !needsOnboarding && activeTab === "profile" && /*#__PURE__*/React.createElement(ProfileView, {
+    lang: lang,
+    parcel: currentParcel,
+    parcels: parcels,
+    reports: reports,
+    currentUser: currentUser,
+    onOpenParcelModal: (mode, parcelObj = null) => setParcelModal({
+      mode,
+      parcel: parcelObj
+    }),
+    onDeleteParcel: handleDeleteParcel,
+    deletingParcelId: deletingParcelId,
+    onDeleteAccountRequest: () => setShowDeleteModal(true),
+    onTelemetryUpdated: () => setTelemetryTick(n => n + 1),
+    onToast: showToast,
+    onNavigate: tab => setActiveTab(tab)
+  }), isAuthScreen && /*#__PURE__*/React.createElement(AuthView, {
+    lang: lang,
+    onSetLang: handleSetLang,
+    currentUser: currentUser,
+    onLogin: user => {
+      setCurrentUser(user);
+      try {
+        localStorage.setItem("agrovision_user", JSON.stringify(user));
+        localStorage.removeItem("agrovision_signed_out");
+      } catch (e) {}
+      showToast(lang === "hi" ? "एग्रोविज़न में स्वागत है" : lang === "pa" ? "ਐਗਰੋਵਿਜ਼ਨ ਵਿੱਚ ਜੀ ਆਇਆਂ ਨੂੰ" : "Welcome to AGROVISION", `${user.name || "Farmer"}`, "success");
+      setActiveTab("dashboard");
+    },
+    onLogout: handleLogout,
+    onNavigate: tab => setActiveTab(tab)
+  })), selectedReport && /*#__PURE__*/React.createElement(ReportDetailModal, {
+    report: selectedReport,
+    parcel: currentParcel,
+    currentUser: currentUser,
+    lang: lang,
+    onClose: () => setSelectedReport(null),
+    onNewScan: () => {
+      setSelectedReport(null);
+      setActiveTab("diagnosis");
+    },
+    onToast: showToast,
+    notifTargetPhone: notifTargetPhone,
+    onChangeNotifTargetPhone: updateNotifTargetPhone
+  }), parcelModal && currentUser && /*#__PURE__*/React.createElement(ParcelFormModal, {
+    mode: parcelModal.mode,
+    initialParcel: parcelModal.parcel,
+    currentUser: currentUser,
+    lang: lang,
+    onClose: () => setParcelModal(null),
+    onSaved: async () => {
+      setParcelModal(null);
+      await refreshUserWorkspaceData(currentUser);
+    },
+    onDelete: handleDeleteParcel,
+    onToast: showToast
+  }), showDeleteModal && /*#__PURE__*/React.createElement(DeleteAccountModal, {
+    currentUser: currentUser,
+    deleting: deletingAccount,
+    lang: lang,
+    onCancel: () => setShowDeleteModal(false),
+    onConfirmDelete: handleDeleteAccount
+  }));
+}
+
+// =========================================================================
+// 3. MASTER DASHBOARD VIEW (TeamHub Reference Structure)
+// =========================================================================
+function DashboardView({
+  parcel,
+  parcels,
+  currentParcelId,
+  onSelectParcel,
+  onOpenParcelModal,
+  onDeleteParcel,
+  deletingParcelId,
+  reports,
+  onOpenReport,
+  onNavigate,
+  currentUser,
+  liveForecast,
+  dailyPrediction,
+  onRefreshDaily,
+  onToast,
+  lang
+}) {
+  const t = (k, d) => window.t ? window.t(k, d) : d || k;
+  const [curveMode, setCurveMode] = useState("diurnal");
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const livePhen = dailyPrediction?.phenology || calcPhenologyProgress(parcel.rawSowingDate || parcel.sowingDate, parcel.crop);
+  const effectiveStage = livePhen?.stage_display || livePhen?.stageDisplay || parcel.stage;
+  const effectivePhenPct = livePhen?.season_pct ?? livePhen?.pct ?? parcel.phenologyPct ?? 35;
+  const effectiveSowing = livePhen?.sowing_label || livePhen?.sowingLabel || parcel.sowingDate;
+  const effectiveHarvest = livePhen?.harvest_estimate || livePhen?.harvestLabel || parcel.harvestEstimate;
+  const predCur = dailyPrediction?.current_prediction;
+  const tempStr = predCur?.ambient_temp_c != null ? `${predCur.ambient_temp_c}°C` : liveForecast?.temperature != null ? `${liveForecast.temperature}°C` : parcel.temp;
+  const humStr = predCur?.relative_humidity_pct != null ? `${predCur.relative_humidity_pct}%` : liveForecast?.humidity != null ? `${liveForecast.humidity}%` : parcel.humidity;
+  const windStr = predCur?.wind_speed_kmh != null ? `${predCur.wind_speed_kmh} km/h` : liveForecast?.wind_speed_kmh != null ? `${liveForecast.wind_speed_kmh} km/h` : parcel.wind;
+  const rainStr = predCur?.rainfall_mm != null ? `${predCur.rainfall_mm} mm` : liveForecast?.rainfall != null ? `${liveForecast.rainfall} mm` : "0.0 mm";
+  const moistureVal = predCur?.soil_moisture_pct != null ? predCur.soil_moisture_pct : liveForecast?.soil_moisture_est != null ? liveForecast.soil_moisture_est : parcel.soil_moisture;
+  const healthIndex = predCur?.canopy_health != null ? predCur.canopy_health : parcel.healthIndex || 88;
+  const sgiNum = predCur?.sporulation_index != null ? predCur.sporulation_index : liveForecast?.sgi != null ? liveForecast.sgi : parseFloat(parcel.sgi) || 4.2;
+  const sgiStr = `${sgiNum} SGI`;
+  const sprayVerdict = predCur?.spray_window || liveForecast?.spray_window || parcel.sprayWindow;
+  const canSpray = predCur ? Boolean(predCur.can_spray) : liveForecast ? Boolean(liveForecast.can_spray) : true;
+  const riskLabelSgi = sgiNum >= 7 ? "Elevated Sporulation Risk" : sgiNum >= 4.2 ? "Moderate Incubation Risk" : "Low Pre-Symptomatic Risk";
+  const hasHardwareProbe = Boolean(liveForecast?.sensor_node);
+  const weatherSourceBadge = hasHardwareProbe ? `Probe ${liveForecast.sensor_node.device_code}` : dailyPrediction?.live || liveForecast?.live ? `Live • ${dailyPrediction?.as_of_date || todayIso}` : `Daily Sync • ${dailyPrediction?.as_of_date || todayIso}`;
+  const rawDiurnal = dailyPrediction?.diurnal_curve && dailyPrediction.diurnal_curve.length >= 5 ? dailyPrediction.diurnal_curve : liveForecast?.diurnal_curve && liveForecast.diurnal_curve.length >= 5 ? liveForecast.diurnal_curve : [{
+    label: "04:00 (Dew)",
+    transpiration_pct: Math.round(60 + (now.getDate() % 5 - 2)),
+    temp_c: (parcel.tempNum || 24) - 4
+  }, {
+    label: "08:00 (Spray)",
+    transpiration_pct: Math.round(83 + (now.getDate() % 4 - 1)),
+    temp_c: (parcel.tempNum || 24) - 1
+  }, {
+    label: "12:00 (Peak)",
+    transpiration_pct: Math.round(88 + (now.getDate() % 5 - 2)),
+    temp_c: (parcel.tempNum || 24) + 3
+  }, {
+    label: "16:00 (Assimil.)",
+    transpiration_pct: Math.round(80 + (now.getDate() % 4 - 1)),
+    temp_c: (parcel.tempNum || 24) + 1
+  }, {
+    label: "20:00 (Rest)",
+    transpiration_pct: Math.round(69 + (now.getDate() % 4 - 1)),
+    temp_c: (parcel.tempNum || 24) - 2
+  }];
+  const trackedHistoryPts = Array.isArray(dailyPrediction?.history_series) && dailyPrediction.history_series.length >= 3 ? dailyPrediction.history_series.slice(-7).map(h => ({
+    label: h.short_day === "Today" ? "Today" : (h.day_label || h.date).slice(0, 6),
+    transpiration_pct: Number(h.canopy_health || 85),
+    temp_c: Number(h.temp_c || 24),
+    sgi: Number(h.sgi || 0)
+  })) : rawDiurnal;
+  const diurnalPoints = curveMode === "7day" ? trackedHistoryPts : rawDiurnal;
+  const peakPhoto = Math.max(...diurnalPoints.map(pt => Number(pt.transpiration_pct || 80))).toFixed(1);
+  const svgCoords = diurnalPoints.map((pt, idx) => {
+    const x = idx * (400 / Math.max(1, diurnalPoints.length - 1));
+    const y = Math.max(12, Math.min(88, 100 - Number(pt.transpiration_pct || 75) * 0.85));
+    return {
+      x,
+      y,
+      label: pt.label,
+      val: pt.transpiration_pct
+    };
+  });
+  const linePath = svgCoords.map((c, idx) => `${idx === 0 ? "M" : "L"}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+  const areaPath = `${linePath} L400,100 L0,100 Z`;
+
+  // Dynamic 7-Day Trailing Nutrient Uptake series ending on Today
+  const nutrientSeries = Array.isArray(dailyPrediction?.nutrient_uptake_7d) && dailyPrediction.nutrient_uptake_7d.length > 0 ? dailyPrediction.nutrient_uptake_7d.slice(-7).map((d, idx, arr) => ({
+    day: idx === arr.length - 1 ? "Today" : d.short_day || d.date.slice(8),
+    val: Number(d.n_uptake_kg_ha || parcel.n || 74.2),
+    date: d.day_label || d.date,
+    isToday: idx === arr.length - 1
+  })) : Array.from({
+    length: 7
+  }, (_, i) => {
+    const dt = new Date(now.getTime() - (6 - i) * 86400000);
+    const dayRatio = 0.86 + 0.14 * Math.sin((effectivePhenPct + i * 2) / 100 * Math.PI);
+    const val = Math.round((Number(parcel.idealN || 80) * dayRatio + (dt.getDate() + i) % 5 - 2) * 10) / 10;
+    return {
+      day: i === 6 ? "Today" : dt.toLocaleDateString("en-IN", {
+        weekday: "short"
+      }).slice(0, 2),
+      val,
+      date: dt.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short"
+      }),
+      isToday: i === 6
+    };
+  });
+  const currentNitrogenUptake = nutrientSeries[nutrientSeries.length - 1]?.val ?? (Number(parcel.n) || 74.2);
+  const maxNutrientBar = Math.max(100, parcel.idealN || 90, ...nutrientSeries.map(b => b.val));
+  const calYear = now.getFullYear();
+  const calMonthIdx = now.getMonth();
+  const calMonthLabel = now.toLocaleDateString(lang === "hi" ? "hi-IN" : lang === "pa" ? "pa-IN" : "en-IN", {
+    month: "long",
+    year: "numeric"
+  });
+  const daysInMonth = new Date(calYear, calMonthIdx + 1, 0).getDate();
+  const firstDayOffset = new Date(calYear, calMonthIdx, 1).getDay();
+  const todayDayNum = now.getDate();
+  const forecastSprayDays = new Set();
+  if (liveForecast?.daily_forecast) {
+    liveForecast.daily_forecast.forEach(d => {
+      if (d.can_spray && d.date) {
+        const parsed = new Date(d.date + "T00:00:00");
+        if (parsed.getMonth() === calMonthIdx && parsed.getFullYear() === calYear) {
+          forecastSprayDays.add(parsed.getDate());
+        }
+      }
+    });
+  }
+  if (forecastSprayDays.size === 0) {
+    [todayDayNum, Math.min(daysInMonth, todayDayNum + 3), Math.min(daysInMonth, todayDayNum + 7)].forEach(d => forecastSprayDays.add(d));
+  }
+
+  // Voice Briefing Playback via free /api/voice/tts with SpeechSynthesis fallback
+  const handlePlayVoiceBriefing = () => {
+    const farmerGreeting = currentUser?.name || "Farmer";
+    const text = lang === "hi" ? `नमस्ते ${farmerGreeting}। ${parcel.name} में आपकी ${parcel.crop} की फसल ${effectiveStage} अवस्था में है। तापमान ${tempStr}, नमी ${humStr} और मिट्टी की नमी ${moistureVal} प्रतिशत है। सलाह: ${sprayVerdict}।` : lang === "pa" ? `ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ${farmerGreeting}। ${parcel.name} ਵਿੱਚ ਤੁਹਾਡੀ ${parcel.crop} ਦੀ ਫ਼ਸਲ ${effectiveStage} ਅਵਸਥਾ ਵਿੱਚ ਹੈ। ਤਾਪਮਾਨ ${tempStr}, ਨਮੀ ${humStr} ਅਤੇ ਮਿੱਟੀ ਦੀ ਨਮੀ ${moistureVal} ਪ੍ਰਤੀਸ਼ਤ ਹੈ।` : `Namaste ${farmerGreeting}. Daily briefing for ${parcel.name}. Crop is ${parcel.crop} at ${effectiveStage}. Ambient temperature is ${tempStr} with ${humStr} humidity and wind ${windStr}. Sporulation index is ${sgiStr}. Spray window: ${sprayVerdict}.`;
+    speakAgroText(text, lang);
+    if (onToast) onToast("Voice Briefing Playing", `Reading live briefing for ${parcel.shortName}...`);
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    className: "space-y-6"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-[#DCE2D5] shadow-xs"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2 flex-wrap"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-extrabold text-[#646E62] uppercase tracking-wider pl-1"
+  }, t("active_parcel", "Active Parcel"), ":"), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap gap-1.5 items-center"
+  }, (parcels || []).map(p => {
+    const isSel = p.id === (parcel?.id || currentParcelId);
+    return /*#__PURE__*/React.createElement("div", {
+      key: p.id,
+      className: `rounded-xl text-xs font-bold transition flex items-center overflow-hidden ${isSel ? "bg-[#5E7F47] text-white shadow-xs" : "bg-[#F3F5F0] text-[#3E4F47] hover:bg-[#DCE2D5]/60 border border-[#DCE2D5]"}`
+    }, /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      onClick: () => onSelectParcel(p.id),
+      className: "pl-3 pr-1.5 py-1.5 flex items-center gap-1.5 text-left"
+    }, /*#__PURE__*/React.createElement("span", null, p.shortName || p.name), /*#__PURE__*/React.createElement("span", {
+      className: `text-[10px] px-1.5 py-0.2 rounded-md ${isSel ? "bg-white/25 text-white" : "bg-black/5 text-[#646E62]"}`
+    }, p.crop)), onDeleteParcel && /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      disabled: deletingParcelId === p.id,
+      onClick: e => {
+        e.stopPropagation();
+        onDeleteParcel(p);
+      },
+      "aria-label": `Delete ${p.shortName || p.name}`,
+      title: t("parcel_remove_btn", "Remove parcel"),
+      className: `pr-2 pl-1 py-1.5 text-[11px] font-extrabold leading-none transition ${isSel ? "text-white/85 hover:text-white hover:bg-black/10" : "text-[#646E62] hover:text-[#96473A] hover:bg-[#FAF0ED]"} disabled:opacity-40`
+    }, deletingParcelId === p.id ? "…" : "×"));
+  }), (!parcels || parcels.length === 0) && /*#__PURE__*/React.createElement("span", {
+    className: "text-xs text-[#646E62] italic px-1"
+  }, t("parcel_none", "No parcels added yet")), onOpenParcelModal && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => onOpenParcelModal("add"),
+    className: "px-2.5 py-1.5 rounded-xl text-xs font-bold border border-dashed border-[#B8CFA6] text-[#425C31] hover:bg-[#EBF2E4] transition"
+  }, t("parcel_add_btn", "+ Add Parcel")))), /*#__PURE__*/React.createElement(ClickSpark, {
+    sparkColor: "#5E7F47",
+    sparkRadius: 16,
+    sparkSize: 7,
+    sparkCount: 7
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: handlePlayVoiceBriefing,
+    className: "th-btn-secondary text-xs px-3.5 py-1.5 rounded-xl font-bold flex items-center gap-1.5 shadow-xs",
+    title: "Listen to today's agronomic advisory read aloud"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "volume"
+  }), /*#__PURE__*/React.createElement("span", null, t("daily_voice_briefing", "Daily Voice Briefing"))), /*#__PURE__*/React.createElement(Magnet, {
+    padding: 24,
+    magnetStrength: 8
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => onNavigate("diagnosis"),
+    className: "th-btn-primary text-xs px-3.5 py-1.5 rounded-xl font-bold flex items-center gap-1.5 shadow-xs"
+  }, /*#__PURE__*/React.createElement("svg", {
+    className: "w-3.5 h-3.5",
+    fill: "none",
+    stroke: "currentColor",
+    viewBox: "0 0 24 24"
+  }, /*#__PURE__*/React.createElement("path", {
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    strokeWidth: "2",
+    d: "M12 4v16m8-8H4"
+  })), /*#__PURE__*/React.createElement("span", null, t("scan_specimen", "Scan Specimen"))))))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+  }, /*#__PURE__*/React.createElement(SpotlightCard, {
+    theme: "light",
+    spotlightColor: "#5E7F47",
+    intensity: 0.14,
+    borderGlow: 0.45,
+    proximity: 80,
+    className: "p-4 flex items-center justify-between",
+    style: {
+      borderRadius: "16px",
+      padding: "1rem",
+      boxShadow: "var(--shadow-xs)"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#646E62]"
+  }, t("card_mean_moisture", "Soil Moisture")), /*#__PURE__*/React.createElement("div", {
+    className: "text-2xl font-extrabold text-[#252525] mt-1 tabular-nums"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    to: Number(moistureVal) || 0,
+    decimals: 1,
+    suffix: "%",
+    duration: 0.75,
+    easing: "easeOut",
+    trigger: "load",
+    replayOnHover: true
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-semibold text-[#5E7F47] mt-0.5"
+  }, parcel.statusBadge || "Optimal Holding (40-65%)")), /*#__PURE__*/React.createElement("div", {
+    className: "w-14 h-14"
+  }, /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 36 36",
+    className: "th-circular-chart"
+  }, /*#__PURE__*/React.createElement("path", {
+    className: "th-circle-bg",
+    d: "M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+  }), /*#__PURE__*/React.createElement("path", {
+    className: "th-circle-bar th-circle-bar-olive",
+    strokeDasharray: `${Math.min(100, Math.round(moistureVal))}, 100`,
+    d: "M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+  }), /*#__PURE__*/React.createElement("text", {
+    x: "18",
+    y: "20.5",
+    className: "th-circle-text tabular-nums"
+  }, Math.round(moistureVal), "%")))), /*#__PURE__*/React.createElement(SpotlightCard, {
+    theme: "light",
+    spotlightColor: "#5E7F47",
+    intensity: 0.14,
+    borderGlow: 0.45,
+    proximity: 80,
+    className: "p-4 flex items-center justify-between",
+    style: {
+      borderRadius: "16px",
+      padding: "1rem",
+      boxShadow: "var(--shadow-xs)"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#646E62]"
+  }, t("card_canopy_health", "Canopy Health")), /*#__PURE__*/React.createElement("div", {
+    className: "text-2xl font-extrabold text-[#3E4F47] mt-1 tabular-nums"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    to: healthIndex,
+    mode: "roll",
+    duration: 0.85,
+    suffix: " / 100",
+    trigger: "load",
+    replayOnHover: true
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-semibold text-[#3E4F47] mt-0.5"
+  }, reports ? `${reports.filter(r => (r.risk_score || 0) >= 60).length} High Risk Scans` : t("active_outbreaks", "0 Active Outbreaks"))), /*#__PURE__*/React.createElement("div", {
+    className: "w-14 h-14"
+  }, /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 36 36",
+    className: "th-circular-chart"
+  }, /*#__PURE__*/React.createElement("path", {
+    className: "th-circle-bg",
+    d: "M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+  }), /*#__PURE__*/React.createElement("path", {
+    className: "th-circle-bar th-circle-bar-sage",
+    strokeDasharray: `${healthIndex}, 100`,
+    d: "M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+  }), /*#__PURE__*/React.createElement("text", {
+    x: "18",
+    y: "20.5",
+    className: "th-circle-text tabular-nums"
+  }, healthIndex, "%")))), /*#__PURE__*/React.createElement(SpotlightCard, {
+    theme: "light",
+    spotlightColor: "#C98842",
+    intensity: 0.14,
+    borderGlow: 0.45,
+    proximity: 80,
+    className: "p-4 flex items-center justify-between",
+    style: {
+      borderRadius: "16px",
+      padding: "1rem",
+      boxShadow: "var(--shadow-xs)"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#646E62]"
+  }, t("card_sporulation_sgi", "Sporulation SGI")), /*#__PURE__*/React.createElement("div", {
+    className: "text-2xl font-extrabold text-[#646E62] mt-1 tabular-nums"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    to: Number(sgiNum) || 0,
+    decimals: 1,
+    suffix: " SGI",
+    duration: 0.75,
+    easing: "easeOut",
+    trigger: "load",
+    replayOnHover: true
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-semibold text-[#B3712C] mt-0.5"
+  }, riskLabelSgi)), /*#__PURE__*/React.createElement("div", {
+    className: "w-14 h-14"
+  }, /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 36 36",
+    className: "th-circular-chart"
+  }, /*#__PURE__*/React.createElement("path", {
+    className: "th-circle-bg",
+    d: "M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+  }), /*#__PURE__*/React.createElement("path", {
+    className: "th-circle-bar th-circle-bar-earth",
+    strokeDasharray: `${Math.min(100, Math.round(sgiNum * 8))}, 100`,
+    d: "M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+  }), /*#__PURE__*/React.createElement("text", {
+    x: "18",
+    y: "20.5",
+    className: "th-circle-text tabular-nums"
+  }, sgiNum)))), /*#__PURE__*/React.createElement(SpotlightCard, {
+    theme: "light",
+    spotlightColor: "#5E7F47",
+    intensity: 0.14,
+    borderGlow: 0.45,
+    proximity: 80,
+    className: "p-4 flex items-center justify-between gap-3",
+    style: {
+      borderRadius: "16px",
+      padding: "1rem",
+      boxShadow: "var(--shadow-xs)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "min-w-0"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#646E62]"
+  }, t("card_spray_window", "Spray Window")), /*#__PURE__*/React.createElement("div", {
+    className: "text-2xl font-extrabold text-[#252525] mt-1 tabular-nums"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    to: liveForecast?.temperature != null ? liveForecast.temperature : parcel.tempNum || 24.5,
+    decimals: 1,
+    suffix: "°C",
+    duration: 0.75,
+    easing: "easeOut",
+    trigger: "load",
+    replayOnHover: true
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-semibold text-[#5E7F47] mt-0.5 tabular-nums"
+  }, "Wind: ", windStr, " • RH: ", humStr)), /*#__PURE__*/React.createElement("span", {
+    className: `shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold ${canSpray ? "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6]" : "bg-[#FDF4E7] text-[#9A6121] border-[#E8CCA4]"}`
+  }, /*#__PURE__*/React.createElement("span", {
+    className: `w-2 h-2 rounded-full ${canSpray ? "bg-[#5E7F47]" : "bg-[#C98842]"}`
+  }), /*#__PURE__*/React.createElement("span", null, canSpray ? t("spray_open", "Open") : "Hold")))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 lg:grid-cols-12 gap-5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "lg:col-span-4 space-y-5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-5 space-y-4 text-center"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "relative w-20 h-20 mx-auto"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-20 h-20 rounded-full bg-[#5E7F47] text-white flex items-center justify-center font-bold text-2xl shadow-sm border-2 border-[#88A76E] overflow-hidden"
+  }, currentUser?.photo_url ? /*#__PURE__*/React.createElement("img", {
+    src: currentUser.photo_url,
+    alt: currentUser.name || "User",
+    referrerPolicy: "no-referrer",
+    className: "w-full h-full object-cover"
+  }) : currentUser?.name ? currentUser.name.split(" ").map(w => w[0]).join("").slice(0, 2) : "RP"), /*#__PURE__*/React.createElement("span", {
+    className: "w-4 h-4 rounded-full bg-[#88A76E] border-2 border-white absolute bottom-0 right-0"
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h3", {
+    className: "text-base font-extrabold text-[#252525]"
+  }, currentUser?.name || "AGROVISION Farmer"), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs font-semibold text-[#646E62] mt-0.5 truncate",
+    title: `${parcel.name} • ${parcel.block}`
+  }, parcel.name, " • ", parcel.block), /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-center gap-2 mt-2 flex-wrap"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] font-bold bg-[#EBF2E4] text-[#425C31] px-2 py-0.5 rounded-full border border-[#B8CFA6] tabular-nums"
+  }, parcel.acreage, " • ", parcel.crop), onOpenParcelModal && /*#__PURE__*/React.createElement("button", {
+    onClick: () => onOpenParcelModal("edit", parcel),
+    className: "text-[10px] font-bold bg-[#FDF4E7] text-[#9A6121] px-2 py-0.5 rounded-full border border-[#E8CCA4] hover:bg-[#DCE2D5]/60 transition inline-flex items-center gap-1"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "edit",
+    className: "w-3 h-3"
+  }), /*#__PURE__*/React.createElement("span", null, t("parcel_edit_title", "Edit Parcel"))))), /*#__PURE__*/React.createElement("div", {
+    className: "pt-3 border-t border-[#DCE2D5] text-left text-xs space-y-2 text-[#3E4F47]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-between py-1 border-b border-[#F3F5F0]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[#646E62]"
+  }, t("growth_stage", "Growth Stage")), /*#__PURE__*/React.createElement("span", {
+    className: "font-bold text-[#252525]"
+  }, effectiveStage)), /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-between py-1 border-b border-[#F3F5F0]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[#646E62]"
+  }, t("soil_type", "Soil Type")), /*#__PURE__*/React.createElement("span", {
+    className: "font-bold text-[#252525]"
+  }, parcel.soil)), /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-between py-1 border-b border-[#F3F5F0]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[#646E62]"
+  }, t("sowing_date", "Sowing Date")), /*#__PURE__*/React.createElement("span", {
+    className: "font-bold text-[#252525] tabular-nums"
+  }, effectiveSowing)), /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-between py-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[#646E62]"
+  }, t("pathology_shield", "Pathology Shield")), /*#__PURE__*/React.createElement("span", {
+    className: "font-bold text-[#5E7F47] tabular-nums"
+  }, "100% Active"))), /*#__PURE__*/React.createElement("div", {
+    className: "pt-1"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => onNavigate("assistant"),
+    className: "w-full th-btn-secondary text-xs py-2.5 rounded-xl font-semibold flex items-center justify-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "message",
+    className: "w-3.5 h-3.5 text-[#5E7F47]"
+  }), /*#__PURE__*/React.createElement("span", null, t("btn_kisan_chat", "Ask Kisan AI About Parcel"))))), /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-5 space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between border-b border-[#DCE2D5] pb-3"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#646E62]"
+  }, t("soil_nutrient_uptake", "Soil Nutrient Uptake")), /*#__PURE__*/React.createElement("div", {
+    className: "text-xl font-extrabold text-[#252525] mt-0.5 tabular-nums"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    to: currentNitrogenUptake,
+    decimals: 1,
+    suffix: " kg/ha N",
+    duration: 0.75,
+    easing: "easeOut",
+    trigger: "load",
+    replayOnHover: true
+  }))), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EBF2E4] text-[#425C31] border border-[#B8CFA6]"
+  }, t("this_week", "This Week"))), /*#__PURE__*/React.createElement("div", {
+    className: "h-28 flex items-end justify-between gap-2 px-1 pt-2"
+  }, nutrientSeries.map((item, idx) => {
+    const heightPct = Math.max(24, Math.min(100, Math.round(item.val / maxNutrientBar * 100)));
+    const barColor = item.isToday ? "#5E7F47" : item.val >= (parcel.idealN || 80) * 0.88 ? "#88A76E" : "#B8CFA6";
+    return /*#__PURE__*/React.createElement("div", {
+      key: idx,
+      className: "flex-1 flex flex-col items-center gap-1.5 h-full justify-end"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "w-full rounded-t-lg transition-all duration-500 hover:opacity-80",
+      style: {
+        height: `${heightPct}%`,
+        backgroundColor: barColor
+      },
+      title: `${item.date}: ${item.val} kg/ha N`
+    }), /*#__PURE__*/React.createElement("span", {
+      className: `text-[10px] font-bold ${item.isToday ? "text-[#425C31]" : "text-[#646E62]"}`
+    }, item.day));
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "pt-2 border-t border-[#DCE2D5] flex items-center justify-between text-xs text-[#3E4F47]"
+  }, /*#__PURE__*/React.createElement("span", null, "Ideal N-P-K: ", /*#__PURE__*/React.createElement("b", null, parcel.idealN, "-", parcel.idealP, "-", parcel.idealK)), /*#__PURE__*/React.createElement("span", null, "Soil pH: ", /*#__PURE__*/React.createElement("b", null, parcel.ph)))), /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-5 space-y-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-bold text-[#252525]"
+  }, "Field Scouting Directives (", parcel.crop, ")"), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] font-bold bg-[#FDF4E7] text-[#9A6121] px-2 py-0.5 rounded-md border border-[#E8CCA4]"
+  }, sgiNum >= 6 ? "Priority 1" : "Active Watch")), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#3E4F47] leading-relaxed"
+  }, "Primary threat for ", /*#__PURE__*/React.createElement("b", null, parcel.crop), ": ", /*#__PURE__*/React.createElement("b", null, parcel.commonDisease || "Foliar Blight"), ". ", parcel.preventiveMeasure || "Scout leaf surfaces regularly.", " Current parcel verdict (", parcel.district || parcel.block, "): ", sprayVerdict, "."), /*#__PURE__*/React.createElement("div", {
+    className: "pt-2 border-t border-[#DCE2D5] flex items-center justify-between text-[11px] text-[#646E62]"
+  }, /*#__PURE__*/React.createElement("span", null, "Tailored via 104-Crop Pathology DB"), /*#__PURE__*/React.createElement("span", {
+    className: "font-semibold text-[#5E7F47]"
+  }, weatherSourceBadge)))), /*#__PURE__*/React.createElement("div", {
+    className: "lg:col-span-5 space-y-5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-5 space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between gap-2 flex-wrap border-b border-[#DCE2D5] pb-3"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h3", {
+    className: "text-sm font-extrabold text-[#252525]"
+  }, t("canopy_curve", "Canopy Transpiration & Health Curve")), /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-medium text-[#646E62]"
+  }, curveMode === "7day" ? "7-Day Auto-Updated Health Trajectory" : t("diurnal_telemetry", "Diurnal Agronomic Telemetry"))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex bg-[#F3F5F0] p-0.5 rounded-lg border border-[#DCE2D5] text-[10px] font-bold"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => setCurveMode("diurnal"),
+    className: `px-2 py-0.5 rounded-md transition ${curveMode === "diurnal" ? "bg-[#5E7F47] text-white" : "text-[#646E62]"}`
+  }, "Today"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => setCurveMode("7day"),
+    className: `px-2 py-0.5 rounded-md transition ${curveMode === "7day" ? "bg-[#5E7F47] text-white" : "text-[#646E62]"}`
+  }, "7-Day Trend")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => onRefreshDaily && onRefreshDaily(),
+    title: "Auto-updates daily & every 5 min (click to refresh now)",
+    className: "text-[10px] font-bold bg-[#EBF2E4] text-[#425C31] px-2.5 py-0.5 rounded-full border border-[#B8CFA6] flex items-center gap-1 hover:bg-[#DCE2D5]/50 transition"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-1.5 h-1.5 rounded-full bg-[#88A76E]"
+  }), weatherSourceBadge))), /*#__PURE__*/React.createElement("div", {
+    className: "relative w-full h-44 rounded-xl bg-[#F3F5F0] border border-[#DCE2D5] p-3 flex flex-col justify-between overflow-hidden"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-between items-center text-[10px] text-[#646E62] font-semibold"
+  }, /*#__PURE__*/React.createElement("span", null, curveMode === "7day" ? "Peak Canopy Index" : "Peak Transpiration", ": ", /*#__PURE__*/React.createElement("b", null, peakPhoto, "%")), /*#__PURE__*/React.createElement("span", {
+    className: "text-[#5E7F47] font-bold"
+  }, canSpray ? "Favorable Foliar Transpiration" : "Elevated Leaf Moisture")), /*#__PURE__*/React.createElement("div", {
+    className: "w-full h-24 my-auto relative"
+  }, /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 400 100",
+    className: "w-full h-full overflow-visible",
+    preserveAspectRatio: "none"
+  }, /*#__PURE__*/React.createElement("defs", null, /*#__PURE__*/React.createElement("linearGradient", {
+    id: "canopyCurveGrad",
+    x1: "0",
+    y1: "0",
+    x2: "0",
+    y2: "1"
+  }, /*#__PURE__*/React.createElement("stop", {
+    offset: "0%",
+    stopColor: "#5E7F47",
+    stopOpacity: "0.35"
+  }), /*#__PURE__*/React.createElement("stop", {
+    offset: "100%",
+    stopColor: "#88A76E",
+    stopOpacity: "0.0"
+  }))), /*#__PURE__*/React.createElement("line", {
+    x1: "0",
+    y1: "25",
+    x2: "400",
+    y2: "25",
+    stroke: "#DCE2D5",
+    strokeDasharray: "3,3",
+    strokeWidth: "1"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "0",
+    y1: "50",
+    x2: "400",
+    y2: "50",
+    stroke: "#DCE2D5",
+    strokeDasharray: "3,3",
+    strokeWidth: "1"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "0",
+    y1: "75",
+    x2: "400",
+    y2: "75",
+    stroke: "#DCE2D5",
+    strokeDasharray: "3,3",
+    strokeWidth: "1"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: areaPath,
+    fill: "url(#canopyCurveGrad)"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: linePath,
+    fill: "none",
+    stroke: "#5E7F47",
+    strokeWidth: "2.5",
+    strokeLinecap: "round",
+    strokeLinejoin: "round"
+  }), svgCoords.map((pt, i) => /*#__PURE__*/React.createElement("circle", {
+    key: i,
+    cx: pt.x,
+    cy: pt.y,
+    r: i === svgCoords.length - 1 || i === Math.floor(svgCoords.length / 2) ? "4" : "3",
+    fill: i === svgCoords.length - 1 ? "#5E7F47" : "#ffffff",
+    stroke: i === svgCoords.length - 1 ? "#ffffff" : "#5E7F47",
+    strokeWidth: "2"
+  }, /*#__PURE__*/React.createElement("title", null, `${pt.label}: ${pt.val}%`))))), /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-between text-[10px] text-[#646E62] font-semibold pt-1 border-t border-[#DCE2D5]/50"
+  }, diurnalPoints.map((pt, idx) => /*#__PURE__*/React.createElement("span", {
+    key: idx,
+    className: "truncate"
+  }, pt.label)))), /*#__PURE__*/React.createElement("div", {
+    className: "p-3.5 bg-white rounded-xl border border-[#DCE2D5] space-y-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-between items-center gap-2 text-xs"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "font-bold text-[#252525]"
+  }, t("phenology_stage", "Phenology Stage"), ": ", effectiveStage), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] font-bold text-[#5E7F47] tabular-nums shrink-0"
+  }, effectivePhenPct, "% of Season Complete")), /*#__PURE__*/React.createElement("div", {
+    className: "w-full h-2 rounded-full bg-[#F3F5F0] border border-[#DCE2D5] overflow-hidden"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "h-full rounded-full bg-[#88A76E] transition-all duration-700",
+    style: {
+      width: `${effectivePhenPct}%`
+    }
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap justify-between gap-2 text-[10px] text-[#646E62] tabular-nums"
+  }, /*#__PURE__*/React.createElement("span", null, "Sown: ", effectiveSowing), livePhen?.gdd_cumulative != null && /*#__PURE__*/React.createElement("span", {
+    className: "text-[#425C31] font-semibold"
+  }, "GDD: ", livePhen.gdd_cumulative, " °C·d (+", livePhen.gdd_today, " today)"), /*#__PURE__*/React.createElement("span", null, "Estimated Harvest: ", effectiveHarvest)))), /*#__PURE__*/React.createElement(FadeContent, {
+    yOffset: 8,
+    duration: 360
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-5 space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between border-b border-[#DCE2D5] pb-3"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h3", {
+    className: "text-sm font-extrabold text-[#252525]"
+  }, t("in_situ_telemetry", "In-Situ Parcel Telemetry")), /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-medium text-[#646E62]"
+  }, t("microclimate_station", "Microclimate Station"))), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] font-bold bg-[#EBF2E4] px-2 py-0.5 rounded-full border border-[#B8CFA6]"
+  }, /*#__PURE__*/React.createElement(ShinyText, {
+    text: weatherSourceBadge,
+    variant: "olive",
+    speed: 4.8
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-2 sm:grid-cols-4 gap-3 text-center"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62] font-semibold"
+  }, t("temperature", "Temperature")), /*#__PURE__*/React.createElement("div", {
+    className: "text-base font-extrabold text-[#252525] mt-0.5 tabular-nums"
+  }, Number.isFinite(parseFloat(tempStr)) ? /*#__PURE__*/React.createElement(CountUp, {
+    to: parseFloat(tempStr),
+    suffix: "°C",
+    duration: 0.65,
+    trigger: "load"
+  }) : tempStr)), /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62] font-semibold"
+  }, t("humidity", "Humidity")), /*#__PURE__*/React.createElement("div", {
+    className: "text-base font-extrabold text-[#252525] mt-0.5 tabular-nums"
+  }, Number.isFinite(parseFloat(humStr)) ? /*#__PURE__*/React.createElement(CountUp, {
+    to: parseFloat(humStr),
+    suffix: "%",
+    duration: 0.65,
+    trigger: "load"
+  }) : humStr)), /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62] font-semibold"
+  }, t("wind_speed", "Wind Speed")), /*#__PURE__*/React.createElement("div", {
+    className: "text-base font-extrabold text-[#252525] mt-0.5 tabular-nums"
+  }, Number.isFinite(parseFloat(windStr)) ? /*#__PURE__*/React.createElement(CountUp, {
+    to: parseFloat(windStr),
+    suffix: " km/h",
+    duration: 0.65,
+    trigger: "load"
+  }) : windStr)), /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62] font-semibold"
+  }, t("rain_risk", "Rain Risk")), /*#__PURE__*/React.createElement("div", {
+    className: "text-base font-extrabold text-[#5E7F47] mt-0.5 tabular-nums"
+  }, Number.isFinite(parseFloat(rainStr)) ? /*#__PURE__*/React.createElement(CountUp, {
+    to: parseFloat(rainStr),
+    decimals: 1,
+    suffix: " mm",
+    duration: 0.65,
+    trigger: "load"
+  }) : rainStr))), /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-[#EBF2E4] border border-[#B8CFA6] rounded-xl text-xs text-[#425C31] flex items-center justify-between gap-2 flex-wrap"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "font-bold"
+  }, "Automated Spray Verdict:"), /*#__PURE__*/React.createElement("span", {
+    className: "font-semibold"
+  }, sprayVerdict)), hasHardwareProbe && /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-[11px] text-[#3E4F47] flex flex-wrap items-center justify-between gap-2 agro-fade-row"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "font-bold inline-flex items-center gap-1.5 text-[#252525]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-2 h-2 rounded-full bg-[#5E7F47]"
+  }), /*#__PURE__*/React.createElement("span", null, liveForecast.sensor_node.label, " (", liveForecast.sensor_node.device_code, ")")), /*#__PURE__*/React.createElement("span", {
+    className: "tabular-nums text-[#646E62]"
+  }, liveForecast.sensor_node.leaf_wetness_pct != null ? `Leaf Wet: ${liveForecast.sensor_node.leaf_wetness_pct}%` : "Active Node", liveForecast.sensor_node.battery_pct != null ? ` • Batt: ${liveForecast.sensor_node.battery_pct}%` : "", liveForecast.sensor_node.signal_rssi_dbm != null ? ` • RSSI: ${liveForecast.sensor_node.signal_rssi_dbm} dBm` : ""))))), /*#__PURE__*/React.createElement("div", {
+    className: "lg:col-span-3 space-y-5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-5 space-y-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between border-b border-[#DCE2D5] pb-2"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-bold text-[#252525] capitalize"
+  }, calMonthLabel), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] font-bold text-[#5E7F47]"
+  }, getSeasonForMonth(calMonthIdx))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-[#646E62] pt-1"
+  }, ["S", "M", "T", "W", "T", "F", "S"].map((d, i) => /*#__PURE__*/React.createElement("div", {
+    key: i,
+    className: "py-1"
+  }, d)), Array.from({
+    length: firstDayOffset
+  }).map((_, i) => /*#__PURE__*/React.createElement("div", {
+    key: `pad-${i}`,
+    className: "py-1.5"
+  })), Array.from({
+    length: daysInMonth
+  }).map((_, i) => {
+    const day = i + 1;
+    const isToday = day === todayDayNum;
+    const hasSpray = forecastSprayDays.has(day);
+    return /*#__PURE__*/React.createElement("div", {
+      key: day,
+      className: `py-1.5 rounded-lg text-[10px] font-semibold transition ${isToday ? "bg-[#5E7F47] text-white font-extrabold shadow-xs" : hasSpray ? "bg-[#FDF4E7] text-[#9A6121] border border-[#E8CCA4]" : "hover:bg-[#F3F5F0] text-[#3E4F47]"}`
+    }, day);
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "pt-2 border-t border-[#DCE2D5] flex items-center justify-between text-[10px] text-[#646E62]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "flex items-center gap-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-2 h-2 rounded-full bg-[#5E7F47]"
+  }), " ", t("today", "Today")), /*#__PURE__*/React.createElement("span", {
+    className: "flex items-center gap-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-2 h-2 rounded-full bg-[#C98842]"
+  }), " ", t("spray_day", "Spray Day")))), /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-5 space-y-3"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-bold text-[#252525]"
+  }, t("field_actions", "Field Actions")), /*#__PURE__*/React.createElement(ClickSpark, {
+    block: true,
+    sparkColor: "#5E7F47",
+    sparkRadius: 16,
+    sparkSize: 7,
+    sparkCount: 7
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "space-y-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => onNavigate("diagnosis"),
+    className: "w-full text-left p-2.5 rounded-xl bg-[#EBF2E4] border border-[#DCE2D5] hover:border-[#B8CFA6] transition text-xs flex items-center justify-between group"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "font-bold text-[#252525]"
+  }, t("run_vision_ai", "Run Vision AI Diagnosis")), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62]"
+  }, t("multimodal_test", "Multimodal pathology test"))), /*#__PURE__*/React.createElement("span", {
+    className: "text-[#5E7F47] font-bold group-hover:translate-x-0.5 transition"
+  }, "→")), /*#__PURE__*/React.createElement("button", {
+    onClick: () => onNavigate("geospatial"),
+    className: "w-full text-left p-2.5 rounded-xl bg-[#EBF2E4] border border-[#DCE2D5] hover:border-[#B8CFA6] transition text-xs flex items-center justify-between group"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "font-bold text-[#252525]"
+  }, t("gis_farm_map", "GIS Farm Map")), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62]"
+  }, t("regional_contagion_buffer", "Regional contagion buffer"))), /*#__PURE__*/React.createElement("span", {
+    className: "text-[#5E7F47] font-bold group-hover:translate-x-0.5 transition"
+  }, "→")), /*#__PURE__*/React.createElement("button", {
+    onClick: () => onNavigate("analytics"),
+    className: "w-full text-left p-2.5 rounded-xl bg-[#EBF2E4] border border-[#DCE2D5] hover:border-[#B8CFA6] transition text-xs flex items-center justify-between group"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "font-bold text-[#252525]"
+  }, t("sporulation_sandbox", "Sporulation Sandbox")), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62]"
+  }, t("what_if_modeling", "What-if climate modeling"))), /*#__PURE__*/React.createElement("span", {
+    className: "text-[#5E7F47] font-bold group-hover:translate-x-0.5 transition"
+  }, "→"))))))), /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-5 space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2D5] pb-3"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h3", {
+    className: "text-sm font-extrabold text-[#252525]"
+  }, /*#__PURE__*/React.createElement(BlurText, {
+    text: "Recent Specimen Diagnostic Scans",
+    delay: 35,
+    duration: 320,
+    trigger: "view"
+  })), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62]"
+  }, "Historical neural model outputs with verified lab feedback")), /*#__PURE__*/React.createElement(ClickSpark, {
+    sparkColor: "#5E7F47",
+    sparkRadius: 14,
+    sparkSize: 6
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => onNavigate("diagnosis"),
+    className: "text-xs font-bold text-[#5E7F47] hover:text-[#3E4F47] transition"
+  }, "New Scan +"))), !reports || reports.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    className: "p-8 text-center bg-[#EBF2E4] rounded-2xl border border-dashed border-[#B8CFA6] space-y-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-11 h-11 rounded-xl bg-white border border-[#B8CFA6] text-[#5E7F47] flex items-center justify-center mx-auto shadow-xs"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "microscope",
+    className: "w-5 h-5"
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-extrabold text-[#252525]"
+  }, t("rep_empty_title", "No Diagnostic Scans Recorded Yet")), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62] max-w-md mx-auto"
+  }, t("rep_empty_desc", "Upload or capture a leaf photo from your parcel to run SAHI neural vision diagnosis and view personalized reports here.")), /*#__PURE__*/React.createElement("button", {
+    onClick: () => onNavigate("diagnosis"),
+    className: "th-btn-primary text-xs px-5 py-2.5 rounded-xl font-extrabold shadow-xs"
+  }, t("rep_first_scan_btn", "Run First Specimen Scan"))) : /*#__PURE__*/React.createElement("div", {
+    className: "overflow-x-auto"
+  }, /*#__PURE__*/React.createElement("table", {
+    className: "w-full text-left text-xs"
+  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", {
+    className: "border-b border-[#DCE2D5] text-[#646E62] font-bold"
+  }, /*#__PURE__*/React.createElement("th", {
+    className: "pb-2.5 pl-1"
+  }, "Report ID"), /*#__PURE__*/React.createElement("th", {
+    className: "pb-2.5"
+  }, "Pathology / Specimen"), /*#__PURE__*/React.createElement("th", {
+    className: "pb-2.5"
+  }, "Crop"), /*#__PURE__*/React.createElement("th", {
+    className: "pb-2.5"
+  }, "Confidence"), /*#__PURE__*/React.createElement("th", {
+    className: "pb-2.5"
+  }, "Risk Level"), /*#__PURE__*/React.createElement("th", {
+    className: "pb-2.5"
+  }, "Recommended Action"), /*#__PURE__*/React.createElement("th", {
+    className: "pb-2.5 text-right pr-1"
+  }, "Action"))), /*#__PURE__*/React.createElement("tbody", {
+    className: "divide-y divide-[#DCE2D5]/50"
+  }, reports.map((rawRow, i) => {
+    const row = rawRow && rawRow.prediction && window.AgriAPI && window.AgriAPI._normalizeReportOut ? window.AgriAPI._normalizeReportOut(rawRow) : rawRow;
+    const repId = row.id || row.report_id || `REP-${i + 1}`;
+    const cond = row.condition || "Healthy Foliage";
+    const cropLabel = row.crop || parcel.crop;
+    const confNum = row.confidence_percent != null ? Number(row.confidence_percent) : row.confidence != null ? row.confidence <= 1 ? row.confidence * 100 : row.confidence : 95.0;
+    const sevText = row.severity || (row.risk_score > 60 ? "High" : row.risk_score > 30 ? "Moderate" : "Optimal");
+    const isHigh = /high|critical|severe/i.test(sevText) || (row.risk_score || 0) >= 65;
+    const isMed = !isHigh && (/mod|caution|med/i.test(sevText) || (row.risk_score || 0) >= 35);
+    const sevCls = isHigh ? "bg-[#FAF0ED] text-[#96473A] border-[#E8C4BE]" : isMed ? "bg-[#FDF4E7] text-[#9A6121] border-[#E8CCA4]" : "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6]";
+    const actionSummary = row.immediate_action || row.treatment || row.organic_treatment || "Monitor parcel hydration & foliage.";
+    return /*#__PURE__*/React.createElement("tr", {
+      key: repId + i,
+      className: "hover:bg-[#F3F5F0] transition"
+    }, /*#__PURE__*/React.createElement("td", {
+      className: "py-3 pl-1 font-mono font-bold text-[#252525] tabular-nums",
+      title: repId
+    }, "#", String(repId).slice(0, 8)), /*#__PURE__*/React.createElement("td", {
+      className: "py-3 font-semibold text-[#252525] capitalize"
+    }, cond), /*#__PURE__*/React.createElement("td", {
+      className: "py-3 text-[#646E62]"
+    }, cropLabel), /*#__PURE__*/React.createElement("td", {
+      className: "py-3 font-bold text-[#3E4F47] tabular-nums"
+    }, confNum.toFixed(1), "%"), /*#__PURE__*/React.createElement("td", {
+      className: "py-3"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: `text-[10px] font-bold px-2 py-0.5 rounded-full border ${sevCls}`
+    }, sevText)), /*#__PURE__*/React.createElement("td", {
+      className: "py-3 text-[#646E62] max-w-xs truncate",
+      title: actionSummary
+    }, actionSummary), /*#__PURE__*/React.createElement("td", {
+      className: "py-3 text-right pr-1"
+    }, /*#__PURE__*/React.createElement("button", {
+      onClick: () => onOpenReport ? onOpenReport(row) : onNavigate("diagnosis"),
+      className: "text-xs font-bold text-[#5E7F47] hover:text-[#3E4F47] transition"
+    }, "View Report →")));
+  }))))));
+}
+
+// =========================================================================
+// 4. DIAGNOSIS LAB VIEW (With Dropzone, 5 Sample Specimens, Feedback & SMS)
+// =========================================================================
+function DiagnosisView({
+  parcel,
+  currentUser,
+  onNavigate,
+  onToast,
+  onNewReport,
+  lang,
+  notifTargetPhone,
+  onChangeNotifTargetPhone
+}) {
+  const t = (k, d) => window.t ? window.t(k, d) : d || k;
+  const [loading, setLoading] = useState(false);
+  const [loadingStage, setLoadingStage] = useState("");
+  const [result, setResult] = useState(null);
+  const [selectedCrop, setSelectedCrop] = useState(parcel.crop || "Rice");
+
+  // Load 104 Crops Dataset from window.CROPS_104_DATA
+  const allCrops = typeof window !== "undefined" && window.CROPS_104_DATA && window.CROPS_104_DATA.length > 0 ? window.CROPS_104_DATA : [];
+
+  // Group 104 crops by Category
+  const categoryOrder = ["Cereals & Millets", "Pulses & Legumes", "Vegetables", "Fruits & Nuts", "Oilseeds", "Cash & Commercial", "Spices & Plantation"];
+  const groupedCrops = categoryOrder.map(cat => ({
+    category: cat,
+    crops: allCrops.filter(c => c.category === cat)
+  })).filter(g => g.crops.length > 0);
+
+  // Normalized selected crop value
+  const normalizedCropVal = selectedCrop === "Paddy" ? "Rice" : selectedCrop;
+  const currentCropData = allCrops.find(c => c.crop_name === normalizedCropVal || c.crop_name === selectedCrop) || null;
+  const [symptom, setSymptom] = useState("");
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [activeSampleId, setActiveSampleId] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  // Feedback state
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
+
+  // SMS & WhatsApp state (synced with active notification recipient)
+  const [smsPhone, setSmsPhone] = useState(notifTargetPhone || "9382657200");
+  const [smsLoading, setSmsLoading] = useState(false);
+  const [smsSent, setSmsSent] = useState(false);
+  const [waLoading, setWaLoading] = useState(false);
+  const [waSent, setWaSent] = useState(null);
+  useEffect(() => {
+    if (parcel?.crop) setSelectedCrop(parcel.crop === "Paddy" ? "Rice" : parcel.crop);
+  }, [parcel?.id, parcel?.crop]);
+  useEffect(() => {
+    if (notifTargetPhone) setSmsPhone(notifTargetPhone);
+  }, [notifTargetPhone]);
+  const fileInputRef = useRef(null);
+
+  // File handler
+  const handleFile = file => {
+    if (!file) return;
+    setSelectedFile(file);
+    setActiveSampleId(null);
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    setFeedbackSubmitted(false);
+    setSmsSent(false);
+    setWaSent(null);
+  };
+
+  // Click on sample specimen
+  const handleSelectSample = async sample => {
+    setActiveSampleId(sample.id);
+    setSelectedCrop(sample.crop);
+    setSymptom(sample.symptom);
+    setPreviewUrl(sample.img);
+    setFeedbackSubmitted(false);
+    setSmsSent(false);
+    setWaSent(null);
+    try {
+      const res = await fetch(sample.img, {
+        cache: "no-store"
+      });
+      const blob = await res.blob();
+      const file = new File([blob], `${sample.id}.jpg`, {
+        type: "image/jpeg"
+      });
+      setSelectedFile(file);
+    } catch (e) {
+      console.warn("Could not convert sample to file blob:", e);
+      try {
+        const dummyBlob = new Blob(["sample"], {
+          type: "image/jpeg"
+        });
+        const file = new File([dummyBlob], `${sample.id}.jpg`, {
+          type: "image/jpeg"
+        });
+        setSelectedFile(file);
+      } catch (err2) {
+        setSelectedFile({
+          name: `${sample.id}.jpg`,
+          type: "image/jpeg"
+        });
+      }
+    }
+  };
+  const handleClearImage = () => {
+    setPreviewUrl(null);
+    setSelectedFile(null);
+    setActiveSampleId(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  // Run Inference
+  const handleRunDiagnosis = async () => {
+    setLoading(true);
+    setFeedbackSubmitted(false);
+    setSmsSent(false);
+    setWaSent(null);
+    setLoadingStage("Extracting foliar optical features...");
+    setTimeout(() => {
+      setLoadingStage("Running multimodal Vision Transformer...");
+    }, 600);
+    setTimeout(() => {
+      setLoadingStage("Matching thermodynamic sporulation thresholds...");
+    }, 1200);
+    const formData = new FormData();
+    if (selectedFile) {
+      formData.append("files", selectedFile);
+      formData.append("file", selectedFile);
+    }
+    formData.append("crop_type", selectedCrop);
+    formData.append("crop", selectedCrop);
+    formData.append("crop_stage", parcel?.rawStage || parcel?.stage || "Vegetative");
+    if (parcel?.lat != null) formData.append("latitude", String(parcel.lat));
+    if (parcel?.lon != null) formData.append("longitude", String(parcel.lon));
+    if (currentUser?.farmer_id) formData.append("farmer_id", currentUser.farmer_id);
+    if (parcel?.id) formData.append("farm_id", parcel.id);
+    formData.append("language", lang || "en");
+    formData.append("farmer_symptoms", symptom || "Foliar discoloration observed in field.");
+    formData.append("symptom", symptom || "Foliar discoloration observed in field.");
+    if (activeSampleId) {
+      formData.append("sample_id", activeSampleId);
+    }
+    try {
+      const res = await window.AgriAPI.predictCrop(formData);
+      setResult(res);
+      if (onNewReport) onNewReport(res);
+      if (onToast) onToast("Diagnosis Complete", `Identified: ${res.condition}`, "success");
+    } catch (err) {
+      if (onToast) onToast("Inference Error", err.message, "error");
+    } finally {
+      setLoading(false);
+      setLoadingStage("");
+    }
+  };
+
+  // Submit Feedback
+  const handleFeedback = async isHelpful => {
+    if (!result) return;
+    try {
+      await window.AgriAPI.submitFeedback({
+        report_id: result.id,
+        is_helpful: isHelpful,
+        rating: isHelpful ? 5 : 2,
+        correct_label: isHelpful ? result.condition : "",
+        comments: isHelpful ? "Confirmed by lead agronomist." : "Requires recalibration on regional variant."
+      });
+      setFeedbackSubmitted(true);
+      if (onToast) onToast("Feedback Submitted", "Logged into telemetry audit log for model retraining.", "success");
+    } catch (err) {
+      if (onToast) onToast("Submission Failed", err.message, "error");
+    }
+  };
+
+  // Send SMS
+  const handleSendSMS = async () => {
+    if (!result || !smsPhone) return;
+    setSmsLoading(true);
+    try {
+      await window.AgriAPI.sendSMS(result.id, smsPhone);
+      setSmsSent(true);
+      if (onToast) onToast("SMS Dispatched", `Advisory dispatched to +91 ${smsPhone}`, "success");
+    } catch (err) {
+      if (onToast) onToast("SMS Failed", err.message, "error");
+    } finally {
+      setSmsLoading(false);
+    }
+  };
+  const handleSendWhatsApp = async () => {
+    if (!result) return;
+    const clean10 = (smsPhone || notifTargetPhone || "9382657200").replace(/\D/g, "").slice(-10) || "9382657200";
+    const repId = result.id || result.report_id || null;
+    const msg = `🌾 AGROVISION Report (${selectedCrop}): ${result.condition || "Assessment"} (${result.severity || "Moderate"}, Risk ${result.risk_score || 0}/100). Action: ${result.immediate_action || "Monitor foliage."}`;
+    setWaLoading(true);
+    try {
+      const res = await window.AgriAPI.sendNotification({
+        farmer_id: currentUser?.farmer_id || null,
+        phone_number: clean10,
+        channel: "whatsapp",
+        report_id: repId,
+        message_text: msg,
+        live: true
+      });
+      const st = res?.sent?.[0]?.status || "QUEUED";
+      setWaSent({
+        phone: clean10,
+        status: st
+      });
+      if (onChangeNotifTargetPhone) onChangeNotifTargetPhone(clean10);
+      if (onToast) {
+        onToast(`WhatsApp ${st === "FAILED" ? "Failed" : "Sent"}`, `Report dispatched to +91 ${clean10} (${st})`, st === "FAILED" ? "error" : "success");
+      }
+    } catch (err) {
+      if (onToast) onToast("WhatsApp Failed", err.message, "error");
+    } finally {
+      setWaLoading(false);
+    }
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    className: "space-y-6"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-6 space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2D5] pb-3"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
+    className: "text-xl font-extrabold text-[#252525]"
+  }, /*#__PURE__*/React.createElement(BlurText, {
+    text: t("diag_title", "Vision AI Crop Diagnosis Lab"),
+    delay: 40,
+    duration: 360
+  })), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62]"
+  }, t("diag_subtitle", "Multimodal pathology, pest & nutrient classification trained across 54 classes (17,527 verified field & lab specimens covering 104 crops)."))), /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-bold bg-[#EBF2E4] text-[#425C31] px-3 py-1 rounded-full border border-[#B8CFA6]"
+  }, t("active_parcel", "Active Parcel"), ": ", parcel.shortName, " (", parcel.crop, ")")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#3E4F47] mb-2 flex items-center justify-between"
+  }, /*#__PURE__*/React.createElement("span", null, t("diag_samples_title", "Or test immediately with field specimen samples:")), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] text-[#646E62]"
+  }, t("diag_click_hint", "Click any thumbnail to test"))), /*#__PURE__*/React.createElement(ClickSpark, {
+    block: true,
+    sparkColor: "#5E7F47",
+    sparkRadius: 16,
+    sparkSize: 7
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-2 sm:grid-cols-4 gap-3"
+  }, SAMPLE_SPECIMENS.map(s => {
+    const isSelected = activeSampleId === s.id;
+    return /*#__PURE__*/React.createElement("div", {
+      key: s.id,
+      onClick: () => handleSelectSample(s),
+      className: `p-2.5 rounded-xl border transition cursor-pointer text-left space-y-1.5 ${isSelected ? "bg-[#EBF2E4] border-[#B8CFA6] ring-2 ring-[#88A76E]/30 shadow-xs" : "bg-white border-[#DCE2D5] hover:border-[#B8CFA6]/50 hover:bg-[#EBF2E4]/30"}`
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "w-full h-20 rounded-lg overflow-hidden bg-[#F3F5F0]"
+    }, /*#__PURE__*/React.createElement(GlareHover, {
+      width: "100%",
+      height: "5rem",
+      borderRadius: "0.5rem",
+      borderColor: "#DCE2D5",
+      background: "#F3F5F0",
+      mode: "hover",
+      variant: "sheen",
+      glareColor: "#ffffff",
+      glareOpacity: 0.45,
+      glareSize: 34,
+      softness: 0.7,
+      glareAngle: -45,
+      blendMode: "screen",
+      rimGlint: true,
+      transitionDuration: 600
+    }, /*#__PURE__*/React.createElement("img", {
+      src: s.img,
+      alt: s.title,
+      className: "w-full h-full object-cover",
+      onError: e => {
+        e.target.style.display = 'none';
+      }
+    }))), /*#__PURE__*/React.createElement("div", {
+      className: "text-xs font-bold text-[#252525] truncate"
+    }, s.title), /*#__PURE__*/React.createElement("div", {
+      className: "flex items-center justify-between text-[10px] text-[#646E62]"
+    }, /*#__PURE__*/React.createElement("span", null, s.crop === "Rice" ? "Rice (Paddy)" : s.crop), /*#__PURE__*/React.createElement("span", {
+      className: "text-[9px] bg-[#F3F5F0] px-1.5 py-0.2 rounded border border-[#DCE2D5] font-semibold"
+    }, s.category)));
+  })))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 md:grid-cols-2 gap-6 pt-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    onDragOver: e => {
+      e.preventDefault();
+      setIsDragging(true);
+    },
+    onDragLeave: () => setIsDragging(false),
+    onDrop: e => {
+      e.preventDefault();
+      setIsDragging(false);
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleFile(e.dataTransfer.files[0]);
+      }
+    },
+    className: `border-2 border-dashed rounded-2xl p-6 text-center space-y-3 transition flex flex-col justify-center items-center min-h-[220px] ${isDragging ? "border-[#B8CFA6] bg-[#EBF2E4]" : previewUrl ? "border-[#B8CFA6]/60 bg-[#EBF2E4]" : "border-[#DCE2D5] bg-[#EBF2E4] hover:border-[#B8CFA6]"}`
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "file",
+    ref: fileInputRef,
+    accept: "image/*",
+    className: "hidden",
+    onChange: e => {
+      if (e.target.files && e.target.files[0]) {
+        handleFile(e.target.files[0]);
+      }
+    }
+  }), previewUrl ? /*#__PURE__*/React.createElement("div", {
+    className: "space-y-3 w-full"
+  }, /*#__PURE__*/React.createElement(TiltedCard, {
+    rotateAmplitude: 6,
+    scaleOnHover: 1.03,
+    className: "w-40 h-32 mx-auto rounded-xl overflow-hidden border border-[#DCE2D5] shadow-xs bg-white"
+  }, /*#__PURE__*/React.createElement("img", {
+    src: previewUrl,
+    alt: "Specimen Preview",
+    className: "w-full h-full object-cover"
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#252525]"
+  }, t("diag_staged", "Specimen Staged for AI Inference")), /*#__PURE__*/React.createElement("p", {
+    className: "text-[10px] text-[#646E62] mt-0.5"
+  }, selectedFile ? selectedFile.name : activeSampleId ? `${activeSampleId}.jpg` : "Leaf Image")), /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-center gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => fileInputRef.current.click(),
+    className: "th-btn-secondary text-[11px] py-1 px-3 rounded-lg font-semibold"
+  }, t("diag_change_img", "Change Image")), /*#__PURE__*/React.createElement("button", {
+    onClick: handleClearImage,
+    className: "text-[11px] py-1 px-3 rounded-lg font-semibold text-[#96473A] bg-[#FAF0ED] border border-[#E8C4BE] hover:bg-[#E8C4BE]/50"
+  }, t("diag_remove_img", "Remove")))) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "w-12 h-12 rounded-full bg-white text-[#3E4F47] border border-[#DCE2D5] flex items-center justify-center mx-auto shadow-xs"
+  }, /*#__PURE__*/React.createElement("svg", {
+    className: "w-6 h-6",
+    fill: "none",
+    stroke: "currentColor",
+    viewBox: "0 0 24 24"
+  }, /*#__PURE__*/React.createElement("path", {
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    strokeWidth: "2",
+    d: "M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+  }))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-bold text-[#252525]"
+  }, t("diag_dropzone_title", "Drag and drop crop specimen image")), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62] mt-0.5"
+  }, t("diag_dropzone_sub", "JPG, PNG, or WEBP up to 10MB"))), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => fileInputRef.current.click(),
+    className: "th-btn-secondary text-xs py-1.5 px-4 rounded-xl font-semibold shadow-xs"
+  }, t("diag_select_img_btn", "Select Image File")))), /*#__PURE__*/React.createElement("div", {
+    className: "space-y-3 flex flex-col justify-between"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "space-y-3"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between mb-1"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "text-xs font-bold text-[#3E4F47]"
+  }, "Crop Species (104 Crops Directory)"), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] font-bold text-[#5E7F47]"
+  }, "All 104 Crops")), /*#__PURE__*/React.createElement("select", {
+    value: normalizedCropVal,
+    onChange: e => {
+      const newCrop = e.target.value;
+      setSelectedCrop(newCrop);
+      const cMeta = allCrops.find(c => c.crop_name === newCrop);
+      if (cMeta && (!symptom || symptom.includes("Field scouting alert for"))) {
+        setSymptom(`Field scouting alert for ${cMeta.crop_name}: Primary threat is ${cMeta.common_disease}. Preventive protocol: ${cMeta.preventive_measure}`);
+      }
+    },
+    className: "w-full bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs text-[#252525] p-2.5 font-semibold focus:ring-2 focus:ring-[#88A76E] cursor-pointer"
+  }, groupedCrops.length > 0 ? groupedCrops.map(group => /*#__PURE__*/React.createElement("optgroup", {
+    key: group.category,
+    label: `${group.category} (${group.crops.length} Crops)`
+  }, group.crops.map(c => /*#__PURE__*/React.createElement("option", {
+    key: c.crop_name,
+    value: c.crop_name
+  }, c.crop_name === "Rice" ? "Rice / Paddy (Oryza sativa)" : c.crop_name)))) : /*#__PURE__*/React.createElement("option", {
+    value: selectedCrop
+  }, selectedCrop)), currentCropData && /*#__PURE__*/React.createElement("div", {
+    className: "mt-2 p-2 bg-[#FDF4E7] rounded-lg border border-[#E8CCA4] flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#9A6121]"
+  }, /*#__PURE__*/React.createElement("div", null, "Category: ", /*#__PURE__*/React.createElement("span", {
+    className: "font-bold text-[#252525]"
+  }, currentCropData.category)), /*#__PURE__*/React.createElement("div", null, "Primary Threat: ", /*#__PURE__*/React.createElement("span", {
+    className: "font-bold text-[#646E62]"
+  }, currentCropData.common_disease ? currentCropData.common_disease.split('/')[0].trim() : "Pathogen")), /*#__PURE__*/React.createElement("div", null, "Optimal pH: ", /*#__PURE__*/React.createElement("span", {
+    className: "font-bold text-[#3E4F47]"
+  }, currentCropData.optimal_ph)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "text-xs font-bold text-[#3E4F47] block mb-1"
+  }, t("diag_symptoms_label", "Observed Foliar Symptoms")), /*#__PURE__*/React.createElement("textarea", {
+    rows: "3",
+    value: symptom,
+    onChange: e => setSymptom(e.target.value),
+    placeholder: t("diag_symptoms_placeholder", "Describe visible lesions, chlorosis, bore-holes, wilting, or pest clusters..."),
+    className: "w-full bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs text-[#252525] p-2.5 focus:ring-2 focus:ring-[#88A76E]"
+  }))), /*#__PURE__*/React.createElement(ClickSpark, {
+    block: true,
+    sparkColor: "#FFFFFF",
+    sparkRadius: 18,
+    sparkSize: 8
+  }, /*#__PURE__*/React.createElement(Magnet, {
+    block: true,
+    padding: 24,
+    magnetStrength: 9
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: handleRunDiagnosis,
+    disabled: loading,
+    className: "w-full th-btn-primary py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-xs disabled:opacity-50"
+  }, loading ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"
+  }), /*#__PURE__*/React.createElement("span", null, loadingStage || "Running Neural Vision Inference...")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("svg", {
+    className: "w-4 h-4",
+    fill: "none",
+    stroke: "currentColor",
+    viewBox: "0 0 24 24"
+  }, /*#__PURE__*/React.createElement("path", {
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    strokeWidth: "2",
+    d: "M13 10V3L4 14h7v7l9-11h-7z"
+  })), /*#__PURE__*/React.createElement("span", null, t("diag_execute_btn", "Execute Pre-Symptomatic Diagnosis"))))))))), result && /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-6 space-y-5 border-2 border-[#88A76E]/50 bg-[#F8F7F5] shadow-sm animate-in fade-in zoom-in-95 duration-200"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2D5] pb-3"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] font-bold uppercase tracking-wider text-[#3E4F47]"
+  }, t("diag_verif_title", "Inference Verification")), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] font-semibold bg-[#FDF4E7] px-2 py-0.5 rounded border border-[#E8CCA4]"
+  }, /*#__PURE__*/React.createElement(ShinyText, {
+    text: "EfficientNetV2B0-SAHI Ensemble",
+    variant: "amber",
+    speed: 4.2
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center gap-2 mt-1"
+  }, /*#__PURE__*/React.createElement("h3", {
+    className: "text-2xl font-extrabold text-[#252525]"
+  }, result.condition), result.vernacular && /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-bold text-[#9A6121] bg-[#FDF4E7] px-2.5 py-0.5 rounded-full border border-[#E8CCA4]"
+  }, result.vernacular)), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62] mt-1"
+  }, "Crop: ", /*#__PURE__*/React.createElement("strong", {
+    className: "text-[#252525]"
+  }, result.crop || selectedCrop), " • Specimen ID: ", /*#__PURE__*/React.createElement("code", {
+    className: "font-mono text-[#252525] bg-[#F3F5F0] px-1.5 py-0.5 rounded"
+  }, result.id), result.scientific_name && /*#__PURE__*/React.createElement("span", {
+    className: "ml-2 italic text-[#3E4F47]"
+  }, "(", result.scientific_name, ")"), result.category && /*#__PURE__*/React.createElement("span", {
+    className: "ml-2 text-[#646E62]"
+  }, "• ", result.category))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-bold bg-[#EBF2E4] text-[#425C31] px-3 py-1 rounded-full border border-[#B8CFA6] tabular-nums"
+  }, t("diag_confidence", "Confidence"), ": ", /*#__PURE__*/React.createElement(CountUp, {
+    key: `${result.id}-conf`,
+    to: Number(((result.confidence || 0) * 100).toFixed(1)),
+    decimals: 1,
+    suffix: "%",
+    duration: 0.35,
+    trigger: "load"
+  })), /*#__PURE__*/React.createElement("span", {
+    className: `text-xs font-bold px-3 py-1 rounded-full border tabular-nums ${result.risk_score > 60 ? "bg-[#FAF0ED] text-[#96473A] border-[#E8C4BE]" : result.risk_score > 30 ? "bg-[#FDF4E7] text-[#9A6121] border-[#E8CCA4]" : "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6]"}`
+  }, t("diag_risk_score", "Risk Score"), ": ", /*#__PURE__*/React.createElement(CountUp, {
+    key: `${result.id}-risk`,
+    to: Number(result.risk_score) || 0,
+    decimals: 0,
+    duration: 0.35,
+    trigger: "load"
+  }), " / 100"))), result.all_probabilities && Object.keys(result.all_probabilities).length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "p-3.5 bg-white rounded-xl border border-[#DCE2D5] space-y-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between text-[11px] font-bold text-[#646E62]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-2 h-2 rounded-full bg-[#88A76E]"
+  }), "Neural Network Multi-Class Probability Distribution (", Object.keys(result.all_probabilities).length, " Pathology & Pest Classes)"), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] text-[#3E4F47] uppercase tracking-wider font-extrabold"
+  }, "Top Pathogens")), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1"
+  }, Object.entries(result.all_probabilities).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([cls, prob]) => {
+    const normProb = prob > 1.0 ? prob / 100 : prob;
+    const pct = (normProb * 100).toFixed(1).replace(/\.0$/, "");
+    const pctWidth = Math.min(100, Math.max(4, Math.round(normProb * 100)));
+    const isTop = cls === result.condition_code || prob === Math.max(...Object.values(result.all_probabilities));
+    return /*#__PURE__*/React.createElement("div", {
+      key: cls,
+      className: `p-2 rounded-lg border transition ${isTop ? "bg-[#EBF2E4] border-[#B8CFA6]" : "bg-[#F8F7F5] border-[#DCE2D5]"}`
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "flex items-center justify-between text-[11px] font-bold"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: `truncate capitalize ${isTop ? "text-[#252525] font-extrabold" : "text-[#646E62]"}`
+    }, cls.replace(/_/g, " ")), /*#__PURE__*/React.createElement("span", {
+      className: "font-mono text-[10px] ml-1"
+    }, pct, "%")), /*#__PURE__*/React.createElement("div", {
+      className: "w-full bg-[#DCE2D5] h-1.5 rounded-full overflow-hidden mt-1.5"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: `h-full rounded-full transition-all duration-500 ${isTop ? "bg-[#5E7F47]" : "bg-[#C98842]"}`,
+      style: {
+        width: `${pctWidth}%`
+      }
+    })));
+  }))), result.immediate_action && /*#__PURE__*/React.createElement("div", {
+    className: "p-3.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl flex items-start gap-3"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "mt-0.5 text-[#5E7F47]"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "zap",
+    className: "w-4 h-4"
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-extrabold text-[#252525]"
+  }, t("diag_immediate_action", "Immediate Agronomic Action Required")), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#3E4F47] mt-0.5 leading-relaxed"
+  }, result.immediate_action))), /*#__PURE__*/React.createElement(FadeContent, {
+    trigger: "load",
+    yOffset: 8,
+    duration: 380
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 md:grid-cols-2 gap-4"
+  }, /*#__PURE__*/React.createElement(SpotlightCard, {
+    theme: "light",
+    spotlightColor: "#5E7F47",
+    intensity: 0.12,
+    borderGlow: 0.4,
+    proximity: 70,
+    style: {
+      borderRadius: "0.75rem",
+      padding: "1rem",
+      "--spotlight-card-shadow": "none"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "space-y-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-extrabold text-[#3E4F47] uppercase tracking-wider inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "leaf",
+    className: "w-3.5 h-3.5 text-[#5E7F47]"
+  }), /*#__PURE__*/React.createElement("span", null, t("diag_organic_proto", "Biological / Organic Protocol"))), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] bg-[#EBF2E4] text-[#425C31] px-2 py-0.2 rounded font-bold"
+  }, t("diag_eco_safe", "Eco-Safe"))), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#3E4F47] leading-relaxed"
+  }, result.organic_treatment || "Apply cold-pressed Neem seed kernel extract (5%) or Trichoderma harzianum foliar spray."))), /*#__PURE__*/React.createElement(SpotlightCard, {
+    theme: "light",
+    spotlightColor: "#9A6121",
+    intensity: 0.12,
+    borderGlow: 0.4,
+    proximity: 70,
+    style: {
+      borderRadius: "0.75rem",
+      padding: "1rem",
+      "--spotlight-card-shadow": "none"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "space-y-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-extrabold text-[#646E62] uppercase tracking-wider inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "flask",
+    className: "w-3.5 h-3.5 text-[#646E62]"
+  }), /*#__PURE__*/React.createElement("span", null, t("diag_chemical_proto", "Synthetic Chemical Protocol"))), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] bg-[#F3F5F0] text-[#646E62] px-2 py-0.2 rounded font-bold"
+  }, t("diag_targeted", "Targeted"))), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#3E4F47] leading-relaxed"
+  }, result.chemical_treatment || "Apply Propiconazole 25% EC @ 1 ml/L or Azoxystrobin 23% SC."))))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-center text-xs"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "bg-white p-3 rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62] font-bold"
+  }, t("diag_dosage", "Recommended Dosage")), /*#__PURE__*/React.createElement("div", {
+    className: "font-extrabold text-[#252525] mt-0.5"
+  }, result.dosage || "200 ml / acre in 200L water")), /*#__PURE__*/React.createElement("div", {
+    className: "bg-white p-3 rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62] font-bold"
+  }, t("diag_spray_window", "Favorable Spray Window")), /*#__PURE__*/React.createElement("div", {
+    className: "font-extrabold text-[#3E4F47] mt-0.5"
+  }, result.spray_window || "Tomorrow 06:30 - 09:30 AM")), /*#__PURE__*/React.createElement("div", {
+    className: "bg-white p-3 rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62] font-bold"
+  }, t("diag_phi", "Pre-Harvest Interval (PHI)")), /*#__PURE__*/React.createElement("div", {
+    className: "font-extrabold text-[#646E62] mt-0.5"
+  }, result.phi_days || 21, " Days"))), /*#__PURE__*/React.createElement("div", {
+    className: "pt-4 border-t border-[#DCE2D5] grid grid-cols-1 md:grid-cols-2 gap-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "bg-white p-4 rounded-xl border border-[#DCE2D5] space-y-2.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-extrabold text-[#252525]"
+  }, t("diag_feedback_title", "Model Accuracy Feedback")), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] text-[#646E62]"
+  }, "Self-learning loop")), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62]"
+  }, t("diag_feedback_sub", "Confirm or correct this diagnosis to update neural weights for your micro-region.")), feedbackSubmitted ? /*#__PURE__*/React.createElement("div", {
+    className: "p-2.5 bg-[#EBF2E4] border border-[#B8CFA6] rounded-lg text-xs font-bold text-[#425C31] flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("span", null, "✓"), " Feedback logged in telemetry audit log. Thank you!") : /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-2 pt-1"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => handleFeedback(true),
+    className: "flex-1 py-1.5 px-3 bg-[#EBF2E4] hover:bg-[#DCE2D5] border border-[#B8CFA6] rounded-lg text-xs font-bold text-[#425C31] transition inline-flex items-center justify-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "thumbsUp",
+    className: "w-3.5 h-3.5"
+  }), /*#__PURE__*/React.createElement("span", null, t("diag_feedback_accurate", "Accurate / Helpful"))), /*#__PURE__*/React.createElement("button", {
+    onClick: () => handleFeedback(false),
+    className: "flex-1 py-1.5 px-3 bg-[#FDF4E7] hover:bg-[#DCE2D5] border border-[#E8CCA4] rounded-lg text-xs font-bold text-[#9A6121] transition inline-flex items-center justify-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "thumbsDown",
+    className: "w-3.5 h-3.5"
+  }), /*#__PURE__*/React.createElement("span", null, t("diag_feedback_incorrect", "Needs Correction"))))), /*#__PURE__*/React.createElement("div", {
+    className: "bg-white p-4 rounded-xl border border-[#DCE2D5] space-y-2.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-extrabold text-[#252525]"
+  }, t("diag_sms_title", "Dispatch Advisory via WhatsApp & SMS")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => {
+      setSmsPhone("9382657200");
+      if (onChangeNotifTargetPhone) onChangeNotifTargetPhone("9382657200");
+    },
+    className: "text-[10px] font-bold text-[#5E7F47] hover:underline"
+  }, "Use Test: 9382657200")), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62]"
+  }, t("diag_sms_sub", "Dispatches instant regional prescription directly to your active notification number via WhatsApp or SMS.")), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap gap-2 pt-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "relative flex-1 min-w-[160px]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "absolute left-2.5 top-2 text-[10px] font-bold text-[#646E62] border-r border-[#DCE2D5] pr-1.5"
+  }, "+91"), /*#__PURE__*/React.createElement("input", {
+    type: "tel",
+    maxLength: "10",
+    value: smsPhone,
+    onChange: e => {
+      const d = e.target.value.replace(/\D/g, "").slice(0, 10);
+      setSmsPhone(d);
+      if (onChangeNotifTargetPhone) onChangeNotifTargetPhone(d);
+    },
+    placeholder: "9382657200",
+    className: "w-full pl-11 pr-2.5 py-1.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-lg text-xs font-mono text-[#252525] focus:ring-2 focus:ring-[#88A76E]"
+  })), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: handleSendSMS,
+    disabled: smsLoading || !smsPhone,
+    className: "th-btn-primary px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 disabled:opacity-50 inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "mail"
+  }), /*#__PURE__*/React.createElement("span", null, smsLoading ? "Sending..." : "Send SMS")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: handleSendWhatsApp,
+    disabled: waLoading,
+    className: "px-3 py-1.5 rounded-lg text-xs font-bold bg-[#25D366] hover:bg-[#1EB954] text-white shrink-0 disabled:opacity-50 transition inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "message"
+  }), /*#__PURE__*/React.createElement("span", null, waLoading ? "Sending..." : "WhatsApp"))), smsSent && /*#__PURE__*/React.createElement("div", {
+    className: "p-2 bg-[#EBF2E4] border border-[#B8CFA6] rounded-lg text-xs font-bold text-[#425C31] flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("span", null, "✓"), " Alert logged & queued for +91 ", smsPhone, "!"), waSent && /*#__PURE__*/React.createElement("div", {
+    className: `p-2 rounded-lg text-xs font-bold flex items-center gap-2 border ${waSent.status === "FAILED" ? "bg-[#FAF0ED] border-[#E8C4BE] text-[#96473A]" : "bg-[#E9F9EF] border-[#9DE0B6] text-[#146B34]"}`
+  }, /*#__PURE__*/React.createElement("span", null, waSent.status === "FAILED" ? "!" : "✓"), "WhatsApp ", waSent.status === "FAILED" ? "dispatch failed" : "dispatched", " to +91 ", waSent.phone, " (", waSent.status, ")!")))));
+}
+
+// =========================================================================
+// 5. GIS FARM MAP VIEW (100% Free Open-Source Maps: OSM & Topo)
+// =========================================================================
+function GeospatialView({
+  parcel,
+  parcels = [],
+  lang
+}) {
+  const t = (k, d) => window.t ? window.t(k, d) : d || k;
+  const mapContainerRef = useRef(null);
+  const mapInstanceRef = useRef(null);
+  const tileLayerRef = useRef(null);
+  const markersGroupRef = useRef(null);
+  const buffersGroupRef = useRef(null);
+  const [farms, setFarms] = useState([]);
+  const [selectedFarm, setSelectedFarm] = useState(null);
+  const [filter, setFilter] = useState("all");
+  const [activeBasemap, setActiveBasemap] = useState("osm");
+  const [showBuffers, setShowBuffers] = useState(true);
+  const [currentZoom, setCurrentZoom] = useState(8.5);
+  const [mapCenter, setMapCenter] = useState({
+    lat: parcel?.lat || 23.2324,
+    lon: parcel?.lon || 87.8615
+  });
+  const [mapReady, setMapReady] = useState(false);
+
+  // 100% Free Open-Source Basemaps (Zero API Key, Zero Commercial Restrictions)
+  const FREE_BASEMAPS = {
+    osm: {
+      name: t("basemap_osm", "OpenStreetMap"),
+      tag: t("basemap_osm_tag", "Standard Open-Source"),
+      icon: "map",
+      url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors',
+      maxZoom: 19
+    },
+    topo: {
+      name: t("basemap_topo", "OpenTopoMap"),
+      tag: t("basemap_topo_tag", "Contours & Watersheds"),
+      icon: "mountain",
+      url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+      subdomains: ["a", "b", "c"],
+      attribution: '&copy; <a href="https://opentopomap.org" target="_blank">OpenTopoMap</a> (&copy; OSM)',
+      maxZoom: 17
+    },
+    esri_sat: {
+      name: t("basemap_sat", "Open Satellite"),
+      tag: t("basemap_sat_tag", "Orthophoto Field View"),
+      icon: "satellite",
+      url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      attribution: 'Tiles &copy; Esri &mdash; Open GIS Community',
+      maxZoom: 19
+    },
+    osm_hot: {
+      name: t("basemap_clean", "OSM Agro-Clean"),
+      tag: t("basemap_clean_tag", "High-Contrast Pastel"),
+      icon: "leaf",
+      url: "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
+      subdomains: ["a", "b", "c"],
+      attribution: '&copy; OpenStreetMap contributors, Humanitarian Style',
+      maxZoom: 19
+    }
+  };
+
+  // Indian Agronomic Basin Regional Presets
+  const INDIA_REGIONS = [{
+    id: "all_india",
+    icon: "globe",
+    label: t("reg_all_india", "All India"),
+    center: [22.50, 82.00],
+    zoom: 5
+  }, {
+    id: "gangetic",
+    icon: "leaf",
+    label: t("reg_gangetic", "Gangetic Delta (WB)"),
+    center: [23.2324, 87.8615],
+    zoom: 9.5
+  }, {
+    id: "punjab",
+    icon: "tractor",
+    label: t("reg_punjab", "Punjab Canal (PB)"),
+    center: [30.9010, 75.8573],
+    zoom: 9.5
+  }, {
+    id: "narmada",
+    icon: "leaf",
+    label: t("reg_narmada", "Malwa Narmada (MP)"),
+    center: [22.7196, 75.8577],
+    zoom: 9
+  }, {
+    id: "deccan",
+    icon: "leaf",
+    label: t("reg_deccan", "Deccan Cotton (MH)"),
+    center: [19.75, 75.71],
+    zoom: 8.5
+  }];
+
+  // Fetch live farm points & overlay user's registered parcels
+  useEffect(() => {
+    window.AgriAPI.getGeospatialFarms().then(data => {
+      const ownPoints = (parcels || []).map(p => ({
+        farm_id: p.id,
+        state: p.state || "India",
+        district: p.district || p.shortName,
+        block: `My Parcel: ${p.name}`,
+        latitude: p.lat || 23.2324,
+        longitude: p.lon || 87.8615,
+        crop: p.crop,
+        live_moisture_pct: p.soil_moisture || 48.0,
+        live_temp_c: p.tempNum || 25.0,
+        live_humidity_pct: p.humidityNum || 72,
+        visual_diagnosis: `${p.crop} (${p.rawStage || "Active"})`,
+        risk_score: parseFloat(p.sgi) >= 6 ? 68 : 28,
+        risk_level: parseFloat(p.sgi) >= 6 ? "High" : "Optimal",
+        acreage_hectares: Math.round((p.acreageNum || 2.5) * 0.4047 * 100) / 100,
+        isOwnParcel: true
+      }));
+      const combined = [...ownPoints, ...(Array.isArray(data) ? data : [])];
+      setFarms(combined);
+      if (combined.length > 0) setSelectedFarm(combined[0]);
+      if (mapInstanceRef.current && parcel?.lat && parcel?.lon) {
+        mapInstanceRef.current.flyTo([parcel.lat, parcel.lon], 9.5, {
+          duration: 1.0
+        });
+      }
+    });
+  }, [parcel?.id, parcels?.length]);
+
+  // Initialize Leaflet Map with robust timing & cleanup
+  useEffect(() => {
+    let timer1, timer2, pollInterval;
+    const initMap = () => {
+      if (!mapContainerRef.current) return;
+      if (mapInstanceRef.current) return;
+      const container = mapContainerRef.current;
+      const w = container.clientWidth || container.offsetWidth;
+      const h = container.clientHeight || container.offsetHeight;
+
+      // Ensure Leaflet has a non-zero DOM container before initializing
+      if (w === 0 || h === 0) return;
+      try {
+        const initialCfg = FREE_BASEMAPS[activeBasemap] || FREE_BASEMAPS.osm;
+        const map = L.map(container, {
+          center: [23.2324, 87.8615],
+          zoom: 8.5,
+          minZoom: 4,
+          maxZoom: 19,
+          zoomControl: true,
+          attributionControl: true
+        });
+        const initialLayer = L.tileLayer(initialCfg.url, {
+          maxZoom: initialCfg.maxZoom,
+          attribution: initialCfg.attribution,
+          subdomains: initialCfg.subdomains || "abc"
+        }).addTo(map);
+        mapInstanceRef.current = map;
+        tileLayerRef.current = initialLayer;
+        markersGroupRef.current = L.layerGroup().addTo(map);
+        buffersGroupRef.current = L.layerGroup().addTo(map);
+        map.on("moveend", () => {
+          const c = map.getCenter();
+          setMapCenter({
+            lat: parseFloat(c.lat.toFixed(4)),
+            lon: parseFloat(c.lng.toFixed(4))
+          });
+          setCurrentZoom(parseFloat(map.getZoom().toFixed(1)));
+        });
+        setMapReady(true);
+        setTimeout(() => map.invalidateSize(), 150);
+        setTimeout(() => map.invalidateSize(), 500);
+      } catch (err) {
+        console.warn("Leaflet Map init retry:", err);
+      }
+    };
+
+    // Staged initialization ticks
+    timer1 = setTimeout(initMap, 80);
+    timer2 = setTimeout(initMap, 250);
+    let attempts = 0;
+    pollInterval = setInterval(() => {
+      attempts++;
+      if (mapInstanceRef.current || attempts > 15) {
+        clearInterval(pollInterval);
+      } else {
+        initMap();
+      }
+    }, 200);
+    const handleResize = () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.invalidateSize();
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    return () => {
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+      clearTimeout(pollInterval);
+      window.removeEventListener("resize", handleResize);
+      if (mapInstanceRef.current) {
+        try {
+          mapInstanceRef.current.remove();
+        } catch (e) {}
+        mapInstanceRef.current = null;
+      }
+    };
+  }, []);
+
+  // Switch Free Open-Source Basemap
+  const switchBasemap = key => {
+    setActiveBasemap(key);
+    if (!mapInstanceRef.current || !FREE_BASEMAPS[key]) return;
+    if (tileLayerRef.current) {
+      mapInstanceRef.current.removeLayer(tileLayerRef.current);
+    }
+    const cfg = FREE_BASEMAPS[key];
+    const opts = {
+      maxZoom: cfg.maxZoom,
+      attribution: cfg.attribution
+    };
+    if (cfg.subdomains) opts.subdomains = cfg.subdomains;
+    const newLayer = L.tileLayer(cfg.url, opts);
+    newLayer.addTo(mapInstanceRef.current);
+    tileLayerRef.current = newLayer;
+    setTimeout(() => {
+      if (mapInstanceRef.current) mapInstanceRef.current.invalidateSize();
+    }, 100);
+  };
+
+  // Jump to Region
+  const handleRegionJump = region => {
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo(region.center, region.zoom, {
+        duration: 1.4
+      });
+    }
+  };
+
+  // Render Markers & 5km Buffers
+  useEffect(() => {
+    if (!mapInstanceRef.current || !markersGroupRef.current || !buffersGroupRef.current) return;
+    const markersGroup = markersGroupRef.current;
+    const buffersGroup = buffersGroupRef.current;
+    markersGroup.clearLayers();
+    buffersGroup.clearLayers();
+    if (farms && farms.length > 0) {
+      farms.forEach(f => {
+        const isHigh = f.risk_level === "High" || f.risk_score > 60;
+        const color = isHigh ? "#96473A" : "#5E7F47";
+        const isSel = selectedFarm && selectedFarm.farm_id === f.farm_id;
+
+        // 5 km Contagion Buffer Ring
+        if (showBuffers) {
+          L.circle([f.latitude, f.longitude], {
+            radius: 5000,
+            color: color,
+            fillColor: color,
+            fillOpacity: isSel ? 0.25 : 0.12,
+            weight: isSel ? 2.5 : 1.5,
+            dashArray: isHigh ? "6, 4" : "4, 6"
+          }).addTo(buffersGroup);
+        }
+
+        // Precision Farm Marker
+        const marker = L.circleMarker([f.latitude, f.longitude], {
+          radius: isSel ? 10 : 8,
+          fillColor: color,
+          color: "#ffffff",
+          weight: isSel ? 3 : 2,
+          opacity: 1,
+          fillOpacity: 0.95
+        }).addTo(markersGroup);
+        const riskBadge = isHigh ? t("gis_risk_high", "High Risk") : t("gis_risk_normal", "Normal Risk");
+        const farmIdLabel = t("gis_farm_id", "Farm ID");
+        const cropLabel = t("gis_crop", "Crop");
+        const haUnit = t("gis_unit_ha", "ha");
+        const diagLabel = t("gis_diagnosis", "Diagnosis");
+        const moistureLabel = t("gis_moisture", "Moisture");
+        const tempLabel = t("gis_temp", "Temp");
+        const riskLabel = t("gis_risk_label", "Risk");
+        marker.bindPopup(`
+          <div style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 11px; padding: 4px; line-height: 1.4;">
+            <div style="font-size: 12px; font-weight: 800; color: #252525; border-bottom: 1px solid #DCE2D5; padding-bottom: 3px; margin-bottom: 4px;">
+              ${f.district} • ${f.block}
+            </div>
+            <div style="color: #646E62;">${farmIdLabel}: <b>${f.farm_id}</b></div>
+            <div style="color: #3E4F47;">${cropLabel}: <b>${f.crop}</b> (${f.acreage_hectares} ${haUnit})</div>
+            <div style="color: #3E4F47;">${diagLabel}: <b>${f.visual_diagnosis}</b></div>
+            <div style="color: #646E62; margin-top: 3px;">
+              ${moistureLabel}: <b>${f.live_moisture_pct}%</b> • ${tempLabel}: <b>${f.live_temp_c}°C</b>
+            </div>
+            <div style="margin-top: 5px; padding: 2px 6px; border-radius: 4px; display: inline-block; font-weight: bold; font-size: 10px; background: ${isHigh ? '#FAF0ED' : '#EBF2E4'}; color: ${isHigh ? '#96473A' : '#425C31'}; border: 1px solid ${isHigh ? '#E8C4BE' : '#B8CFA6'};">
+              ${riskLabel}: ${f.risk_score} / 100 (${riskBadge})
+            </div>
+          </div>
+        `);
+        marker.on("click", () => {
+          setSelectedFarm(f);
+        });
+      });
+    }
+  }, [farms, showBuffers, selectedFarm, lang]);
+  const handleFocusFarm = f => {
+    setSelectedFarm(f);
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo([f.latitude, f.longitude], 12.5, {
+        duration: 1.2
+      });
+    }
+  };
+  const filteredFarms = farms.filter(f => {
+    if (filter === "high") return f.risk_level === "High" || f.risk_score > 60;
+    if (filter === "low") return f.risk_level === "Low" || f.risk_score < 40;
+    return true;
+  });
+  return /*#__PURE__*/React.createElement("div", {
+    className: "space-y-6"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-6 space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2D5] pb-3"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
+    className: "text-xl font-extrabold text-[#252525]"
+  }, /*#__PURE__*/React.createElement(BlurText, {
+    text: t("gis_farm_map_title", "GIS Farm Map & Geospatial Surveillance"),
+    delay: 40,
+    duration: 360
+  })), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62] mt-0.5"
+  }, t("gis_farm_map_subtitle", "High-definition OpenStreetMap & OpenTopoMap tile grid tracking Indian crop corridors and 5 km contagion zones."))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-mono font-bold bg-[#F3F5F0] text-[#3E4F47] px-3 py-1.5 rounded-xl border border-[#DCE2D5] inline-flex items-center gap-1.5 tabular-nums"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "pin",
+    className: "w-3.5 h-3.5 text-[#5E7F47]"
+  }), /*#__PURE__*/React.createElement("span", null, mapCenter.lat, "°N, ", mapCenter.lon, "°E (", t("gis_zoom", "Zoom"), ": ", currentZoom, "x)")))), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-3 bg-[#F3F5F0] p-3 rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2 flex-wrap"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-extrabold text-[#646E62] uppercase tracking-wider"
+  }, t("gis_open_map_layer", "Open Map Layer:")), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap gap-1"
+  }, Object.entries(FREE_BASEMAPS).map(([key, cfg]) => {
+    const isAct = activeBasemap === key;
+    return /*#__PURE__*/React.createElement("button", {
+      key: key,
+      onClick: () => switchBasemap(key),
+      className: `px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${isAct ? "bg-[#5E7F47] text-white shadow-xs" : "bg-white text-[#3E4F47] hover:bg-[#DCE2D5]/50 border border-[#DCE2D5]"}`
+    }, /*#__PURE__*/React.createElement(AgroIcon, {
+      name: cfg.icon
+    }), /*#__PURE__*/React.createElement("span", null, cfg.name));
+  }))), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setShowBuffers(!showBuffers),
+    className: `px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border ${showBuffers ? "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6]" : "bg-white text-[#646E62] border-[#DCE2D5]"}`
+  }, /*#__PURE__*/React.createElement("span", null, showBuffers ? "✓" : "○"), /*#__PURE__*/React.createElement("span", null, t("gis_buffers_toggle", "5 km Contagion Buffers")))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2 flex-wrap pt-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-extrabold text-[#646E62] uppercase tracking-wider"
+  }, t("gis_presets_label", "India Basin Presets:")), INDIA_REGIONS.map(reg => /*#__PURE__*/React.createElement("button", {
+    key: reg.id,
+    onClick: () => handleRegionJump(reg),
+    className: "px-2.5 py-1 rounded-lg text-xs font-semibold bg-white hover:bg-[#F3F5F0] border border-[#DCE2D5] text-[#3E4F47] transition inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: reg.icon || "pin",
+    className: "w-3.5 h-3.5 text-[#5E7F47]"
+  }), /*#__PURE__*/React.createElement("span", null, reg.label)))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 lg:grid-cols-12 gap-5 pt-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "lg:col-span-8 rounded-2xl overflow-hidden border border-[#DCE2D5] bg-[#F3F5F0] relative shadow-inner",
+    style: {
+      height: "520px",
+      minHeight: "520px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    ref: mapContainerRef,
+    id: "gisLeafletMap",
+    style: {
+      width: "100%",
+      height: "520px",
+      minHeight: "520px",
+      position: "relative",
+      zIndex: 10,
+      backgroundColor: "#F3F5F0"
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-xs border border-[#DCE2D5] rounded-xl px-3 py-1.5 text-[10px] font-bold text-[#3E4F47] shadow-sm flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-2 h-2 rounded-full bg-[#88A76E] animate-pulse"
+  }), /*#__PURE__*/React.createElement("span", null, t("gis_layer_status", "Layer"), ": ", FREE_BASEMAPS[activeBasemap].name, " (", FREE_BASEMAPS[activeBasemap].tag, ")"))), /*#__PURE__*/React.createElement("div", {
+    className: "lg:col-span-4 space-y-3 flex flex-col",
+    style: {
+      height: "520px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between pb-1 shrink-0"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-extrabold text-[#646E62] uppercase tracking-wider"
+  }, t("gis_parcels_title", "Indian Farm Parcels"), " (", filteredFarms.length, ")"), /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-1 text-[11px]"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => setFilter("all"),
+    className: `px-2 py-0.5 rounded font-bold ${filter === "all" ? "bg-[#5E7F47] text-white" : "text-[#646E62]"}`
+  }, t("all", "All")), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setFilter("high"),
+    className: `px-2 py-0.5 rounded font-bold ${filter === "high" ? "bg-[#646E62] text-white" : "text-[#646E62]"}`
+  }, t("gis_filter_outbreaks", "Outbreaks")))), /*#__PURE__*/React.createElement("div", {
+    className: "flex-1 min-h-0"
+  }, /*#__PURE__*/React.createElement(AnimatedList, {
+    items: filteredFarms,
+    selectedIndex: filteredFarms.findIndex(f => selectedFarm && selectedFarm.farm_id === f.farm_id),
+    onItemSelect: f => handleFocusFarm(f),
+    selectOnHover: false,
+    enableArrowNavigation: true,
+    animation: "fade",
+    animateOnce: true,
+    stagger: 0.03,
+    showGradients: true,
+    fadeSize: 32,
+    displayScrollbar: true,
+    frame: false,
+    theme: "light",
+    accentColor: "#5E7F47",
+    radius: 12,
+    gap: 10,
+    width: "100%",
+    maxHeight: 472,
+    itemClassName: "animated-list__item--custom",
+    renderItem: f => {
+      const isHigh = f.risk_level === "High" || f.risk_score > 60;
+      return /*#__PURE__*/React.createElement("div", {
+        className: "space-y-1.5"
+      }, /*#__PURE__*/React.createElement("div", {
+        className: "flex items-center justify-between"
+      }, /*#__PURE__*/React.createElement("span", {
+        className: "text-xs font-bold text-[#252525]"
+      }, f.district, " • ", f.block), /*#__PURE__*/React.createElement("span", {
+        className: `text-[10px] font-bold px-2 py-0.2 rounded-full border ${isHigh ? "bg-[#FAF0ED] text-[#96473A] border-[#E8C4BE]" : "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6]"}`
+      }, isHigh ? t("gis_risk_high", "High Risk") : t("gis_risk_normal", "Normal Risk"))), /*#__PURE__*/React.createElement("div", {
+        className: "text-xs text-[#3E4F47]"
+      }, t("gis_crop", "Crop"), ": ", /*#__PURE__*/React.createElement("b", null, f.crop), " • ", f.acreage_hectares, " ", t("gis_unit_ha", "ha")), /*#__PURE__*/React.createElement("div", {
+        className: "grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-[#DCE2D5] text-[#646E62]"
+      }, /*#__PURE__*/React.createElement("div", null, t("gis_moisture", "Moisture"), ": ", /*#__PURE__*/React.createElement("b", null, f.live_moisture_pct, "%")), /*#__PURE__*/React.createElement("div", null, t("gis_temp", "Temp"), ": ", /*#__PURE__*/React.createElement("b", null, f.live_temp_c, "°C"))), /*#__PURE__*/React.createElement("div", {
+        className: "text-[10px] text-[#3E4F47] font-bold truncate"
+      }, t("gis_diagnosis", "Diagnosis"), ": ", f.visual_diagnosis));
+    }
+  }))))));
+}
+function AnalyticsView({
+  parcel,
+  liveForecast: parentLiveForecast,
+  dailyPrediction: parentPrediction,
+  onDailyPredictionUpdated,
+  lang
+}) {
+  const t = (k, d) => window.t ? window.t(k, d) : d || k;
+  const [predData, setPredData] = useState(parentPrediction || null);
+  const [syncingPred, setSyncingPred] = useState(false);
+  const [weatherTimeline, setWeatherTimeline] = useState([]);
+  const [mandiPrices, setMandiPrices] = useState([]);
+  const [marketMeta, setMarketMeta] = useState({
+    source: "Agmarknet + Futures Live",
+    usd_inr: 92.4,
+    last_updated_iso: null,
+    live: true
+  });
+  const [syncingMarket, setSyncingMarket] = useState(false);
+  const [forecastSource, setForecastSource] = useState("Open-Meteo Live API");
+  const [forecastUpdatedIso, setForecastUpdatedIso] = useState(null);
+  useEffect(() => {
+    if (parentPrediction) setPredData(parentPrediction);
+  }, [parentPrediction]);
+  const mapForecastTimeline = arr => arr.map((d, i) => ({
+    day: d.day_label || d.date,
+    isToday: Boolean(d.is_today || i === 0),
+    tempNow: d.temp_now_c ?? null,
+    temp: d.temp_max_c,
+    tempMin: d.temp_min_c,
+    humidity: d.rh_now_pct ?? d.humidity_mean_pct,
+    windMax: d.wind_now_kmh ?? d.wind_max_kmh,
+    rainfall: d.rain_mm,
+    canSpray: d.can_spray,
+    verdict: d.spray_verdict,
+    predictedSgi: d.predicted_sgi,
+    infectionProb: d.infection_probability_pct
+  }));
+  const fetchRealtimeForecast = async (forceRefresh = false) => {
+    if (forceRefresh) setSyncingPred(true);
+    try {
+      const data = await window.AgriAPI.getDailyPredictions({
+        farm_id: parcel?.id || "farm_wb_01",
+        lat: parcel?.lat,
+        lon: parcel?.lon,
+        crop: parcel?.crop || "Wheat",
+        sowing_date: parcel?.rawSowingDate || parcel?.sowingDate || "",
+        state: parcel?.state || "",
+        district: parcel?.district || "",
+        force: forceRefresh
+      });
+      if (data) {
+        setPredData(data);
+        if (onDailyPredictionUpdated) onDailyPredictionUpdated(data);
+        if (Array.isArray(data.forecast_7d) && data.forecast_7d.length > 0) {
+          setWeatherTimeline(mapForecastTimeline(data.forecast_7d));
+          setForecastSource(data.weather_source || "Open-Meteo Live API");
+          setForecastUpdatedIso(data.last_updated_iso || new Date().toISOString());
+        }
+        return true;
+      }
+    } finally {
+      if (forceRefresh) setSyncingPred(false);
+    }
+    return false;
+  };
+  const fetchRealtimeMarket = async (forceRefresh = false) => {
+    if (forceRefresh) setSyncingMarket(true);
+    try {
+      const bundle = await window.AgriAPI.getMarketPricesLive({
+        limit: 12,
+        activeCrop: parcel?.crop || "",
+        force: forceRefresh
+      });
+      if (bundle && Array.isArray(bundle.items)) {
+        setMandiPrices(bundle.items);
+        setMarketMeta({
+          source: bundle.source || "Agmarknet + CBOT Live",
+          usd_inr: bundle.usd_inr || 92.4,
+          last_updated_iso: bundle.last_updated_iso || new Date().toISOString(),
+          live: Boolean(bundle.live)
+        });
+      }
+    } finally {
+      if (forceRefresh) setSyncingMarket(false);
+    }
+  };
+
+  // Real-time initial fetch + 45s Forecast & 30s Market auto-polling
+  useEffect(() => {
+    let active = true;
+    const initAll = async () => {
+      const ok = await fetchRealtimeForecast(false);
+      if (active && !ok && parentLiveForecast?.daily_forecast?.length > 0) {
+        setWeatherTimeline(mapForecastTimeline(parentLiveForecast.daily_forecast));
+        setForecastSource(parentLiveForecast.source || "Open-Meteo Live API");
+        setForecastUpdatedIso(parentLiveForecast.last_updated_iso || new Date().toISOString());
+      }
+      if (active) await fetchRealtimeMarket(false);
+    };
+    initAll();
+    const weatherTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") fetchRealtimeForecast(true);
+    }, 45000);
+    const marketTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") fetchRealtimeMarket(true);
+    }, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(weatherTimer);
+      window.clearInterval(marketTimer);
+    };
+  }, [parcel?.id, parcel?.lat, parcel?.lon, parcel?.crop, parcel?.rawSowingDate]);
+  const handleSyncPredictionNow = () => fetchRealtimeForecast(true);
+
+  // Fallback derived epidemiological metrics if backend is momentarily offline
+  const curTemp = predData?.current_prediction?.ambient_temp_c ?? parentLiveForecast?.temperature ?? parcel?.tempNum ?? 24.5;
+  const curHum = predData?.current_prediction?.relative_humidity_pct ?? parentLiveForecast?.humidity ?? parcel?.humidityNum ?? 78;
+  const curWet = predData?.current_prediction?.estimated_wet_hours ?? parentLiveForecast?.wet_hours_24h ?? 4.0;
+  const dewPt = predData?.current_prediction?.dew_point_c ?? Math.round((curTemp - (100 - curHum) / 5) * 10) / 10;
+  const dpdVal = predData?.current_prediction?.dew_point_depression_c ?? Math.max(0, Math.round((curTemp - dewPt) * 10) / 10);
+  const sgiVal = Number(predData?.current_prediction?.sporulation_index ?? parentLiveForecast?.sgi ?? parseFloat(parcel?.sgi) ?? 3.4);
+  const infProb = Number(predData?.current_prediction?.infection_probability_pct ?? Math.min(95, Math.max(5, Math.round(sgiVal * 9.5))));
+  const riskLevel = predData?.current_prediction?.risk_level || (sgiVal >= 6.8 ? "High" : sgiVal >= 4.2 ? "Moderate" : "Low");
+  const dominantPathogen = predData?.current_prediction?.dominant_pathogen || parcel?.commonDisease || "Foliar Rust / Blight";
+  const onsetWindow = predData?.current_prediction?.days_to_symptoms || (sgiVal >= 6.8 ? "48 - 72 hours" : "Low spore germination velocity");
+  const recAction = predData?.current_prediction?.recommended_action || parcel?.preventiveMeasure || "Routine field monitoring every 3 days";
+  const phenObj = predData?.phenology || calcPhenologyProgress(parcel?.rawSowingDate || parcel?.sowingDate, parcel?.crop);
+  const lastUpdatedLabel = predData?.last_updated_iso ? new Date(predData.last_updated_iso).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit"
+  }) : "Auto";
+  const combinedSeries = [...(Array.isArray(predData?.history_series) ? predData.history_series.slice(-5).map((h, i, arr) => ({
+    label: i === arr.length - 1 ? "Today" : (h.day_label || h.date).slice(0, 6),
+    sgi: Number(h.sgi || 0),
+    prob: Number(h.infection_probability_pct || 0),
+    kind: i === arr.length - 1 ? "today" : "history",
+    date: h.date
+  })) : []), ...(Array.isArray(predData?.forecast_7d) ? predData.forecast_7d.slice(1, 7).map(f => ({
+    label: (f.day_label || f.date).slice(0, 6),
+    sgi: Number(f.predicted_sgi || 0),
+    prob: Number(f.infection_probability_pct || 0),
+    kind: "forecast",
+    date: f.date
+  })) : [])];
+  return /*#__PURE__*/React.createElement("div", {
+    className: "space-y-6"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-6 space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2D5] pb-3"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
+    className: "text-xl font-extrabold text-[#252525]"
+  }, /*#__PURE__*/React.createElement(BlurText, {
+    text: t("climate_sim_title", "Autonomous Daily Disease & Sporulation Model"),
+    delay: 40,
+    duration: 360
+  })), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62]"
+  }, t("climate_sim_sub", "Self-updating epidemiological & thermal prediction engine synced daily from live meteorological feeds."))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2 flex-wrap"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-bold bg-[#EBF2E4] px-3 py-1 rounded-full border border-[#B8CFA6]"
+  }, /*#__PURE__*/React.createElement(ShinyText, {
+    text: t("climate_first_principles", "Auto-Updating EpiGDD Engine"),
+    variant: "olive",
+    speed: 4.5
+  }), " • ", /*#__PURE__*/React.createElement("span", {
+    className: "text-[#425C31]"
+  }, predData?.as_of_date || new Date().toISOString().slice(0, 10))), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: handleSyncPredictionNow,
+    disabled: syncingPred,
+    className: "px-3 py-1 rounded-full bg-white border border-[#DCE2D5] hover:border-[#88A76E] text-[11px] font-bold text-[#3E4F47] transition disabled:opacity-50"
+  }, syncingPred ? "Syncing..." : t("climate_sync_now", "Sync Live"), " (", lastUpdatedLabel, ")"))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-3.5 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] font-bold text-[#646E62]"
+  }, t("climate_temp", "Ambient Temperature")), /*#__PURE__*/React.createElement("div", {
+    className: "text-xl font-extrabold text-[#252525] tabular-nums"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    to: Number(curTemp) || 0,
+    decimals: 1,
+    suffix: "°C",
+    duration: 0.6,
+    trigger: "load"
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#3E4F47]"
+  }, "Crop Optimum: ", /*#__PURE__*/React.createElement("b", null, predData?.current_prediction?.crop_disease_temp_opt_c ?? 22, "°C"))), /*#__PURE__*/React.createElement("div", {
+    className: "p-3.5 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] font-bold text-[#646E62]"
+  }, t("climate_humidity", "Relative Humidity")), /*#__PURE__*/React.createElement("div", {
+    className: "text-xl font-extrabold text-[#252525] tabular-nums"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    to: Number(curHum) || 0,
+    decimals: 0,
+    suffix: "%",
+    duration: 0.6,
+    trigger: "load"
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#3E4F47] tabular-nums"
+  }, "Dew Point: ", /*#__PURE__*/React.createElement("b", null, dewPt, "°C"), " (ΔT ", dpdVal, "°C)")), /*#__PURE__*/React.createElement("div", {
+    className: "p-3.5 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] font-bold text-[#646E62]"
+  }, t("climate_leaf_wetness", "Leaf Wetness Duration")), /*#__PURE__*/React.createElement("div", {
+    className: "text-xl font-extrabold text-[#252525] tabular-nums"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    to: Number(curWet) || 0,
+    suffix: " hrs/24h",
+    duration: 0.6,
+    trigger: "load"
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#3E4F47] tabular-nums"
+  }, "Soil Moisture: ", /*#__PURE__*/React.createElement("b", null, predData?.current_prediction?.soil_moisture_pct ?? parcel?.soil_moisture ?? 48, "%"))), /*#__PURE__*/React.createElement("div", {
+    className: "p-3.5 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] font-bold text-[#646E62]"
+  }, t("climate_gdd_driver", "Thermal Accumulation (GDD)")), /*#__PURE__*/React.createElement("div", {
+    className: "text-xl font-extrabold text-[#425C31] tabular-nums"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    to: Number(phenObj.gdd_today ?? 12.5),
+    prefix: "+",
+    decimals: 1,
+    suffix: " °C·d",
+    duration: 0.6,
+    trigger: "load"
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#3E4F47] tabular-nums"
+  }, "Day ", /*#__PURE__*/React.createElement("b", null, phenObj.days_elapsed ?? phenObj.daysElapsed, "/", phenObj.total_days ?? phenObj.totalDays), " (", phenObj.gdd_cumulative ?? 640, " °C·d total)"))), /*#__PURE__*/React.createElement("div", {
+    className: "p-4 bg-white rounded-xl border border-[#DCE2D5] flex flex-wrap items-center justify-between gap-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "max-w-xl space-y-1.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#646E62]"
+  }, t("climate_sgi_title", "Predicted Sporulation Growth Index (SGI)")), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-baseline gap-4 flex-wrap"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-3xl font-extrabold text-[#252525] tabular-nums"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    to: sgiVal,
+    decimals: 1,
+    duration: 0.6,
+    easing: "easeOut",
+    trigger: "load",
+    replayOnHover: true
+  }), " ", /*#__PURE__*/React.createElement("span", {
+    className: "text-sm font-semibold text-[#646E62]"
+  }, "/ 10.0")), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#425C31] bg-[#EBF2E4] px-2.5 py-0.5 rounded-full border border-[#B8CFA6] tabular-nums"
+  }, t("climate_infection_prob", "Infection Probability"), ": ", /*#__PURE__*/React.createElement(CountUp, {
+    to: infProb,
+    decimals: 1,
+    suffix: "%",
+    duration: 0.6,
+    trigger: "load"
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs text-[#3E4F47] font-semibold"
+  }, t("climate_dominant_pathogen", "Target Crop Pathogen"), ": ", /*#__PURE__*/React.createElement("span", {
+    className: "font-bold text-[#252525]"
+  }, dominantPathogen)), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs text-[#646E62]"
+  }, t("climate_status", "Status"), ": ", /*#__PURE__*/React.createElement("span", {
+    className: "font-bold text-[#252525]"
+  }, onsetWindow))), /*#__PURE__*/React.createElement("div", {
+    className: "text-right space-y-1.5 max-w-sm ml-auto"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: `inline-block text-xs font-extrabold px-3 py-1 rounded-full border ${riskLevel === "High" ? "bg-[#FAF0ED] text-[#96473A] border-[#E8C4BE]" : riskLevel === "Moderate" ? "bg-[#FDF4E7] text-[#9A6121] border-[#E8CCA4]" : "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6]"}`
+  }, riskLevel, " ", t("climate_urgency", "Pathogen Urgency")), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs text-[#646E62] leading-snug"
+  }, recAction), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-semibold text-[#646E62]"
+  }, "Model: ", /*#__PURE__*/React.createElement("b", null, predData?.model_version || "AGROVISION-EpiGDD-v2.4"), " • Store: ", /*#__PURE__*/React.createElement("code", null, "daily_predictions.json")))), combinedSeries.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "p-4 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-2"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-bold text-[#252525]"
+  }, t("climate_trajectory_title", "Tracked Multi-Day History & 7-Day SGI Trajectory")), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3 text-[10px] font-semibold text-[#646E62]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "flex items-center gap-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-2 h-2 rounded-sm bg-[#B8CFA6]"
+  }), " Tracked History"), /*#__PURE__*/React.createElement("span", {
+    className: "flex items-center gap-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-2 h-2 rounded-sm bg-[#5E7F47]"
+  }), " Today Live"), /*#__PURE__*/React.createElement("span", {
+    className: "flex items-center gap-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-2 h-2 rounded-sm bg-[#C98842]"
+  }), " Forward Forecast"))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-5 sm:grid-cols-11 gap-2 items-end h-28 pt-2"
+  }, combinedSeries.map((pt, i) => {
+    const barPct = Math.max(12, Math.min(100, Math.round(pt.sgi / 10.0 * 100)));
+    const barColor = pt.kind === "today" ? "#5E7F47" : pt.kind === "forecast" ? pt.sgi >= 6.8 ? "#96473A" : "#C98842" : "#B8CFA6";
+    return /*#__PURE__*/React.createElement("div", {
+      key: pt.date + i,
+      className: "flex flex-col items-center justify-end h-full gap-1"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "text-[9px] font-bold text-[#3E4F47] tabular-nums"
+    }, pt.sgi.toFixed(1)), /*#__PURE__*/React.createElement("div", {
+      className: "w-full max-w-[28px] rounded-t-md transition-all duration-500",
+      style: {
+        height: `${barPct}%`,
+        backgroundColor: barColor
+      },
+      title: `${pt.date}: SGI ${pt.sgi} • Infection Prob ${pt.prob}% (${pt.kind})`
+    }), /*#__PURE__*/React.createElement("span", {
+      className: `text-[9px] font-bold truncate max-w-full ${pt.kind === "today" ? "text-[#425C31]" : "text-[#646E62]"}`
+    }, pt.label));
+  })))), /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-6 space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE2D5] pb-3"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h3", {
+    className: "text-sm font-extrabold text-[#252525]"
+  }, t("climate_7day_title", "7-Day Microclimate Forecast & Spray Windows")), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62]"
+  }, t("climate_7day_sub", "Atmospheric inversion and dew point monitoring"))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2 flex-wrap"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "inline-flex items-center gap-1.5 text-[11px] font-bold bg-[#EBF2E4] text-[#425C31] px-2.5 py-0.5 rounded-full border border-[#B8CFA6]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-1.5 h-1.5 rounded-full bg-[#5E7F47] animate-pulse"
+  }), "LIVE • ", forecastUpdatedIso ? new Date(forecastUpdatedIso).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
+  }) : lastUpdatedLabel), /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-bold text-[#3E4F47]"
+  }, forecastSource), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => fetchRealtimeForecast(true),
+    disabled: syncingPred,
+    className: "px-2.5 py-1 rounded-lg bg-[#F3F5F0] border border-[#DCE2D5] hover:border-[#88A76E] text-[11px] font-bold text-[#3E4F47] transition disabled:opacity-50"
+  }, syncingPred ? "Updating..." : "Refresh"))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-2 sm:grid-cols-7 gap-3"
+  }, (weatherTimeline.length > 0 ? weatherTimeline : Array.from({
+    length: 7
+  }, (_, dIdx) => {
+    const dt = new Date(Date.now() + dIdx * 86400000);
+    const doy = Math.floor((dt - new Date(dt.getFullYear(), 0, 0)) / 86400000);
+    const tDay = Math.round((24.5 + Math.sin(doy * 0.45) * 1.4) * 10) / 10;
+    const rhDay = Math.round(74 + Math.cos(doy * 0.38) * 6);
+    return {
+      day: dt.toLocaleDateString("en-IN", {
+        weekday: "short",
+        day: "numeric",
+        month: "short"
+      }),
+      isToday: dIdx === 0,
+      tempNow: dIdx === 0 ? curTemp : null,
+      temp: tDay,
+      humidity: rhDay,
+      rainfall: rhDay > 80 ? 1.8 : 0.0,
+      canSpray: rhDay <= 80,
+      predictedSgi: dIdx === 0 ? sgiVal : Math.round(Math.max(1.2, (rhDay - 55) * 0.16) * 10) / 10
+    };
+  })).map((w, idx) => {
+    const isWet = w.canSpray === false || w.rainfall > 1.0;
+    return /*#__PURE__*/React.createElement(SpotlightCard, {
+      key: idx,
+      theme: "light",
+      spotlightColor: isWet ? "#96473A" : "#5E7F47",
+      intensity: 0.14,
+      borderGlow: 0.45,
+      proximity: 60,
+      className: "text-center transition",
+      style: {
+        padding: "0.75rem",
+        borderRadius: "0.75rem",
+        "--spotlight-card-surface": isWet ? "rgba(250, 240, 237, 0.45)" : w.isToday ? "#EBF2E4" : "#F3F5F0",
+        "--spotlight-card-border": isWet ? "#E8C4BE" : w.isToday ? "#88A76E" : "#DCE2D5",
+        "--spotlight-card-shadow": "none"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "space-y-1"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "text-xs font-extrabold text-[#252525] flex items-center justify-center gap-1"
+    }, /*#__PURE__*/React.createElement("span", null, w.day), w.isToday && /*#__PURE__*/React.createElement("span", {
+      className: "text-[8px] font-extrabold bg-[#5E7F47] text-white px-1 rounded"
+    }, "NOW")), /*#__PURE__*/React.createElement("div", {
+      className: "text-lg font-extrabold text-[#3E4F47] tabular-nums"
+    }, w.isToday && w.tempNow != null ? `${w.tempNow}°` : `${w.temp}°`), w.isToday && w.tempNow != null ? /*#__PURE__*/React.createElement("div", {
+      className: "text-[9px] text-[#646E62] tabular-nums"
+    }, "Hi ", w.temp, "° / Lo ", w.tempMin, "°") : w.tempMin != null && /*#__PURE__*/React.createElement("div", {
+      className: "text-[9px] text-[#646E62] tabular-nums"
+    }, "Min ", w.tempMin, "°"), /*#__PURE__*/React.createElement("div", {
+      className: "text-[10px] text-[#646E62] tabular-nums"
+    }, "RH: ", w.humidity, "%"), w.predictedSgi != null && /*#__PURE__*/React.createElement("div", {
+      className: "text-[10px] font-bold text-[#9A6121] tabular-nums"
+    }, "SGI ", w.predictedSgi), /*#__PURE__*/React.createElement("div", {
+      className: `text-[10px] font-bold pt-1 border-t border-[#DCE2D5] inline-flex items-center justify-center gap-1 w-full ${isWet ? "text-[#96473A]" : "text-[#425C31]"}`
+    }, /*#__PURE__*/React.createElement("span", {
+      className: `w-1.5 h-1.5 rounded-full ${isWet ? "bg-[#96473A]" : "bg-[#5E7F47]"}`
+    }), /*#__PURE__*/React.createElement("span", null, isWet ? t("climate_wet", "Hold Spray") : t("climate_spray_ok", "Spray OK")))));
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-6 space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2D5] pb-3"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h3", {
+    className: "text-sm font-extrabold text-[#252525]"
+  }, t("climate_mandi_title", "Mandi Commodity Real-Time Market Prices")), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62]"
+  }, t("climate_mandi_sub", "Government Minimum Support Price (MSP) vs Real Mandi Spot Rates"))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2 flex-wrap"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "inline-flex items-center gap-1.5 text-[11px] font-bold bg-[#EBF2E4] text-[#425C31] px-2.5 py-0.5 rounded-full border border-[#B8CFA6]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-1.5 h-1.5 rounded-full bg-[#5E7F47] animate-pulse"
+  }), "LIVE • ", marketMeta.last_updated_iso ? new Date(marketMeta.last_updated_iso).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
+  }) : "Auto (30s)"), /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-bold text-[#3E4F47] tabular-nums"
+  }, "USD/INR ₹", marketMeta.usd_inr || 92.4), /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-semibold text-[#646E62]"
+  }, t("climate_rates_unit", "Rates per Quintal (100 kg)")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => fetchRealtimeMarket(true),
+    disabled: syncingMarket,
+    className: "px-2.5 py-1 rounded-lg bg-[#F3F5F0] border border-[#DCE2D5] hover:border-[#88A76E] text-[11px] font-bold text-[#3E4F47] transition disabled:opacity-50"
+  }, syncingMarket ? "Fetching..." : "Refresh"))), /*#__PURE__*/React.createElement("div", {
+    className: "overflow-x-auto"
+  }, /*#__PURE__*/React.createElement("table", {
+    className: "w-full text-left text-xs"
+  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", {
+    className: "border-b border-[#DCE2D5] text-[#646E62] font-bold"
+  }, /*#__PURE__*/React.createElement("th", {
+    className: "pb-2.5"
+  }, t("climate_th_commodity", "Crop Commodity")), /*#__PURE__*/React.createElement("th", {
+    className: "pb-2.5"
+  }, t("climate_th_msp", "Govt MSP (₹)")), /*#__PURE__*/React.createElement("th", {
+    className: "pb-2.5"
+  }, t("climate_th_spot", "Mandi Spot Price (₹)")), /*#__PURE__*/React.createElement("th", {
+    className: "pb-2.5"
+  }, t("climate_th_trend", "Market Trend")), /*#__PURE__*/React.createElement("th", {
+    className: "pb-2.5"
+  }, "Live Source / Reporting"), /*#__PURE__*/React.createElement("th", {
+    className: "pb-2.5 text-right"
+  }, t("climate_th_demand", "Demand Outlook")))), /*#__PURE__*/React.createElement("tbody", {
+    className: "divide-y divide-[#DCE2D5]/50"
+  }, mandiPrices.map((m, idx) => {
+    const actCropLower = (parcel?.crop || "").toLowerCase();
+    const isActiveCrop = actCropLower && (m.crop.toLowerCase() === actCropLower || actCropLower === "paddy" && m.crop.toLowerCase() === "rice");
+    const isUp = Number(m.change_pct || 0) > 0.25 || String(m.price_trend || "").includes("+");
+    const isDown = Number(m.change_pct || 0) < -0.25 || String(m.price_trend || "").includes("Downward");
+    return /*#__PURE__*/React.createElement("tr", {
+      key: m.crop + idx,
+      className: `transition ${isActiveCrop ? "bg-[#EBF2E4]/55" : "hover:bg-[#F3F5F0]"}`
+    }, /*#__PURE__*/React.createElement("td", {
+      className: "py-3 font-bold text-[#252525]"
+    }, /*#__PURE__*/React.createElement("span", null, m.crop), isActiveCrop && /*#__PURE__*/React.createElement("span", {
+      className: "ml-2 text-[9px] font-extrabold bg-[#5E7F47] text-white px-1.5 py-0.5 rounded"
+    }, "My Parcel")), /*#__PURE__*/React.createElement("td", {
+      className: "py-3 font-mono text-[#646E62] tabular-nums"
+    }, "₹", m.msp_inr), /*#__PURE__*/React.createElement("td", {
+      className: "py-3 font-mono font-extrabold text-[#252525] tabular-nums"
+    }, "₹", m.current_mandi_price), /*#__PURE__*/React.createElement("td", {
+      className: `py-3 font-bold tabular-nums ${isUp ? "text-[#425C31]" : isDown ? "text-[#96473A]" : "text-[#646E62]"}`
+    }, isUp ? "▲ " : isDown ? "▼ " : "", m.price_trend), /*#__PURE__*/React.createElement("td", {
+      className: "py-3 text-[11px] text-[#646E62] tabular-nums"
+    }, m.data_source || "Agmarknet Live", m.markets_reporting ? ` • ${m.markets_reporting} mandis` : ""), /*#__PURE__*/React.createElement("td", {
+      className: "py-3 text-right"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "text-[10px] font-bold bg-[#EBF2E4] text-[#425C31] px-2 py-0.5 rounded-full border border-[#B8CFA6]"
+    }, m.demand_forecast)));
+  }))))));
+}
+
+// =========================================================================
+// 7. 104 CROPS GUIDE VIEW (Complete Agronomic Registry of all 104 Crops)
+// =========================================================================
+function AdvisoryView({
+  lang,
+  parcel,
+  onNavigate
+}) {
+  const t = (k, d) => window.t ? window.t(k, d) : d || k;
+  const [filter, setFilter] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [viewMode, setViewMode] = useState("handbook");
+  const [crops, setCrops] = useState(() => {
+    if (typeof window !== "undefined" && window.CROPS_104_DATA && Array.isArray(window.CROPS_104_DATA) && window.CROPS_104_DATA.length >= 100) {
+      return window.CROPS_104_DATA;
+    }
+    return [];
+  });
+  const [selectedCropName, setSelectedCropName] = useState(() => {
+    const active = parcel?.crop || "";
+    return active || "Wheat";
+  });
+  useEffect(() => {
+    window.AgriAPI.getCrops().then(data => {
+      if (Array.isArray(data) && data.length > 0) {
+        setCrops(data);
+      }
+    });
+  }, []);
+  const categories = [{
+    key: "All",
+    label: `All (${crops.length || 104})`
+  }, {
+    key: "Cereals & Millets",
+    label: "Cereals & Millets"
+  }, {
+    key: "Pulses & Legumes",
+    label: "Pulses & Legumes"
+  }, {
+    key: "Oilseeds",
+    label: "Oilseeds"
+  }, {
+    key: "Vegetables",
+    label: "Vegetables"
+  }, {
+    key: "Fruits & Nuts",
+    label: "Fruits & Nuts"
+  }, {
+    key: "Spices & Plantation",
+    label: "Spices & Plantation"
+  }, {
+    key: "Cash & Commercial",
+    label: "Cash & Commercial"
+  }];
+  const filtered = crops.filter(c => {
+    const q = filter.trim().toLowerCase();
+    const matchesQuery = !q || (c.display_name || c.crop_name || "").toLowerCase().includes(q) || (c.category || "").toLowerCase().includes(q) || (c.fertilisers || "").toLowerCase().includes(q) || (c.common_disease || "").toLowerCase().includes(q) || (c.critical_micronutrients || "").toLowerCase().includes(q);
+    if (!matchesQuery) return false;
+    if (selectedCategory === "All") return true;
+    return c.category === selectedCategory;
+  });
+
+  // Resolve selected crop inside filtered list gracefully (exact or partial match on active parcel crop, else first)
+  const resolvedIndex = (() => {
+    if (!filtered.length) return -1;
+    const targetLower = (selectedCropName || "").toLowerCase();
+    let idx = filtered.findIndex(c => (c.crop_name || "").toLowerCase() === targetLower);
+    if (idx >= 0) return idx;
+    idx = filtered.findIndex(c => (c.crop_name || "").toLowerCase().includes(targetLower) || targetLower.includes((c.crop_name || "").toLowerCase()));
+    return idx >= 0 ? idx : 0;
+  })();
+  const activeCrop = resolvedIndex >= 0 ? filtered[resolvedIndex] : crops[0] || null;
+  const getCategoryColor = cat => {
+    switch (cat) {
+      case "Cereals & Millets":
+        return "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6]";
+      case "Pulses & Legumes":
+        return "bg-[#FDF4E7] text-[#9A6121] border-[#E8CCA4]";
+      case "Oilseeds":
+        return "bg-[#F3F5F0] text-[#3E4F47] border-[#DCE2D5]";
+      case "Vegetables":
+        return "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6]";
+      case "Fruits & Nuts":
+        return "bg-[#FDF4E7] text-[#9A6121] border-[#E8CCA4]";
+      case "Spices & Plantation":
+        return "bg-[#FAF0ED] text-[#96473A] border-[#E8C4BE]";
+      case "Cash & Commercial":
+        return "bg-[#F3F5F0] text-[#252525] border-[#DCE2D5]";
+      default:
+        return "bg-[#F3F5F0] text-[#3E4F47] border-[#DCE2D5]";
+    }
+  };
+  const npkMax = activeCrop ? Math.max(150, Number(activeCrop.ideal_n || 0), Number(activeCrop.ideal_p || 0), Number(activeCrop.ideal_k || 0)) : 150;
+  const phPct = activeCrop ? Math.max(4, Math.min(96, (Number(activeCrop.optimal_ph || 6.5) - 4.0) / 5.0 * 100)) : 50;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "space-y-5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-6 space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-4 border-b border-[#DCE2D5] pb-4"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
+    className: "text-xl font-extrabold text-[#252525]"
+  }, /*#__PURE__*/React.createElement(BlurText, {
+    text: t("crops_guide_title", "104 Comprehensive Crops Agronomic Guide"),
+    delay: 35,
+    duration: 340
+  })), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62] mt-0.5"
+  }, t("crops_guide_subtitle", "Scientific fertilization schedules, optimal microclimates, and disease management across all 104 Indian agricultural crops."))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2.5 flex-wrap"
+  }, parcel?.crop && /*#__PURE__*/React.createElement(ClickSpark, {
+    sparkColor: "#5E7F47",
+    sparkRadius: 14,
+    sparkSize: 6
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => {
+      setSelectedCategory("All");
+      setFilter("");
+      setSelectedCropName(parcel.crop);
+      setViewMode("handbook");
+    },
+    className: "px-3 py-2 rounded-xl bg-[#EBF2E4] border border-[#B8CFA6] text-xs font-bold text-[#425C31] hover:bg-[#DCE2D5]/60 transition inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "leaf",
+    className: "w-3.5 h-3.5 text-[#5E7F47]"
+  }), /*#__PURE__*/React.createElement("span", null, "My Crop: ", parcel.crop))), /*#__PURE__*/React.createElement("div", {
+    className: "relative"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "absolute left-3 top-2.5 text-[#646E62] pointer-events-none"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "search",
+    className: "w-3.5 h-3.5"
+  })), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    placeholder: t("crops_search_placeholder", "Search crop, disease, or nutrient..."),
+    value: filter,
+    onChange: e => setFilter(e.target.value),
+    className: "bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-xs pl-8 pr-3 py-2 text-[#252525] w-64 focus:ring-2 focus:ring-[#88A76E] focus:outline-none placeholder-[#646E62]"
+  })), filter && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => setFilter(""),
+    className: "text-xs text-[#646E62] hover:text-[#252525] font-bold px-1.5 py-1"
+  }, t("crops_clear", "Clear")), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-1 bg-[#F3F5F0] p-1 rounded-xl border border-[#DCE2D5] text-xs font-bold"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => setViewMode("handbook"),
+    className: `px-3 py-1 rounded-lg transition ${viewMode === "handbook" ? "bg-[#5E7F47] text-white shadow-xs" : "text-[#646E62] hover:text-[#252525]"}`
+  }, "Handbook"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => setViewMode("table"),
+    className: `px-3 py-1 rounded-lg transition ${viewMode === "table" ? "bg-[#5E7F47] text-white shadow-xs" : "text-[#646E62] hover:text-[#252525]"}`
+  }, "Matrix Table")))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between gap-3 flex-wrap"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap gap-1.5"
+  }, categories.map(cat => {
+    const isAct = selectedCategory === cat.key;
+    return /*#__PURE__*/React.createElement("button", {
+      key: cat.key,
+      type: "button",
+      onClick: () => setSelectedCategory(cat.key),
+      className: `px-3 py-1.5 rounded-xl text-xs font-bold transition ${isAct ? "bg-[#5E7F47] text-white shadow-xs" : "bg-[#F3F5F0] text-[#3E4F47] border border-[#DCE2D5] hover:bg-[#EBF2E4]/70"}`
+    }, cat.label);
+  })), /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-semibold text-[#646E62] tabular-nums"
+  }, filtered.length, " matching crops"))), viewMode === "table" ? /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-4 overflow-x-auto"
+  }, /*#__PURE__*/React.createElement("table", {
+    className: "w-full text-left text-xs border-collapse"
+  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", {
+    className: "bg-[#F3F5F0] border-b border-[#DCE2D5] text-[#646E62] font-bold"
+  }, /*#__PURE__*/React.createElement("th", {
+    className: "py-2.5 px-3"
+  }, "Crop"), /*#__PURE__*/React.createElement("th", {
+    className: "py-2.5 px-3"
+  }, "Category"), /*#__PURE__*/React.createElement("th", {
+    className: "py-2.5 px-3"
+  }, "Ideal N-P-K (kg/ha)"), /*#__PURE__*/React.createElement("th", {
+    className: "py-2.5 px-3"
+  }, "Soil pH"), /*#__PURE__*/React.createElement("th", {
+    className: "py-2.5 px-3"
+  }, "Temp / RH"), /*#__PURE__*/React.createElement("th", {
+    className: "py-2.5 px-3"
+  }, "Primary Pathology Risk"), /*#__PURE__*/React.createElement("th", {
+    className: "py-2.5 px-3 text-right"
+  }, "Action"))), /*#__PURE__*/React.createElement("tbody", {
+    className: "divide-y divide-[#DCE2D5]"
+  }, filtered.map((c, i) => {
+    const isCur = activeCrop && activeCrop.crop_name === c.crop_name;
+    return /*#__PURE__*/React.createElement("tr", {
+      key: c.crop_name || i,
+      onClick: () => {
+        setSelectedCropName(c.crop_name);
+        setViewMode("handbook");
+      },
+      className: `cursor-pointer transition ${isCur ? "bg-[#EBF2E4]/70" : "hover:bg-[#F8F7F5]"}`
+    }, /*#__PURE__*/React.createElement("td", {
+      className: "py-2.5 px-3 font-extrabold text-[#252525]"
+    }, c.display_name || c.crop_name), /*#__PURE__*/React.createElement("td", {
+      className: "py-2.5 px-3"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: `text-[10px] font-bold px-2 py-0.5 rounded-md border ${getCategoryColor(c.category)}`
+    }, c.category)), /*#__PURE__*/React.createElement("td", {
+      className: "py-2.5 px-3 font-mono font-bold text-[#252525] tabular-nums"
+    }, c.ideal_n, " - ", c.ideal_p, " - ", c.ideal_k), /*#__PURE__*/React.createElement("td", {
+      className: "py-2.5 px-3 font-bold text-[#3E4F47] tabular-nums"
+    }, c.optimal_ph), /*#__PURE__*/React.createElement("td", {
+      className: "py-2.5 px-3 text-[#3E4F47] tabular-nums"
+    }, c.optimal_temp_c, "°C • ", c.optimal_humidity_pct, "%"), /*#__PURE__*/React.createElement("td", {
+      className: "py-2.5 px-3 text-[#646E62] max-w-xs truncate",
+      title: c.common_disease
+    }, c.common_disease || "—"), /*#__PURE__*/React.createElement("td", {
+      className: "py-2.5 px-3 text-right font-bold text-[#5E7F47]"
+    }, "Open Dossier →"));
+  })))) : /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "lg:col-span-4 th-card p-3 space-y-2.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between px-1 pb-1 border-b border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-extrabold uppercase tracking-wider text-[#646E62]"
+  }, "Crop Index (", filtered.length, ")"), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] text-[#646E62]"
+  }, "Click or ↑↓ arrows")), filtered.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    className: "py-12 text-center text-xs text-[#646E62]"
+  }, "No crops matched “", filter, "”. Try another keyword.") : /*#__PURE__*/React.createElement(AnimatedList, {
+    items: filtered,
+    selectedIndex: resolvedIndex,
+    onItemSelect: c => setSelectedCropName(c.crop_name),
+    selectOnHover: false,
+    enableArrowNavigation: true,
+    animation: "fade",
+    animateOnce: true,
+    stagger: 0.015,
+    showGradients: true,
+    fadeSize: 28,
+    displayScrollbar: true,
+    frame: false,
+    theme: "light",
+    accentColor: "#5E7F47",
+    radius: 12,
+    gap: 8,
+    width: "100%",
+    maxHeight: 560,
+    itemClassName: "animated-list__item--custom",
+    renderItem: c => /*#__PURE__*/React.createElement("div", {
+      className: "space-y-1"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "flex items-center justify-between gap-2"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "text-xs font-extrabold text-[#252525] truncate"
+    }, c.display_name || c.crop_name), /*#__PURE__*/React.createElement("span", {
+      className: `text-[9px] font-bold px-2 py-0.5 rounded-md border shrink-0 ${getCategoryColor(c.category)}`
+    }, c.category)), /*#__PURE__*/React.createElement("div", {
+      className: "flex items-center justify-between text-[11px] text-[#646E62] tabular-nums"
+    }, /*#__PURE__*/React.createElement("span", null, c.optimal_temp_c, "°C • RH ", c.optimal_humidity_pct, "%"), /*#__PURE__*/React.createElement("span", {
+      className: "font-semibold text-[#3E4F47]"
+    }, "pH ", c.optimal_ph)))
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "lg:col-span-8"
+  }, activeCrop ? /*#__PURE__*/React.createElement(FadeContent, {
+    trigger: "load",
+    yOffset: 8,
+    duration: 320,
+    key: activeCrop.crop_name
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-6 space-y-5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-start justify-between gap-3 border-b border-[#DCE2D5] pb-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "space-y-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2.5 flex-wrap"
+  }, /*#__PURE__*/React.createElement("h3", {
+    className: "text-2xl font-extrabold text-[#252525] tracking-tight"
+  }, activeCrop.display_name || activeCrop.crop_name), /*#__PURE__*/React.createElement("span", {
+    className: `text-xs font-bold px-2.5 py-0.5 rounded-md border ${getCategoryColor(activeCrop.category)}`
+  }, activeCrop.category)), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62]"
+  }, "Primary Pathology Watch: ", /*#__PURE__*/React.createElement("b", {
+    className: "text-[#96473A]"
+  }, activeCrop.common_disease || "Foliar Blight"))), onNavigate && /*#__PURE__*/React.createElement(ClickSpark, {
+    sparkColor: "#FFFFFF",
+    sparkRadius: 14,
+    sparkSize: 6
+  }, /*#__PURE__*/React.createElement(Magnet, {
+    padding: 18,
+    magnetStrength: 8
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => onNavigate("diagnosis"),
+    className: "th-btn-primary text-xs px-3.5 py-2 rounded-xl font-bold shadow-xs"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "microscope",
+    className: "w-3.5 h-3.5"
+  }), /*#__PURE__*/React.createElement("span", null, "Scan ", activeCrop.crop_name, " Leaf"))))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 md:grid-cols-2 gap-5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-4 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-3.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-extrabold text-[#252525]"
+  }, "Target N-P-K Nutrient Profile"), /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-bold text-[#646E62] tabular-nums"
+  }, "kg / hectare")), [{
+    label: "Nitrogen (N)",
+    val: Number(activeCrop.ideal_n || 0),
+    color: "#5E7F47"
+  }, {
+    label: "Phosphorus (P)",
+    val: Number(activeCrop.ideal_p || 0),
+    color: "#88A76E"
+  }, {
+    label: "Potassium (K)",
+    val: Number(activeCrop.ideal_k || 0),
+    color: "#C98842"
+  }].map(n => /*#__PURE__*/React.createElement("div", {
+    key: n.label,
+    className: "space-y-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-between text-xs"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "font-semibold text-[#3E4F47]"
+  }, n.label), /*#__PURE__*/React.createElement("span", {
+    className: "font-extrabold text-[#252525] tabular-nums"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    key: `${activeCrop.crop_name}-${n.label}`,
+    to: n.val,
+    suffix: " kg/ha",
+    duration: 0.45,
+    trigger: "load"
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "w-full h-2 rounded-full bg-white border border-[#DCE2D5] overflow-hidden"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "h-full rounded-full transition-all duration-500",
+    style: {
+      width: `${Math.max(8, Math.min(100, Math.round(n.val / npkMax * 100)))}%`,
+      backgroundColor: n.color
+    }
+  })))), activeCrop.critical_micronutrients && /*#__PURE__*/React.createElement("div", {
+    className: "pt-2 border-t border-[#DCE2D5] text-[11px] text-[#3E4F47]"
+  }, "Critical Micronutrients: ", /*#__PURE__*/React.createElement("b", {
+    className: "text-[#252525]"
+  }, activeCrop.critical_micronutrients))), /*#__PURE__*/React.createElement("div", {
+    className: "p-4 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-3.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-extrabold text-[#252525]"
+  }, "Optimal Soil & Microclimate"), /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-extrabold text-[#425C31] tabular-nums"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    key: `${activeCrop.crop_name}-ph`,
+    to: Number(activeCrop.optimal_ph) || 6.5,
+    prefix: "pH ",
+    duration: 0.45,
+    trigger: "load"
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "space-y-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "relative w-full h-2.5 rounded-full bg-gradient-to-r from-[#C98842] via-[#88A76E] to-[#3E4F47] border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-4 h-4 rounded-full bg-white border-2 border-[#252525] shadow-sm absolute top-1/2 -translate-y-1/2 -translate-x-1/2 transition-all duration-500",
+    style: {
+      left: `${phPct}%`
+    }
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-between text-[10px] text-[#646E62] tabular-nums"
+  }, /*#__PURE__*/React.createElement("span", null, "4.0 (Acidic)"), /*#__PURE__*/React.createElement("span", null, "7.0 (Neutral)"), /*#__PURE__*/React.createElement("span", null, "9.0 (Alkaline)"))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-2 gap-2.5 pt-1 text-xs tabular-nums"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-2.5 bg-white rounded-lg border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62]"
+  }, "Optimal Temp"), /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-extrabold text-[#252525]"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    key: `${activeCrop.crop_name}-temp`,
+    to: Number(activeCrop.optimal_temp_c) || 24,
+    suffix: "°C",
+    duration: 0.45,
+    trigger: "load"
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "p-2.5 bg-white rounded-lg border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62]"
+  }, "Optimal Humidity"), /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-extrabold text-[#252525]"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    key: `${activeCrop.crop_name}-rh`,
+    to: Number(activeCrop.optimal_humidity_pct) || 70,
+    suffix: "%",
+    duration: 0.45,
+    trigger: "load"
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "p-2.5 bg-white rounded-lg border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62]"
+  }, "Seasonal Rainfall"), /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-extrabold text-[#252525]"
+  }, /*#__PURE__*/React.createElement(CountUp, {
+    key: `${activeCrop.crop_name}-rain`,
+    to: Number(activeCrop.optimal_rainfall_mm) || 800,
+    decimals: 0,
+    suffix: " mm",
+    duration: 0.45,
+    trigger: "load"
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "p-2.5 bg-white rounded-lg border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62]"
+  }, "Root Moisture Band"), /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-extrabold text-[#252525]"
+  }, activeCrop.irrigation_min_moisture ?? 35, "% - ", activeCrop.waterlogging_max_moisture ?? 75, "%"))))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-3 rounded-xl bg-white border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62] font-semibold"
+  }, "Cold Limit"), /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-extrabold text-[#252525] mt-0.5"
+  }, activeCrop.chilling_injury_threshold_c ?? 5, "°C")), /*#__PURE__*/React.createElement("div", {
+    className: "p-3 rounded-xl bg-white border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62] font-semibold"
+  }, "Heat Stress Limit"), /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-extrabold text-[#96473A] mt-0.5"
+  }, activeCrop.heat_stress_threshold_c ?? 35, "°C")), /*#__PURE__*/React.createElement("div", {
+    className: "p-3 rounded-xl bg-white border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62] font-semibold"
+  }, "Disease Window"), /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-extrabold text-[#9A6121] mt-0.5"
+  }, activeCrop.disease_risk_temp_c ?? 22, "°C • ≥", activeCrop.disease_risk_humidity_pct ?? 80, "% RH")), /*#__PURE__*/React.createElement("div", {
+    className: "p-3 rounded-xl bg-white border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#646E62] font-semibold"
+  }, "Flood Alert"), /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-extrabold text-[#3E4F47] mt-0.5"
+  }, activeCrop.flood_risk_rainfall_mm ?? 150, " mm"))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 md:grid-cols-2 gap-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-4 rounded-xl bg-[#EBF2E4]/75 border border-[#B8CFA6] space-y-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-1.5 text-xs font-extrabold text-[#425C31]"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "flask",
+    className: "w-4 h-4 text-[#5E7F47]"
+  }), /*#__PURE__*/React.createElement("span", null, t("crops_ideal_npk", "Fertilizer & Micronutrient Schedule"))), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#252525] leading-relaxed font-medium"
+  }, activeCrop.fertilisers || "Apply balanced NPK fertilizer split across basal and vegetative stages."), activeCrop.micronutrient_advisory && /*#__PURE__*/React.createElement("p", {
+    className: "text-[11px] text-[#3E4F47] pt-1.5 border-t border-[#B8CFA6]/60 leading-relaxed"
+  }, /*#__PURE__*/React.createElement("b", null, "Micronutrient Guide:"), " ", activeCrop.micronutrient_advisory), activeCrop.deficiency_symptoms && /*#__PURE__*/React.createElement("p", {
+    className: "text-[11px] text-[#646E62] leading-relaxed"
+  }, /*#__PURE__*/React.createElement("b", null, "Deficiency Sign:"), " ", activeCrop.deficiency_symptoms)), /*#__PURE__*/React.createElement("div", {
+    className: "p-4 rounded-xl bg-[#FAF0ED]/70 border border-[#E8C4BE] space-y-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-1.5 text-xs font-extrabold text-[#96473A]"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "alert",
+    className: "w-4 h-4 text-[#C98842]"
+  }), /*#__PURE__*/React.createElement("span", null, t("crops_preventive_protocol", "Disease Prevention & Field Protocol"))), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#252525] leading-relaxed font-semibold"
+  }, activeCrop.common_disease), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#3E4F47] leading-relaxed"
+  }, activeCrop.preventive_measure), (activeCrop.custom_heat_alert || activeCrop.custom_flood_alert) && /*#__PURE__*/React.createElement("div", {
+    className: "pt-1.5 border-t border-[#E8C4BE]/70 space-y-1 text-[11px] text-[#646E62]"
+  }, activeCrop.custom_heat_alert && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Heat Impact:"), " ", activeCrop.custom_heat_alert), activeCrop.custom_flood_alert && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Waterlogging Impact:"), " ", activeCrop.custom_flood_alert)))))) : /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-10 text-center text-xs text-[#646E62]"
+  }, "Select a crop from the index to view its agronomic protocol."))));
+}
+
+// =========================================================================
+// 8. KISAN AI ASSISTANT VIEW (Voice Mic Recognition & Audio Speech Playback)
+// =========================================================================
+function AssistantView({
+  parcel,
+  currentUser,
+  lang
+}) {
+  const t = (k, d) => window.t ? window.t(k, d) : d || k;
+  const greetingForUser = () => {
+    const fname = currentUser?.name || "Farmer";
+    if (lang === "hi") return `नमस्ते ${fname}! मैं ${parcel.name} (${parcel.crop}) के लिए आपका AI कृषि विशेषज्ञ हूँ। आज मैं आपकी क्या सहायता कर सकता हूँ?`;
+    if (lang === "pa") return `ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ${fname}! ਮੈਂ ${parcel.name} (${parcel.crop}) ਲਈ ਤੁਹਾਡਾ AI ਖੇਤੀਬਾੜੀ ਮਾਹਰ ਹਾਂ। ਅੱਜ ਮੈਂ ਤੁਹਾਡੀ ਕੀ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ?`;
+    return `Namaste ${fname}! I am your AI agronomist for ${parcel.name}. How can I assist your ${parcel.crop} parcel today?`;
+  };
+  const [messages, setMessages] = useState([{
+    sender: "bot",
+    text: greetingForUser(),
+    time: "Just now"
+  }]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [speakingIndex, setSpeakingIndex] = useState(null);
+  const recognitionRef = useRef(null);
+
+  // Quick prompt chips adapted to farmer's crop & language
+  const cropName = parcel?.crop || "Wheat";
+  const promptChips = lang === "pa" ? [`${cropName} ਵਿੱਚ ਮੁੱਖ ਬਿਮਾਰੀ ਦਾ ਇਲਾਜ?`, `${cropName} ਵਿੱਚ ਚੇਪੇ / ਕੀੜਿਆਂ ਦੀ ਰੋਕਥਾਮ?`, `${cropName} ਲਈ ਸੰਤੁਲਿਤ N-P-K ਖਾਦ ਸ਼ਡਿਊਲ`, "ਜੈਵਿਕ ਨਿੰਮ ਦੇ ਤੇਲ ਦਾ ਘੋਲ ਬਣਾਉਣ ਦੀ ਵਿਧੀ"] : lang === "hi" ? [`${cropName} में प्रमुख रोग का सफल उपचार?`, `${cropName} में कीट प्रबंधन एवं सही मात्रा?`, `${cropName} के लिए संतुलित N-P-K खाद मात्रा`, "जैविक नीम तेल इमल्शन बनाने की विधि"] : [`Optimal spray window for ${cropName}?`, `Top pathology risks for ${cropName}?`, `Balanced N-P-K recommendation for ${cropName}`, "Organic neem oil emulsion preparation"];
+
+  // Voice Input (SpeechRecognition)
+  const handleToggleVoiceInput = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert("Voice speech recognition is not supported in this browser. Please use Chrome or Edge.");
+      return;
+    }
+    if (isListening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+      return;
+    }
+    try {
+      const rec = new SpeechRecognition();
+      rec.continuous = false;
+      rec.interimResults = false;
+      rec.lang = lang === "pa" ? "pa-IN" : lang === "hi" ? "hi-IN" : "en-IN";
+      rec.onstart = () => setIsListening(true);
+      rec.onresult = e => {
+        const text = e.results[0][0].transcript;
+        setInput(text);
+        setIsListening(false);
+      };
+      rec.onerror = () => setIsListening(false);
+      rec.onend = () => setIsListening(false);
+      recognitionRef.current = rec;
+      rec.start();
+    } catch (e) {
+      setIsListening(false);
+    }
+  };
+
+  // Text-to-Speech Playback via free /api/voice/tts with SpeechSynthesis fallback
+  const handleSpeak = (text, index) => {
+    if (speakingIndex === index) {
+      try {
+        if (window.__agroAudio) {
+          window.__agroAudio.pause();
+          window.__agroAudio = null;
+        }
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+      } catch (e) {}
+      setSpeakingIndex(null);
+      return;
+    }
+    setSpeakingIndex(index);
+    speakAgroText(text, lang, () => setSpeakingIndex(null));
+  };
+
+  // Send message with live parcel context
+  const handleSend = async textToSend => {
+    const msg = typeof textToSend === "string" ? textToSend : input;
+    if (!msg.trim()) return;
+    setInput("");
+    setMessages(prev => [...prev, {
+      sender: "user",
+      text: msg,
+      time: "Now"
+    }]);
+    setLoading(true);
+    try {
+      const reply = await window.AgriAPI.sendChat(msg, [], {
+        crop_type: parcel?.crop || "Wheat",
+        crop_stage: parcel?.rawStage || "Vegetative",
+        location: parcel?.block || "India",
+        language: lang || "en"
+      });
+      setMessages(prev => [...prev, {
+        sender: "bot",
+        text: reply,
+        time: "Now"
+      }]);
+    } catch (err) {
+      setMessages(prev => [...prev, {
+        sender: "bot",
+        text: "Unable to reach Kisan AI. Please check server connectivity.",
+        time: "Now"
+      }]);
+    } finally {
+      setLoading(false);
+    }
+  };
+  const hasUserMessages = messages.some(m => m.sender === "user");
+  return /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-6 space-y-4 max-w-3xl mx-auto flex flex-col h-[580px]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between border-b border-[#DCE2D5] pb-3 shrink-0"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-9 h-9 rounded-xl bg-[#5E7F47] text-white flex items-center justify-center font-extrabold text-sm shadow-xs"
+  }, "AI"), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h3", {
+    className: "text-sm font-extrabold text-[#252525]"
+  }, t("kisan_title", "Kisan AI Conversational Agronomist")))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2"
+  }, hasUserMessages && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => setMessages([{
+      sender: "bot",
+      text: greetingForUser(),
+      time: "Just now"
+    }]),
+    className: "text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#F3F5F0] border border-[#DCE2D5] text-[#3E4F47] hover:bg-[#DCE2D5]/50 transition"
+  }, "New Chat"), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] font-bold bg-[#EBF2E4] text-[#425C31] px-2.5 py-0.5 rounded-full border border-[#B8CFA6] flex items-center gap-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-1.5 h-1.5 rounded-full bg-[#88A76E] animate-pulse"
+  }), t("kisan_online", "Online")))), !hasUserMessages ?
+  /*#__PURE__*/
+  /* Centered Starter Composer State (no empty white void) */
+  React.createElement("div", {
+    className: "flex-1 flex flex-col items-center justify-center px-4 text-center space-y-5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "max-w-lg space-y-1.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#EBF2E4] border border-[#B8CFA6] text-[11px] font-bold text-[#425C31]"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "leaf",
+    className: "w-3.5 h-3.5 text-[#5E7F47]"
+  }), /*#__PURE__*/React.createElement("span", null, parcel.name, " • ", parcel.crop)), /*#__PURE__*/React.createElement("p", {
+    className: "text-sm font-bold text-[#252525] leading-relaxed"
+  }, greetingForUser())), /*#__PURE__*/React.createElement(ClickSpark, {
+    block: true,
+    sparkColor: "#5E7F47",
+    sparkRadius: 14,
+    sparkSize: 6
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-xl text-left"
+  }, promptChips.map((chip, idx) => /*#__PURE__*/React.createElement("button", {
+    key: idx,
+    onClick: () => handleSend(chip),
+    className: "p-3 bg-[#F3F5F0] hover:bg-[#EBF2E4] border border-[#DCE2D5] hover:border-[#B8CFA6] rounded-xl text-xs font-semibold text-[#252525] transition flex items-center justify-between gap-2 group"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "line-clamp-2"
+  }, chip), /*#__PURE__*/React.createElement("span", {
+    className: "text-[#5E7F47] font-bold shrink-0 group-hover:translate-x-0.5 transition"
+  }, "→")))))) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap gap-1.5 shrink-0"
+  }, promptChips.map((chip, idx) => /*#__PURE__*/React.createElement("button", {
+    key: idx,
+    onClick: () => handleSend(chip),
+    className: "px-2.5 py-1 bg-[#F3F5F0] hover:bg-[#DCE2D5]/50 border border-[#DCE2D5] rounded-lg text-[11px] font-semibold text-[#3E4F47] transition"
+  }, chip))), /*#__PURE__*/React.createElement("div", {
+    className: "flex-1 overflow-y-auto space-y-3 p-2"
+  }, messages.map((m, idx) => /*#__PURE__*/React.createElement("div", {
+    key: idx,
+    className: `flex agro-fade-row ${m.sender === "user" ? "justify-end" : "justify-start"}`
+  }, /*#__PURE__*/React.createElement("div", {
+    className: `p-3.5 rounded-xl max-w-lg text-xs leading-relaxed space-y-1.5 shadow-xs ${m.sender === "user" ? "bg-[#5E7F47] text-white" : "bg-[#F3F5F0] text-[#252525] border border-[#DCE2D5]"}`
+  }, /*#__PURE__*/React.createElement("p", null, m.text), m.sender === "bot" && /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between pt-1 border-t border-[#DCE2D5]/50 text-[10px] text-[#646E62]"
+  }, /*#__PURE__*/React.createElement("span", null, m.time), /*#__PURE__*/React.createElement("button", {
+    onClick: () => handleSpeak(m.text, idx),
+    className: "hover:text-[#3E4F47] font-bold inline-flex items-center gap-1",
+    title: "Read advice aloud"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: speakingIndex === idx ? "stop" : "volume",
+    className: "w-3 h-3"
+  }), /*#__PURE__*/React.createElement("span", null, speakingIndex === idx ? "Stop" : "Listen")))))), loading && /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2 text-xs text-[#646E62] italic"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-3 h-3 border-2 border-[#3E4F47] border-t-transparent rounded-full animate-spin"
+  }), /*#__PURE__*/React.createElement("span", null, "Agronomist analyzing parcel conditions...")))), /*#__PURE__*/React.createElement("div", {
+    className: "pt-2 border-t border-[#DCE2D5] flex items-center gap-2 shrink-0"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: handleToggleVoiceInput,
+    className: `w-10 h-10 rounded-xl border flex items-center justify-center transition shrink-0 ${isListening ? "bg-[#FAF0ED] text-[#96473A] border-[#E8C4BE] animate-pulse" : "bg-[#F3F5F0] text-[#3E4F47] border border-[#DCE2D5] hover:bg-[#DCE2D5]/50"}`,
+    title: isListening ? "Listening... Click to stop" : "Speak to Kisan AI (Voice input)"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: isListening ? "stop" : "mic",
+    className: "w-4 h-4"
+  })), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    value: input,
+    onChange: e => setInput(e.target.value),
+    onKeyDown: e => e.key === "Enter" && handleSend(),
+    placeholder: isListening ? t("kisan_listening", "Listening... Speak now...") : t("kisan_placeholder", "Ask in Hindi, Punjabi, or English..."),
+    className: "flex-1 bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs p-2.5 text-[#252525] focus:outline-none focus:ring-2 focus:ring-[#88A76E]"
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => handleSend(),
+    disabled: !input.trim() || loading,
+    className: "th-btn-primary text-xs px-4 py-2.5 rounded-xl font-bold disabled:opacity-50"
+  }, t("kisan_send", "Send"))));
+}
+
+// =========================================================================
+// 9. PLATFORM OVERVIEW VIEW
+// =========================================================================
+function OverviewView({
+  onNavigate,
+  lang
+}) {
+  const t = (k, d) => window.t ? window.t(k, d) : d || k;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-8 space-y-6 text-center max-w-4xl mx-auto"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "inline-flex items-center gap-2 bg-[#F3F5F0] border border-[#DCE2D5] text-[#3E4F47] text-xs font-semibold px-3 py-1 rounded-full uppercase"
+  }, t("overview_enterprise", "Enterprise Agritech & Crop Pathology Suite")), /*#__PURE__*/React.createElement("h1", {
+    className: "text-3xl font-extrabold text-[#252525]"
+  }, t("overview_heading", "Pre-Symptomatic Crop Health & Edge Agricultural Intelligence")), /*#__PURE__*/React.createElement("p", {
+    className: "text-sm text-[#646E62] max-w-2xl mx-auto leading-relaxed"
+  }, t("overview_desc", "Predict fungal outbreaks 48 to 72 hours before visible foliar symptoms emerge using first-principles thermodynamic microclimate modeling and 69,600-image multimodal vision AI.")), /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-center gap-3 pt-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => onNavigate("diagnosis"),
+    className: "th-btn-primary text-xs px-6 py-2.5 rounded-xl font-bold"
+  }, t("overview_open_lab", "Open Diagnosis Lab")), /*#__PURE__*/React.createElement("button", {
+    onClick: () => onNavigate("dashboard"),
+    className: "th-btn-secondary text-xs px-6 py-2.5 rounded-xl font-semibold"
+  }, t("overview_launch_cmd", "Launch Command Centre"))));
+}
+
+// =========================================================================
+// 10. FARM PROFILE VIEW
+// =========================================================================
+function ProfileView({
+  parcel,
+  parcels = [],
+  reports,
+  currentUser,
+  onOpenParcelModal,
+  onDeleteParcel,
+  deletingParcelId,
+  onDeleteAccountRequest,
+  onTelemetryUpdated,
+  onToast,
+  lang
+}) {
+  const t = (k, d) => window.t ? window.t(k, d) : d || k;
+  const [soilProfile, setSoilProfile] = useState(null);
+  const user = currentUser || {
+    name: "AGROVISION Farmer",
+    phone: "",
+    role: "Farm Operator",
+    district: parcel?.district || "",
+    state: parcel?.state || "",
+    farm_name: parcel?.name || "Primary Farm"
+  };
+  useEffect(() => {
+    let active = true;
+    window.AgriAPI.getSoilIndicators(parcel?.state || user.state || "", parcel?.district || user.district || "").then(list => {
+      if (active && Array.isArray(list) && list.length > 0) {
+        setSoilProfile(list[0]);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [parcel?.state, parcel?.district]);
+  return /*#__PURE__*/React.createElement("div", {
+    className: "space-y-6 max-w-4xl mx-auto"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-6 space-y-6"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-4 border-b border-[#DCE2D5] pb-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-16 h-16 rounded-2xl bg-[#5E7F47] text-white flex items-center justify-center font-extrabold text-2xl shadow-sm overflow-hidden"
+  }, user.photo_url ? /*#__PURE__*/React.createElement("img", {
+    src: user.photo_url,
+    alt: user.name,
+    referrerPolicy: "no-referrer",
+    className: "w-full h-full object-cover"
+  }) : (user.name || "F").split(" ").map(w => w[0]).join("").slice(0, 2)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
+    className: "text-xl font-extrabold text-[#252525]"
+  }, user.name), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62]"
+  }, user.auth_provider === "google" ? user.email || t("auth_google_verified", "Google Verified") : user.role, parcel?.district || user.district ? ` • ${parcel?.district || user.district}, ${parcel?.state || user.state}` : ""))), /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-bold bg-[#EBF2E4] text-[#425C31] px-3 py-1 rounded-full border border-[#B8CFA6]"
+  }, t("profile_title", "Verified Farm Profile"))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-3 gap-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-4 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#646E62]"
+  }, t("profile_primary_parcel", "Primary Farm Parcel")), /*#__PURE__*/React.createElement("div", {
+    className: "text-base font-extrabold text-[#252525] mt-1"
+  }, parcel.name), /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] text-[#3E4F47] mt-0.5"
+  }, parcel.acreage, " • ", parcel.crop)), /*#__PURE__*/React.createElement("div", {
+    className: "p-4 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#646E62]"
+  }, user.email && !user.phone ? "Google Account" : t("profile_mobile", "Mobile Contact")), /*#__PURE__*/React.createElement("div", {
+    className: "text-base font-extrabold font-mono text-[#252525] mt-1 truncate"
+  }, user.phone ? `+91 ${user.phone}` : user.email || "Not Linked"), /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] text-[#646E62] mt-0.5"
+  }, user.auth_provider === "google" ? t("auth_google_verified", "Google Verified") : t("profile_sms_enabled", "SMS Alerts Enabled"))), /*#__PURE__*/React.createElement("div", {
+    className: "p-4 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#646E62]"
+  }, t("profile_historical_diag", "Historical Diagnostics")), /*#__PURE__*/React.createElement("div", {
+    className: "text-base font-extrabold text-[#252525] mt-1"
+  }, reports ? reports.length : 0, " ", t("profile_scans_completed", "Scans Completed")), /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] text-[#3E4F47] mt-0.5"
+  }, t("profile_audit_verified", "100% Audit Verified")))), /*#__PURE__*/React.createElement("div", {
+    className: "space-y-3 pt-2 border-t border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between"
+  }, /*#__PURE__*/React.createElement("h3", {
+    className: "text-sm font-extrabold text-[#252525]"
+  }, "My Registered Farm Parcels (", parcels.length, ")"), onOpenParcelModal && /*#__PURE__*/React.createElement("button", {
+    onClick: () => onOpenParcelModal("add"),
+    className: "text-xs font-bold px-3 py-1.5 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white transition"
+  }, t("parcel_add_btn", "+ Add Parcel"))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-2 gap-3"
+  }, parcels.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    className: "sm:col-span-2 p-4 bg-[#F3F5F0] rounded-xl border border-dashed border-[#DCE2D5] text-xs text-[#646E62] text-center"
+  }, "No farm parcels registered yet. Use ", /*#__PURE__*/React.createElement("b", null, "+ Add Parcel"), " to add your field.") : parcels.map(p => /*#__PURE__*/React.createElement("div", {
+    key: p.id,
+    className: "p-3.5 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] flex items-center justify-between gap-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "min-w-0"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-extrabold text-[#252525] truncate"
+  }, p.name), /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] text-[#646E62]"
+  }, p.block, " • ", p.crop, " (", p.acreage, ")"), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] text-[#3E4F47] font-mono mt-0.5"
+  }, Number(p.lat).toFixed(4), "°N, ", Number(p.lon).toFixed(4), "°E")), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-1.5 shrink-0"
+  }, onOpenParcelModal && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => onOpenParcelModal("edit", p),
+    className: "px-2.5 py-1 rounded-lg bg-white border border-[#DCE2D5] text-[11px] font-bold text-[#3E4F47] hover:border-[#88A76E] transition"
+  }, "Edit"), onDeleteParcel && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: deletingParcelId === p.id,
+    onClick: () => onDeleteParcel(p),
+    className: "px-2.5 py-1 rounded-lg bg-[#FAF0ED] border border-[#E8C4BE] text-[11px] font-bold text-[#96473A] hover:bg-[#F5DFDA] transition disabled:opacity-40"
+  }, deletingParcelId === p.id ? "..." : t("delete_btn", "Delete"))))))), soilProfile && /*#__PURE__*/React.createElement("div", {
+    className: "p-4 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-extrabold text-[#252525]"
+  }, "Regional Soil & Groundwater Audit (", soilProfile.block, ", ", soilProfile.state, ")"), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] font-bold bg-white px-2 py-0.5 rounded-full border border-[#DCE2D5] text-[#3E4F47]"
+  }, soilProfile.salinity_status)), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", {
+    className: "text-[#646E62]"
+  }, "Texture:"), " ", /*#__PURE__*/React.createElement("b", null, soilProfile.predominant_texture)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", {
+    className: "text-[#646E62]"
+  }, "Water Holding:"), " ", /*#__PURE__*/React.createElement("b", null, soilProfile.water_holding_capacity_pct, "%")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", {
+    className: "text-[#646E62]"
+  }, "EC Salinity:"), " ", /*#__PURE__*/React.createElement("b", null, soilProfile.electrical_conductivity_ds_m, " dS/m")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", {
+    className: "text-[#646E62]"
+  }, "Aquifer Depth:"), " ", /*#__PURE__*/React.createElement("b", null, soilProfile.water_table_depth_m != null ? `${soilProfile.water_table_depth_m} m` : "Tracked"))))), /*#__PURE__*/React.createElement("div", {
+    className: "th-card p-6 border-[#E8C4BE] bg-[#FAF0ED]/40 flex flex-wrap items-center justify-between gap-4"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h3", {
+    className: "text-sm font-extrabold text-[#96473A]"
+  }, t("del_acc_btn", "Delete Account Permanently")), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62] mt-0.5 max-w-xl"
+  }, t("del_acc_warning", "This will permanently erase your farmer profile, all saved farm parcels, diagnostic scan reports, uploaded leaf photos, and SMS logs."))), onDeleteAccountRequest && /*#__PURE__*/React.createElement("button", {
+    onClick: onDeleteAccountRequest,
+    className: "px-4 py-2.5 rounded-xl bg-[#96473A] hover:bg-[#7A382D] text-white text-xs font-extrabold shadow-xs transition"
+  }, t("del_acc_btn", "Delete Account Permanently"))));
+}
+
+// =========================================================================
+// =========================================================================
+// 11. AUTHENTICATION VIEW (Dedicated Standalone Portal with Language Support)
+// =========================================================================
+function AuthView({
+  currentUser,
+  onLogin,
+  onLogout,
+  onNavigate,
+  lang,
+  onSetLang
+}) {
+  const t = (k, d) => window.t ? window.t(k, d) : d || k;
+  const [mode, setMode] = useState("login");
+  const [loginMethod, setLoginMethod] = useState("pin"); // "pin" | "otp"
+  const [phone, setPhone] = useState("");
+  const [pin, setPin] = useState("");
+  const [showPin, setShowPin] = useState(false);
+  const [newPin, setNewPin] = useState("");
+  const [signupPin, setSignupPin] = useState("");
+  const [signupConfirmPin, setSignupConfirmPin] = useState("");
+  const [otp, setOtp] = useState("");
+  const [challengeId, setChallengeId] = useState("");
+  const [otpMessage, setOtpMessage] = useState("");
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [name, setName] = useState("");
+  const [farmName, setFarmName] = useState("");
+  const [state, setState] = useState("Punjab");
+  const [district, setDistrict] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = setTimeout(() => setOtpCooldown(c => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [otpCooldown]);
+  const resetAuthChallenges = () => {
+    setError("");
+    setOtp("");
+    setChallengeId("");
+    setOtpMessage("");
+    setOtpCooldown(0);
+  };
+  const handlePhoneInput = val => {
+    const cleaned = val.replace(/\D/g, "").slice(0, 10);
+    setPhone(cleaned);
+    if (challengeId) {
+      setChallengeId("");
+      setOtp("");
+      setOtpMessage("");
+    }
+    if (error) setError("");
+  };
+  const handleSendOtp = async (purpose = "login") => {
+    if (!phone || phone.length < 10) {
+      setError(lang === "hi" ? "कृपया 10 अंकों का वैध मोबाइल नंबर दर्ज करें।" : lang === "pa" ? "ਕਿਰਪਾ ਕਰਕੇ 10 ਅੰਕਾਂ ਦਾ ਵੈਧ ਮੋਬਾਈਲ ਨੰਬਰ ਦਰਜ ਕਰੋ।" : "Please provide a valid 10-digit mobile number.");
+      return false;
+    }
+    setError("");
+    setOtpMessage("");
+    setOtpLoading(true);
+    try {
+      const res = await window.AgriAPI.sendPhoneOtp(phone, purpose);
+      setChallengeId(res.challenge_id || "");
+      setOtpMessage(res.message || (lang === "hi" ? "आपके WhatsApp पर 6 अंकों का सत्यापन OTP भेजा गया है।" : lang === "pa" ? "ਤੁਹਾਡੇ WhatsApp 'ਤੇ 6 ਅੰਕਾਂ ਦਾ ਪੁਸ਼ਟੀਕਰਨ OTP ਭੇਜਿਆ ਗਿਆ ਹੈ।" : "6-digit verification OTP sent to your WhatsApp."));
+      setOtpCooldown(30);
+      return true;
+    } catch (err) {
+      setError(err?.message || "Unable to send WhatsApp verification OTP.");
+      return false;
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+  const handleGoogleLogin = async () => {
+    if (!window.AgroFirebaseAuth || !window.AgroFirebaseAuth.isReady) {
+      setError(lang === "hi" ? "Firebase अभी लोड हो रहा है, कृपया एक क्षण में पुनः प्रयास करें।" : lang === "pa" ? "Firebase ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ, ਕਿਰਪਾ ਕਰਕੇ ਕੁਝ ਸਕਿੰਟਾਂ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।" : "Firebase Google Sign-In is still initializing. Please try again in a moment.");
+      return;
+    }
+    setError("");
+    setGoogleLoading(true);
+    try {
+      const fbUser = await window.AgroFirebaseAuth.signInWithGoogle();
+      let backendUser = null;
+      if (window.AgriAPI && typeof window.AgriAPI.googleLogin === "function") {
+        backendUser = await window.AgriAPI.googleLogin(fbUser.idToken, lang || "en", fbUser);
+      }
+      const loggedUser = {
+        farmer_id: backendUser && backendUser.farmer_id || fbUser.uid,
+        firebase_uid: fbUser.uid,
+        auth_token: backendUser && backendUser.auth_token || null,
+        name: backendUser && backendUser.name || fbUser.displayName,
+        email: backendUser && backendUser.email || fbUser.email,
+        photo_url: backendUser && backendUser.photo_url || fbUser.photoURL,
+        phone: backendUser && backendUser.phone || "",
+        auth_provider: "google",
+        has_pin: Boolean(backendUser && backendUser.has_pin),
+        onboarded: Boolean(backendUser && backendUser.onboarded),
+        farm_id: backendUser && backendUser.farm_id || null,
+        role: lang === "hi" ? "Google सत्यापित किसान" : lang === "pa" ? "Google ਪ੍ਰਮਾਣਿਤ ਕਿਸਾਨ" : "Google Verified Farmer",
+        district: backendUser && backendUser.district || "",
+        state: backendUser && backendUser.state || "",
+        farm_name: backendUser && backendUser.farm_name || ""
+      };
+      onLogin(loggedUser);
+      onNavigate("dashboard");
+    } catch (err) {
+      if (err && err.code === "auth/popup-closed-by-user") {
+        setError(lang === "hi" ? "Google साइन-इन पॉपअप बंद हो गया था।" : lang === "pa" ? "Google ਸਾਈਨ-ਇਨ ਪੌਪਅੱਪ ਬੰਦ ਹੋ ਗਿਆ ਸੀ।" : "Google Sign-In popup was closed before completing login.");
+      } else if (err && err.code === "auth/unauthorized-domain") {
+        const hostUrl = `${window.location.protocol}//localhost:${window.location.port || "3000"}`;
+        setError(lang === "hi" ? `कृपया Google लॉगिन के लिए ${hostUrl} खोलें या Firebase Console में डोमेन जोड़ें।` : lang === "pa" ? `Google ਲੌਗਇਨ ਲਈ ${hostUrl} ਖੋਲ੍ਹੋ ਜਾਂ Firebase Console ਵਿੱਚ ਡੋਮੇਨ ਸ਼ਾਮਲ ਕਰੋ।` : `This host (${window.location.hostname}) is not authorized in Firebase Console yet. Open ${hostUrl} to sign in with Google.`);
+      } else {
+        setError(err?.message || "Google Sign-In failed. Please try again.");
+      }
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+  const handleLogin = async (e, demoShortcut = false) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const targetPhone = demoShortcut ? "9876543210" : phone;
+    if (!targetPhone || targetPhone.length < 10) {
+      setError(lang === "hi" ? "कृपया 10 अंकों का वैध मोबाइल नंबर दर्ज करें।" : lang === "pa" ? "ਕਿਰਪਾ ਕਰਕੇ 10 ਅੰਕਾਂ ਦਾ ਵੈਧ ਮੋਬਾਈਲ ਨੰਬਰ ਦਰਜ ਕਰੋ।" : "Please provide a valid 10-digit mobile number.");
+      return;
+    }
+    let payload;
+    if (demoShortcut) {
+      payload = {
+        phone: "9876543210",
+        demo_login: true
+      };
+    } else if (loginMethod === "otp") {
+      if (!challengeId) {
+        await handleSendOtp("login");
+        return;
+      }
+      if (!otp || otp.trim().length < 4) {
+        setError(lang === "hi" ? "कृपया WhatsApp पर प्राप्त 6 अंकों का OTP दर्ज करें।" : lang === "pa" ? "ਕਿਰਪਾ ਕਰਕੇ WhatsApp 'ਤੇ ਪ੍ਰਾਪਤ 6 ਅੰਕਾਂ ਦਾ OTP ਦਰਜ ਕਰੋ।" : "Please enter the 6-digit OTP sent to your WhatsApp.");
+        return;
+      }
+      if (newPin.trim() && newPin.trim().length < 4) {
+        setError(lang === "hi" ? "नया सुरक्षा PIN कम से कम 4 अक्षरों का होना चाहिए।" : lang === "pa" ? "ਨਵਾਂ ਸੁਰੱਖਿਆ PIN ਘੱਟੋ-ਘੱਟ 4 ਅੱਖਰਾਂ ਦਾ ਹੋਣਾ ਚਾਹੀਦਾ ਹੈ।" : "New Security PIN must be at least 4 characters.");
+        return;
+      }
+      payload = {
+        phone: targetPhone,
+        otp: otp.trim(),
+        challenge_id: challengeId,
+        new_pin: newPin.trim() || undefined
+      };
+    } else {
+      if (!pin || pin.trim().length < 4) {
+        setError(lang === "hi" ? "खाता सुरक्षित करने के लिए कृपया अपना सुरक्षा PIN दर्ज करें या WhatsApp OTP से सत्यापित करें।" : lang === "pa" ? "ਖਾਤੇ ਦੀ ਸੁਰੱਖਿਆ ਲਈ ਆਪਣਾ ਸੁਰੱਖਿਆ PIN ਦਰਜ ਕਰੋ ਜਾਂ WhatsApp OTP ਨਾਲ ਪ੍ਰਮਾਣਿਤ ਕਰੋ।" : "Please enter your Security PIN (min 4 chars) or switch to WhatsApp OTP.");
+        return;
+      }
+      payload = {
+        phone: targetPhone,
+        pin: pin.trim()
+      };
+    }
+    setError("");
+    setLoading(true);
+    try {
+      const res = await window.AgriAPI.login(payload);
+      const isDemo = res.phone === "9876543210";
+      const loggedUser = {
+        farmer_id: res.farmer_id,
+        auth_token: res.auth_token || null,
+        name: res.name || (isDemo ? "Ramesh Kumar Patel" : "AGROVISION Farmer"),
+        phone: res.phone || targetPhone,
+        auth_provider: res.auth_provider || "phone",
+        has_pin: Boolean(res.has_pin),
+        onboarded: Boolean(res.onboarded),
+        farm_id: res.farm_id || null,
+        role: isDemo ? "Lead Agronomist" : "Farm Owner",
+        district: res.district || "",
+        state: res.state || "",
+        farm_name: res.farm_name || ""
+      };
+      onLogin(loggedUser);
+      onNavigate("dashboard");
+    } catch (err) {
+      const msg = err?.message || "Authentication failed. Please check your credentials.";
+      setError(msg);
+      if (!demoShortcut && loginMethod === "pin" && /does not have a Security PIN|locked|WhatsApp OTP/i.test(msg)) {
+        setLoginMethod("otp");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+  const handleSignup = async e => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!phone || phone.length < 10 || !name.trim()) {
+      setError(lang === "hi" ? "कृपया अपना नाम और 10 अंकों का मोबाइल नंबर भरें।" : lang === "pa" ? "ਕਿਰਪਾ ਕਰਕੇ ਆਪਣਾ ਨਾਮ ਅਤੇ 10 ਅੰਕਾਂ ਦਾ ਮੋਬਾਈਲ ਨੰਬਰ ਭਰੋ।" : "Please fill your full name and valid 10-digit mobile number.");
+      return;
+    }
+    if (!signupPin || signupPin.trim().length < 4) {
+      setError(lang === "hi" ? "कम से कम 4 अक्षरों/अंकों का सुरक्षा PIN बनाएं।" : lang === "pa" ? "ਘੱਟੋ-ਘੱਟ 4 ਅੱਖਰਾਂ/ਅੰਕਾਂ ਦਾ ਸੁਰੱਖਿਆ PIN ਬਣਾਓ।" : "Please create a Security PIN / Password (at least 4 characters).");
+      return;
+    }
+    if (signupPin.trim() !== signupConfirmPin.trim()) {
+      setError(lang === "hi" ? "दोनों सुरक्षा PIN मेल नहीं खाते।" : lang === "pa" ? "ਦੋਵੇਂ ਸੁਰੱਖਿਆ PIN ਮੇਲ ਨਹੀਂ ਖਾਂਦੇ।" : "Security PIN and Confirm PIN do not match.");
+      return;
+    }
+    if (!challengeId) {
+      await handleSendOtp("signup");
+      return;
+    }
+    if (!otp || otp.trim().length < 4) {
+      setError(lang === "hi" ? "मोबाइल नंबर सत्यापित करने के लिए WhatsApp पर भेजा गया 6 अंकों का OTP दर्ज करें।" : lang === "pa" ? "ਮੋਬਾਈਲ ਨੰਬਰ ਦੀ ਪੁਸ਼ਟੀ ਕਰਨ ਲਈ WhatsApp 'ਤੇ ਭੇਜਿਆ 6 ਅੰਕਾਂ ਦਾ OTP ਦਰਜ ਕਰੋ।" : "Please enter the 6-digit WhatsApp OTP sent to verify ownership of this mobile number.");
+      return;
+    }
+    setError("");
+    setLoading(true);
+    try {
+      const res = await window.AgriAPI.signup({
+        phone,
+        name: name.trim(),
+        pin: signupPin.trim(),
+        otp: otp.trim(),
+        challenge_id: challengeId,
+        farm_name: farmName.trim() || `${name.trim()}'s Farm`,
+        state: state || "Punjab",
+        district: district.trim() || "Ludhiana",
+        preferred_language: lang || "en"
+      });
+      const registeredUser = {
+        farmer_id: res.farmer_id,
+        auth_token: res.auth_token || null,
+        name: res.name || name.trim(),
+        phone: res.phone || phone,
+        auth_provider: res.auth_provider || "phone",
+        has_pin: true,
+        onboarded: Boolean(res.onboarded),
+        farm_id: res.farm_id || null,
+        role: "Farm Owner & Operator",
+        district: res.district || district,
+        state: res.state || state,
+        farm_name: res.farm_name || farmName || `${name.trim()}'s Farm`
+      };
+      onLogin(registeredUser);
+      onNavigate("dashboard");
+    } catch (err) {
+      setError(err?.message || "Registration verification failed. Please check your OTP and details.");
+    } finally {
+      setLoading(false);
+    }
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    className: "min-h-screen bg-[#F8F7F5] flex flex-col font-sans select-none"
+  }, /*#__PURE__*/React.createElement("header", {
+    className: "w-full bg-white/90 backdrop-blur-md border-b border-[#DCE2D5] px-6 py-3 flex items-center justify-between shadow-xs sticky top-0 z-50"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-10 h-10 rounded-xl bg-[#14281F] flex items-center justify-center overflow-hidden shadow-xs border border-[#28402D] p-1"
+  }, /*#__PURE__*/React.createElement("img", {
+    src: "images/agrovision_logo.jpg",
+    alt: "AGROVISION Logo",
+    className: "w-full h-full object-contain"
+  })), /*#__PURE__*/React.createElement("span", {
+    className: "text-xl font-extrabold tracking-tight text-[#252525] font-sans"
+  }, "AGROVISION")), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center bg-[#EBF2E4] p-1 rounded-xl border border-[#B8CFA6]/70 shadow-xs"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "px-1.5 text-[#5E7F47] hidden sm:inline-flex items-center"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "globe",
+    className: "w-3.5 h-3.5"
+  })), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => onSetLang && onSetLang("en"),
+    className: `px-3 py-1 rounded-lg text-xs font-bold transition ${lang === "en" ? "bg-[#5E7F47] text-white shadow-xs font-extrabold" : "text-[#3E4F47] hover:text-[#252525] hover:bg-white/70"}`,
+    title: "Switch to English"
+  }, "English"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => onSetLang && onSetLang("hi"),
+    className: `px-3 py-1 rounded-lg text-xs font-bold transition ${lang === "hi" ? "bg-[#5E7F47] text-white shadow-xs font-extrabold" : "text-[#3E4F47] hover:text-[#252525] hover:bg-white/70"}`,
+    title: "हिन्दी में बदलें"
+  }, "हिन्दी"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => onSetLang && onSetLang("pa"),
+    className: `px-3 py-1 rounded-lg text-xs font-bold transition ${lang === "pa" ? "bg-[#5E7F47] text-white shadow-xs font-extrabold" : "text-[#3E4F47] hover:text-[#252525] hover:bg-white/70"}`,
+    title: "ਪੰਜਾਬੀ ਵਿੱਚ ਬਦਲੋ"
+  }, "ਪੰਜਾਬੀ")), currentUser && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => onNavigate("dashboard"),
+    className: "px-3.5 py-1.5 rounded-xl bg-white border border-[#DCE2D5] text-[#3E4F47] hover:text-[#252525] hover:bg-[#F3F5F0] text-xs font-bold transition flex items-center gap-1.5 shadow-xs"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "arrowLeft",
+    className: "w-3.5 h-3.5"
+  }), /*#__PURE__*/React.createElement("span", null, lang === "hi" ? "डैशबोर्ड पर वापस जाएं" : lang === "pa" ? "ਡੈਸ਼ਬੋਰਡ 'ਤੇ ਵਾਪਸ ਜਾਓ" : "Back to Dashboard")))), /*#__PURE__*/React.createElement("div", {
+    className: "flex-1 flex items-center justify-center p-6 sm:p-10"
+  }, /*#__PURE__*/React.createElement(SpotlightCard, {
+    theme: "light",
+    spotlightColor: "#5E7F47",
+    intensity: 0.09,
+    borderGlow: 0.35,
+    proximity: 90,
+    className: "w-full max-w-md",
+    style: {
+      borderRadius: "1.5rem",
+      padding: "2rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "space-y-6"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-center space-y-2 border-b border-[#DCE2D5] pb-5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-16 h-16 rounded-2xl bg-[#14281F] flex items-center justify-center mx-auto shadow-sm border border-[#28402D] overflow-hidden p-1.5"
+  }, /*#__PURE__*/React.createElement("img", {
+    src: "images/agrovision_logo.jpg",
+    alt: "AGROVISION Logo",
+    className: "w-full h-full object-contain"
+  })), /*#__PURE__*/React.createElement("h2", {
+    className: "text-xl font-extrabold text-[#252525] tracking-tight flex justify-center"
+  }, /*#__PURE__*/React.createElement(BlurText, {
+    text: t("auth_title", "AGROVISION Farmer Portal"),
+    delay: 40,
+    duration: 340
+  })), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62] max-w-xs mx-auto leading-relaxed"
+  }, t("auth_subtitle", "Access localized field telemetry, diagnostic history, and advisory SMS alerts."))), /*#__PURE__*/React.createElement("div", {
+    className: "flex bg-[#F3F5F0] p-1.5 rounded-2xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => {
+      setMode("login");
+      resetAuthChallenges();
+    },
+    className: `flex-1 py-2 rounded-xl text-xs font-bold transition ${mode === "login" ? "bg-white text-[#252525] shadow-xs font-extrabold" : "text-[#646E62] hover:text-[#252525]"}`
+  }, t("auth_tab_login", "Sign In")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => {
+      setMode("signup");
+      resetAuthChallenges();
+    },
+    className: `flex-1 py-2 rounded-xl text-xs font-bold transition ${mode === "signup" ? "bg-white text-[#252525] shadow-xs font-extrabold" : "text-[#646E62] hover:text-[#252525]"}`
+  }, t("auth_tab_signup", "Register Farm"))), error && /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-[#FAF0ED] text-[#96473A] border border-[#E8C4BE] rounded-xl text-xs font-semibold flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "alert",
+    className: "w-4 h-4 shrink-0"
+  }), /*#__PURE__*/React.createElement("span", null, error)), otpMessage && !error && /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-[#EBF2E4] text-[#3E4F47] border border-[#B8CFA6] rounded-xl text-xs font-semibold flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "check",
+    className: "w-4 h-4 shrink-0 text-[#5E7F47]"
+  }), /*#__PURE__*/React.createElement("span", null, otpMessage)), /*#__PURE__*/React.createElement("div", {
+    className: "space-y-3"
+  }, /*#__PURE__*/React.createElement(ClickSpark, {
+    block: true,
+    sparkColor: "#5E7F47",
+    sparkRadius: 14,
+    sparkSize: 6
+  }, /*#__PURE__*/React.createElement(Magnet, {
+    block: true,
+    padding: 22,
+    magnetStrength: 9
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: handleGoogleLogin,
+    disabled: googleLoading || loading,
+    className: "w-full py-2.5 px-4 bg-white hover:bg-[#F3F5F0] text-[#252525] border border-[#DCE2D5] rounded-xl text-xs font-extrabold shadow-xs transition disabled:opacity-50 flex items-center justify-center gap-2.5"
+  }, /*#__PURE__*/React.createElement("svg", {
+    className: "w-4 h-4 shrink-0",
+    viewBox: "0 0 24 24",
+    "aria-hidden": "true"
+  }, /*#__PURE__*/React.createElement("path", {
+    fill: "#4285F4",
+    d: "M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+  }), /*#__PURE__*/React.createElement("path", {
+    fill: "#34A853",
+    d: "M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+  }), /*#__PURE__*/React.createElement("path", {
+    fill: "#FBBC05",
+    d: "M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+  }), /*#__PURE__*/React.createElement("path", {
+    fill: "#EA4335",
+    d: "M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+  })), /*#__PURE__*/React.createElement("span", null, googleLoading ? t("auth_google_loading", "Connecting with Google...") : t("auth_google_btn", "Continue with Google"))))), /*#__PURE__*/React.createElement("div", {
+    className: "relative flex items-center py-0.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex-grow border-t border-[#DCE2D5]"
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "shrink mx-3 text-[10px] font-bold uppercase tracking-wider text-[#646E62]"
+  }, t("auth_or_divider", "or continue with mobile")), /*#__PURE__*/React.createElement("div", {
+    className: "flex-grow border-t border-[#DCE2D5]"
+  }))), mode === "login" ? /*#__PURE__*/React.createElement("form", {
+    onSubmit: e => handleLogin(e, false),
+    className: "space-y-4"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1.5"
+  }, t("auth_phone", "Mobile Phone Number")), /*#__PURE__*/React.createElement("div", {
+    className: "relative"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "absolute left-3.5 top-2.5 text-xs font-extrabold text-[#646E62] border-r border-[#DCE2D5] pr-2.5"
+  }, "+91"), /*#__PURE__*/React.createElement("input", {
+    type: "tel",
+    maxLength: "10",
+    value: phone,
+    onChange: e => handlePhoneInput(e.target.value),
+    placeholder: "9382657200",
+    className: "w-full pl-16 pr-4 py-2.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs font-mono font-bold text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none"
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between gap-2 bg-[#F3F5F0] p-1 rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => {
+      setLoginMethod("pin");
+      setError("");
+    },
+    className: `flex-1 py-1.5 rounded-lg text-[11px] font-bold transition ${loginMethod === "pin" ? "bg-white text-[#252525] shadow-xs" : "text-[#646E62] hover:text-[#252525]"}`
+  }, lang === "hi" ? "सुरक्षा PIN से लॉगिन" : lang === "pa" ? "ਸੁਰੱਖਿਆ PIN ਨਾਲ ਲੌਗਇਨ" : "Verify with Security PIN"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => {
+      setLoginMethod("otp");
+      setError("");
+    },
+    className: `flex-1 py-1.5 rounded-lg text-[11px] font-bold transition ${loginMethod === "otp" ? "bg-white text-[#252525] shadow-xs" : "text-[#646E62] hover:text-[#252525]"}`
+  }, lang === "hi" ? "WhatsApp OTP से सत्यापित करें" : lang === "pa" ? "WhatsApp OTP ਨਾਲ ਪੁਸ਼ਟੀ ਕਰੋ" : "Verify via WhatsApp OTP")), loginMethod === "pin" ? /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between mb-1.5"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47]"
+  }, lang === "hi" ? "सुरक्षा PIN / पासवर्ड" : lang === "pa" ? "ਸੁਰੱਖਿਆ PIN / ਪਾਸਵਰਡ" : "Security PIN / Password"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => {
+      setLoginMethod("otp");
+      setError("");
+    },
+    className: "text-[11px] font-bold text-[#5E7F47] hover:underline"
+  }, lang === "hi" ? "PIN भूल गए? OTP भेजें" : lang === "pa" ? "PIN ਭੁੱਲ ਗਏ? OTP ਭੇਜੋ" : "Forgot PIN? Use WhatsApp OTP")), /*#__PURE__*/React.createElement("div", {
+    className: "relative"
+  }, /*#__PURE__*/React.createElement("input", {
+    type: showPin ? "text" : "password",
+    maxLength: "32",
+    value: pin,
+    onChange: e => {
+      setPin(e.target.value);
+      if (error) setError("");
+    },
+    placeholder: lang === "hi" ? "अपना सुरक्षा PIN दर्ज करें" : lang === "pa" ? "ਆਪਣਾ ਸੁਰੱਖਿਆ PIN ਦਰਜ ਕਰੋ" : "Enter your 4+ char PIN",
+    className: "w-full pr-16 pl-4 py-2.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs font-mono font-bold text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none"
+  }), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => setShowPin(v => !v),
+    className: "absolute right-3 top-2.5 text-[11px] font-bold text-[#646E62] hover:text-[#252525]"
+  }, showPin ? lang === "hi" ? "छिपाएं" : lang === "pa" ? "ਲੁਕਾਓ" : "Hide" : lang === "hi" ? "दिखाएं" : lang === "pa" ? "ਦਿਖਾਓ" : "Show"))) : /*#__PURE__*/React.createElement("div", {
+    className: "space-y-3 bg-[#F8FAF6] p-3 rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between gap-2"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-bold text-[#3E4F47]"
+  }, lang === "hi" ? "WhatsApp सत्यापन कोड" : lang === "pa" ? "WhatsApp ਪੁਸ਼ਟੀਕਰਨ ਕੋਡ" : "WhatsApp Verification Code"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => handleSendOtp("login"),
+    disabled: otpLoading || otpCooldown > 0 || phone.length < 10,
+    className: "px-3 py-1 rounded-lg bg-[#5E7F47] text-white text-[11px] font-bold disabled:opacity-50"
+  }, otpLoading ? lang === "hi" ? "भेजा जा रहा है..." : lang === "pa" ? "ਭੇਜਿਆ ਜਾ ਰਿਹਾ ਹੈ..." : "Sending..." : otpCooldown > 0 ? `${otpCooldown}s` : challengeId ? lang === "hi" ? "OTP पुनः भेजें" : lang === "pa" ? "OTP ਦੁਬਾਰਾ ਭੇਜੋ" : "Resend OTP" : lang === "hi" ? "OTP भेजें" : lang === "pa" ? "OTP ਭੇਜੋ" : "Send WhatsApp OTP")), challengeId && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    inputMode: "numeric",
+    maxLength: "6",
+    value: otp,
+    onChange: e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6)),
+    placeholder: lang === "hi" ? "6 अंकों का WhatsApp OTP दर्ज करें" : lang === "pa" ? "6 ਅੰਕਾਂ ਦਾ WhatsApp OTP ਦਰਜ ਕਰੋ" : "Enter 6-digit WhatsApp OTP",
+    className: "w-full px-3.5 py-2 bg-white border border-[#DCE2D5] rounded-xl text-xs font-mono font-bold tracking-widest text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none"
+  }), /*#__PURE__*/React.createElement("input", {
+    type: "password",
+    maxLength: "32",
+    value: newPin,
+    onChange: e => setNewPin(e.target.value),
+    placeholder: lang === "hi" ? "वैकल्पिक: नया सुरक्षा PIN सेट करें (4+ अक्षर)" : lang === "pa" ? "ਵਿਕਲਪਿਕ: ਨਵਾਂ ਸੁਰੱਖਿਆ PIN ਸੈੱਟ ਕਰੋ (4+ ਅੱਖਰ)" : "Optional: Set/Update Security PIN (4+ chars)",
+    className: "w-full px-3.5 py-2 bg-white border border-[#DCE2D5] rounded-xl text-xs font-mono text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none"
+  }))), /*#__PURE__*/React.createElement(ClickSpark, {
+    block: true,
+    sparkColor: "#FFFFFF",
+    sparkRadius: 16,
+    sparkSize: 7
+  }, /*#__PURE__*/React.createElement(Magnet, {
+    block: true,
+    padding: 22,
+    magnetStrength: 9
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "submit",
+    disabled: loading || otpLoading,
+    className: "w-full py-3 bg-[#5E7F47] hover:bg-[#486635] text-white rounded-xl text-xs font-extrabold shadow-xs transition disabled:opacity-50 flex items-center justify-center gap-2"
+  }, loading ? /*#__PURE__*/React.createElement("span", null, lang === "hi" ? "सत्यापित हो रहा है..." : lang === "pa" ? "ਪ੍ਰਮਾਣਿਤ ਹੋ ਰਿਹਾ ਹੈ..." : "Verifying Identity...") : loginMethod === "otp" && !challengeId ? /*#__PURE__*/React.createElement("span", null, lang === "hi" ? "WhatsApp सत्यापन OTP भेजें" : lang === "pa" ? "WhatsApp ਪੁਸ਼ਟੀਕਰਨ OTP ਭੇਜੋ" : "Send WhatsApp Verification OTP") : loginMethod === "otp" ? /*#__PURE__*/React.createElement("span", null, lang === "hi" ? "OTP सत्यापित करें और साइन इन करें" : lang === "pa" ? "OTP ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ ਅਤੇ ਸਾਈਨ ਇਨ ਕਰੋ" : "Verify OTP & Sign In") : /*#__PURE__*/React.createElement("span", null, lang === "hi" ? "PIN सत्यापित करें और साइन इन करें" : lang === "pa" ? "PIN ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ ਅਤੇ ਸਾਈਨ ਇਨ ਕਰੋ" : "Verify PIN & Sign In")))), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => handleLogin(null, true),
+    disabled: loading,
+    className: "w-full py-2.5 bg-[#F3F5F0] hover:bg-[#DCE2D5]/60 text-[#3E4F47] border border-[#DCE2D5] rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "leaf",
+    className: "w-3.5 h-3.5 text-[#5E7F47]"
+  }), /*#__PURE__*/React.createElement("span", null, lang === "hi" ? "1-क्लिक डेमो क्रेडेंशियल (रमेश पटेल)" : lang === "pa" ? "1-ਕਲਿੱਕ ਡੈਮੋ ਖਾਤਾ (ਰਮੇਸ਼ ਪਟੇਲ)" : "1-Click Demo Credentials (Ramesh Patel)"))) : /*#__PURE__*/React.createElement("form", {
+    onSubmit: handleSignup,
+    className: "space-y-3.5"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("auth_name", "Full Name")), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    value: name,
+    onChange: e => setName(e.target.value),
+    placeholder: "Ramesh Patel",
+    className: "w-full p-2.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none",
+    required: true
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("auth_phone", "Mobile Phone Number")), /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "relative flex-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "absolute left-3 top-2.5 text-xs font-extrabold text-[#646E62] border-r border-[#DCE2D5] pr-2"
+  }, "+91"), /*#__PURE__*/React.createElement("input", {
+    type: "tel",
+    maxLength: "10",
+    value: phone,
+    onChange: e => handlePhoneInput(e.target.value),
+    placeholder: "9382657200",
+    className: "w-full pl-14 pr-3 py-2.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs font-mono font-bold text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none",
+    required: true
+  })), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => handleSendOtp("signup"),
+    disabled: otpLoading || otpCooldown > 0 || phone.length < 10,
+    className: "px-3 py-2 rounded-xl bg-[#3E4F47] hover:bg-[#2E3C35] text-white text-[11px] font-bold whitespace-nowrap disabled:opacity-50"
+  }, otpLoading ? "..." : otpCooldown > 0 ? `${otpCooldown}s` : challengeId ? lang === "hi" ? "पुनः भेजें" : lang === "pa" ? "ਦੁਬਾਰਾ ਭੇਜੋ" : "Resend" : lang === "hi" ? "OTP भेजें" : lang === "pa" ? "OTP ਭੇਜੋ" : "Send OTP"))), challengeId && /*#__PURE__*/React.createElement("div", {
+    className: "bg-[#F8FAF6] p-3 rounded-xl border border-[#B8CFA6]"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "block text-[11px] font-bold text-[#3E4F47] mb-1"
+  }, lang === "hi" ? "WhatsApp सत्यापन OTP (6 अंक)" : lang === "pa" ? "WhatsApp ਪੁਸ਼ਟੀਕਰਨ OTP (6 ਅੰਕ)" : "WhatsApp Verification OTP (6 digits)"), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    inputMode: "numeric",
+    maxLength: "6",
+    value: otp,
+    onChange: e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6)),
+    placeholder: "123456",
+    className: "w-full p-2.5 bg-white border border-[#DCE2D5] rounded-xl text-xs font-mono font-bold tracking-widest text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none",
+    required: true
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-2 gap-2"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, lang === "hi" ? "सुरक्षा PIN बनाएं" : lang === "pa" ? "ਸੁਰੱਖਿਆ PIN ਬਣਾਓ" : "Create Security PIN"), /*#__PURE__*/React.createElement("input", {
+    type: "password",
+    maxLength: "32",
+    value: signupPin,
+    onChange: e => setSignupPin(e.target.value),
+    placeholder: "4+ chars",
+    className: "w-full p-2.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs font-mono text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none",
+    required: true
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, lang === "hi" ? "PIN की पुष्टि करें" : lang === "pa" ? "PIN ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ" : "Confirm PIN"), /*#__PURE__*/React.createElement("input", {
+    type: "password",
+    maxLength: "32",
+    value: signupConfirmPin,
+    onChange: e => setSignupConfirmPin(e.target.value),
+    placeholder: "Re-enter PIN",
+    className: "w-full p-2.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs font-mono text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none",
+    required: true
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-2 gap-2"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("auth_state", "State")), /*#__PURE__*/React.createElement("select", {
+    value: state,
+    onChange: e => setState(e.target.value),
+    className: "w-full p-2.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs text-[#252525] focus:ring-2 focus:ring-[#88A76E]"
+  }, /*#__PURE__*/React.createElement("option", {
+    value: "West Bengal"
+  }, "West Bengal"), /*#__PURE__*/React.createElement("option", {
+    value: "Punjab"
+  }, "Punjab"), /*#__PURE__*/React.createElement("option", {
+    value: "Madhya Pradesh"
+  }, "Madhya Pradesh"), /*#__PURE__*/React.createElement("option", {
+    value: "Maharashtra"
+  }, "Maharashtra"), /*#__PURE__*/React.createElement("option", {
+    value: "Haryana"
+  }, "Haryana"), /*#__PURE__*/React.createElement("option", {
+    value: "Uttar Pradesh"
+  }, "Uttar Pradesh"), /*#__PURE__*/React.createElement("option", {
+    value: "Rajasthan"
+  }, "Rajasthan"), /*#__PURE__*/React.createElement("option", {
+    value: "Gujarat"
+  }, "Gujarat"))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("auth_district", "District")), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    value: district,
+    onChange: e => setDistrict(e.target.value),
+    placeholder: "Bardhaman",
+    className: "w-full p-2.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs text-[#252525] focus:ring-2 focus:ring-[#88A76E]"
+  }))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("auth_farm_name", "Farm Name / Village")), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    value: farmName,
+    onChange: e => setFarmName(e.target.value),
+    placeholder: "Bardhaman North Farm",
+    className: "w-full p-2.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs text-[#252525] focus:ring-2 focus:ring-[#88A76E]"
+  })), /*#__PURE__*/React.createElement(ClickSpark, {
+    block: true,
+    sparkColor: "#FFFFFF",
+    sparkRadius: 16,
+    sparkSize: 7
+  }, /*#__PURE__*/React.createElement(Magnet, {
+    block: true,
+    padding: 22,
+    magnetStrength: 9
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "submit",
+    disabled: loading || otpLoading,
+    className: "w-full py-3 bg-[#5E7F47] hover:bg-[#486635] text-white rounded-xl text-xs font-extrabold shadow-xs transition mt-2 disabled:opacity-50"
+  }, loading ? /*#__PURE__*/React.createElement("span", null, lang === "hi" ? "पंजीकरण हो रहा है..." : lang === "pa" ? "ਰਜਿਸਟ੍ਰੇਸ਼ਨ ਹੋ ਰਿਹਾ ਹੈ..." : "Verifying & Registering...") : !challengeId ? /*#__PURE__*/React.createElement("span", null, lang === "hi" ? "WhatsApp OTP भेजें और नंबर सत्यापित करें" : lang === "pa" ? "WhatsApp OTP ਭੇਜੋ ਅਤੇ ਨੰਬਰ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ" : "Send WhatsApp OTP to Verify Phone") : /*#__PURE__*/React.createElement("span", null, t("auth_submit_signup", "Complete Farm Registration"))))))))));
+}
+
+// =========================================================================
+// 12. FIRST-LOGIN FARM ONBOARDING WIZARD
+// =========================================================================
+function OnboardingView({
+  currentUser,
+  onComplete,
+  onLogout,
+  onDeleteRequest,
+  onToast,
+  lang,
+  onSetLang
+}) {
+  const t = (k, d) => window.t ? window.t(k, d) : d || k;
+  const [name, setName] = useState(currentUser?.name || "");
+  const [phone, setPhone] = useState(currentUser?.phone || "");
+  const [farmName, setFarmName] = useState("");
+  const [state, setState] = useState("Punjab");
+  const [district, setDistrict] = useState("");
+  const [latitude, setLatitude] = useState(30.9010);
+  const [longitude, setLongitude] = useState(75.8573);
+  const [crop, setCrop] = useState("Wheat");
+  const [stage, setStage] = useState("Vegetative");
+  const [acreage, setAcreage] = useState("3.5");
+  const [soilType, setSoilType] = useState("Alluvial Loam");
+  const [sowingDate, setSowingDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    return d.toISOString().slice(0, 10);
+  });
+  const [geoMatches, setGeoMatches] = useState([]);
+  const [locLoading, setLocLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [step, setStep] = useState(1);
+  const allCrops = typeof window !== "undefined" && Array.isArray(window.CROPS_104_DATA) && window.CROPS_104_DATA.length > 0 ? window.CROPS_104_DATA : [{
+    crop_name: "Wheat"
+  }, {
+    crop_name: "Rice"
+  }, {
+    crop_name: "Soybean"
+  }, {
+    crop_name: "Cotton"
+  }];
+  const handleDetectGPS = () => {
+    if (!navigator.geolocation) {
+      if (onToast) onToast("GPS Unavailable", "Enter district name and click Find Coordinates.", "info");
+      return;
+    }
+    setLocLoading(true);
+    navigator.geolocation.getCurrentPosition(pos => {
+      setLatitude(parseFloat(pos.coords.latitude.toFixed(4)));
+      setLongitude(parseFloat(pos.coords.longitude.toFixed(4)));
+      setLocLoading(false);
+      if (onToast) onToast(t("onb_gps_success", "GPS coordinates linked"), `${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`);
+    }, () => {
+      setLocLoading(false);
+      if (onToast) onToast("Location Permission Denied", "Use Find Coordinates below to search your village/district.", "info");
+    }, {
+      timeout: 6000
+    });
+  };
+  const handleFindCoordinates = async () => {
+    const q = district.trim() || state;
+    if (!q) return;
+    setLocLoading(true);
+    try {
+      const results = await window.AgriAPI.geocodeLocation(q);
+      setGeoMatches(results);
+      if (results.length > 0) {
+        const first = results[0];
+        setLatitude(first.latitude);
+        setLongitude(first.longitude);
+        if (first.state) setState(first.state);
+        if (first.district || first.name) setDistrict(first.district || first.name);
+      } else if (onToast) {
+        onToast("No Match Found", "Try entering a nearby city or district name.", "info");
+      }
+    } finally {
+      setLocLoading(false);
+    }
+  };
+  const handleAdvanceStep = e => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (e && e.stopPropagation) e.stopPropagation();
+    if (step === 1) {
+      if (!name.trim()) {
+        if (onToast) onToast("Name Required", "Please enter your farmer name before continuing.", "error");
+        return;
+      }
+      setStep(2);
+      return;
+    }
+    if (step === 2) {
+      if (!farmName.trim() || !district.trim()) {
+        if (onToast) onToast("Location Required", "Please enter your farm plot name and district/village.", "error");
+        return;
+      }
+      setStep(3);
+    }
+  };
+  const handleSubmit = async e => {
+    e.preventDefault();
+    if (step < 3) {
+      handleAdvanceStep();
+      return;
+    }
+    if (!name.trim() || !farmName.trim() || !district.trim()) {
+      if (onToast) onToast("Incomplete Details", "Please fill farmer name, farm name, and district/village.", "error");
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await window.AgriAPI.saveOnboarding({
+        farmer_id: currentUser.farmer_id,
+        name: name.trim(),
+        phone: phone.trim() || null,
+        preferred_language: lang || "en",
+        farm_name: farmName.trim(),
+        state: state.trim(),
+        district: district.trim(),
+        latitude: parseFloat(latitude),
+        longitude: parseFloat(longitude),
+        acreage: parseFloat(acreage) || 2.5,
+        current_crop: crop,
+        crop_stage: stage,
+        soil_type: soilType,
+        sowing_date: sowingDate
+      });
+      onComplete({
+        ...currentUser,
+        auth_token: saved.auth_token || currentUser.auth_token || null,
+        name: saved.name || name.trim(),
+        phone: saved.phone || phone.trim(),
+        onboarded: true,
+        farm_id: saved.farm_id || currentUser.farm_id,
+        farm_name: saved.farm_name || farmName.trim(),
+        state: saved.state || state,
+        district: saved.district || district
+      });
+    } catch (err) {
+      if (onToast) onToast("Save Failed", err.message || "Could not save onboarding profile.", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    className: "min-h-screen bg-[#F8F7F5] flex flex-col font-sans"
+  }, /*#__PURE__*/React.createElement("header", {
+    className: "w-full bg-white border-b border-[#DCE2D5] px-6 py-3 flex items-center justify-between shadow-xs"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-10 h-10 rounded-xl bg-[#14281F] flex items-center justify-center overflow-hidden border border-[#28402D] p-1"
+  }, /*#__PURE__*/React.createElement("img", {
+    src: "images/agrovision_logo.jpg",
+    alt: "AGROVISION Logo",
+    className: "w-full h-full object-contain"
+  })), /*#__PURE__*/React.createElement("span", {
+    className: "text-xl font-extrabold text-[#252525]"
+  }, "AGROVISION")), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center bg-[#EBF2E4] p-1 rounded-xl border border-[#B8CFA6]/70 text-xs"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => onSetLang("en"),
+    className: `px-2 py-1 rounded-lg font-bold ${lang === "en" ? "bg-[#5E7F47] text-white" : "text-[#646E62]"}`
+  }, "EN"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => onSetLang("hi"),
+    className: `px-2 py-1 rounded-lg font-bold ${lang === "hi" ? "bg-[#5E7F47] text-white" : "text-[#646E62]"}`
+  }, "हिन्दी"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => onSetLang("pa"),
+    className: `px-2 py-1 rounded-lg font-bold ${lang === "pa" ? "bg-[#5E7F47] text-white" : "text-[#646E62]"}`
+  }, "ਪੰਜਾਬੀ")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: onLogout,
+    className: "text-xs font-bold text-[#646E62] hover:text-[#96473A]"
+  }, t("sign_out", "Sign Out")))), /*#__PURE__*/React.createElement("div", {
+    className: "flex-1 flex items-center justify-center p-6"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-full max-w-2xl bg-white border border-[#DCE2D5] rounded-2xl p-6 sm:p-7 shadow-sm space-y-5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "space-y-1 border-b border-[#DCE2D5] pb-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between flex-wrap gap-2"
+  }, /*#__PURE__*/React.createElement("h1", {
+    className: "text-xl font-extrabold text-[#252525]"
+  }, t("onb_title", "Personalize Your Farm Profile")), /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-bold bg-[#EBF2E4] text-[#425C31] px-3 py-1 rounded-md border border-[#B8CFA6]"
+  }, currentUser?.email || currentUser?.phone || "First Login Setup")), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62] leading-relaxed"
+  }, t("onb_subtitle", "Tell us about your land parcel and primary crop so weather forecasts, NPK targets, and AI pathology alerts are tailored exclusively to your farm."))), /*#__PURE__*/React.createElement("form", {
+    onSubmit: e => {
+      e.preventDefault();
+      if (step < 3) handleAdvanceStep(e);else handleSubmit(e);
+    }
+  }, /*#__PURE__*/React.createElement(Stepper, {
+    step: step,
+    onStepChange: setStep,
+    indicator: "numbers",
+    orientation: "horizontal",
+    transition: "slide",
+    linear: true,
+    theme: "light",
+    accentColor: "#5E7F47",
+    frame: false,
+    radius: 16,
+    width: "100%",
+    backButtonText: t("back_btn", "Back"),
+    nextButtonText: String(t("next_step_btn", "Continue")).replace(/\s*→\s*$/, ""),
+    completeButtonText: saving ? t("onb_saving", "Tailoring Dashboard...") : t("onb_submit", "Save & Open My Personalized Dashboard"),
+    nextButtonProps: {
+      disabled: saving,
+      onClick: e => {
+        if (step === 1 && !name.trim()) {
+          e.preventDefault();
+          if (onToast) onToast("Name Required", "Please enter your farmer name before continuing.", "error");
+          return;
+        }
+        if (step === 2 && (!farmName.trim() || !district.trim())) {
+          e.preventDefault();
+          if (onToast) onToast("Location Required", "Please enter your farm plot name and district/village.", "error");
+          return;
+        }
+        if (step === 3) {
+          e.preventDefault();
+          handleSubmit(e);
+        }
+      }
+    }
+  }, /*#__PURE__*/React.createElement(Step, {
+    title: t("onb_step_profile", "Farmer Profile")
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-2 gap-4"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("onb_farmer_name", "Farmer Full Name"), " *"), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    required: true,
+    value: name,
+    onChange: e => setName(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-xs font-semibold text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none"
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("onb_phone", "Mobile Number (+91 for SMS alerts, optional)")), /*#__PURE__*/React.createElement("input", {
+    type: "tel",
+    value: phone,
+    onChange: e => setPhone(e.target.value.replace(/[^\d]/g, "").slice(0, 10)),
+    placeholder: "Optional 10-digit mobile",
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-xs font-mono text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none"
+  }))))), /*#__PURE__*/React.createElement(Step, {
+    title: t("onb_step_location", "Location & Pin")
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-3 gap-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "sm:col-span-1"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("onb_farm_name", "Farm / Plot Name"), " *"), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    required: true,
+    value: farmName,
+    onChange: e => setFarmName(e.target.value),
+    placeholder: "e.g., Green Valley Plot 1",
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-xs font-semibold text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none"
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("onb_state", "State")), /*#__PURE__*/React.createElement("select", {
+    value: state,
+    onChange: e => setState(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-xs font-semibold text-[#252525]"
+  }, INDIA_STATES_LIST.map(s => /*#__PURE__*/React.createElement("option", {
+    key: s,
+    value: s
+  }, s)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("onb_district", "District / Village"), " *"), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    required: true,
+    value: district,
+    onChange: e => setDistrict(e.target.value),
+    placeholder: "e.g., Ludhiana, Nashik, Indore",
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-xs font-semibold text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none"
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center justify-between gap-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] font-bold text-[#3E4F47]"
+  }, "Parcel Coordinates (for live weather): ", /*#__PURE__*/React.createElement("span", {
+    className: "font-mono text-[#252525] tabular-nums"
+  }, latitude, "°N, ", longitude, "°E")), /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: locLoading,
+    onClick: handleDetectGPS,
+    className: "px-3 py-1 rounded-lg bg-white border border-[#DCE2D5] text-[11px] font-bold text-[#3E4F47] hover:border-[#88A76E] transition inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "pin",
+    className: "w-3 h-3 text-[#5E7F47]"
+  }), /*#__PURE__*/React.createElement("span", null, t("onb_detect_gps", "Use Current GPS Location"))), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: locLoading,
+    onClick: handleFindCoordinates,
+    className: "px-3 py-1 rounded-lg bg-[#5E7F47] text-white text-[11px] font-bold hover:bg-[#486635] transition inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "search",
+    className: "w-3 h-3"
+  }), /*#__PURE__*/React.createElement("span", null, t("onb_lookup_city", "Find Coordinates"))))), geoMatches.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap gap-1.5 pt-1"
+  }, geoMatches.map((g, idx) => /*#__PURE__*/React.createElement("button", {
+    key: idx,
+    type: "button",
+    onClick: () => {
+      setLatitude(g.latitude);
+      setLongitude(g.longitude);
+      if (g.state) setState(g.state);
+      if (g.district || g.name) setDistrict(g.district || g.name);
+    },
+    className: "text-[10px] font-bold px-2.5 py-1 rounded-full bg-white border border-[#B8CFA6] text-[#425C31] hover:bg-[#EBF2E4]"
+  }, g.name, g.state ? `, ${g.state}` : "", " (", g.latitude, ", ", g.longitude, ")")))))), /*#__PURE__*/React.createElement(Step, {
+    title: t("onb_step_crop", "Crop & Soil")
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-2.5 bg-[#EBF2E4]/70 border border-[#B8CFA6] rounded-xl flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#425C31]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "font-bold"
+  }, farmName, " • ", district, ", ", state), /*#__PURE__*/React.createElement("span", {
+    className: "font-mono tabular-nums"
+  }, latitude, "°N, ", longitude, "°E")), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-2 gap-4"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("onb_crop", "Primary Crop (104 Crops Database)")), /*#__PURE__*/React.createElement("select", {
+    value: crop,
+    onChange: e => setCrop(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-xs font-semibold text-[#252525]"
+  }, allCrops.map((c, i) => /*#__PURE__*/React.createElement("option", {
+    key: c.crop_name + i,
+    value: c.crop_name
+  }, c.display_name || c.crop_name)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("onb_stage", "Current Growth Stage")), /*#__PURE__*/React.createElement("select", {
+    value: stage,
+    onChange: e => setStage(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-xs font-semibold text-[#252525]"
+  }, GROWTH_STAGES_LIST.map(st => /*#__PURE__*/React.createElement("option", {
+    key: st,
+    value: st
+  }, st))))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-3 gap-4"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("onb_acreage", "Plot Size (Acres)")), /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    step: "0.5",
+    min: "0.5",
+    value: acreage,
+    onChange: e => setAcreage(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-xs font-semibold text-[#252525] tabular-nums"
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("onb_soil_type", "Soil Texture / Type")), /*#__PURE__*/React.createElement("select", {
+    value: soilType,
+    onChange: e => setSoilType(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-xs font-semibold text-[#252525]"
+  }, SOIL_TEXTURES_LIST.map(s => /*#__PURE__*/React.createElement("option", {
+    key: s,
+    value: s
+  }, s)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#3E4F47] mb-1"
+  }, t("onb_sowing_date", "Sowing Date")), /*#__PURE__*/React.createElement("input", {
+    type: "date",
+    value: sowingDate,
+    onChange: e => setSowingDate(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-xs font-semibold text-[#252525]"
+  }))))))), /*#__PURE__*/React.createElement("div", {
+    className: "pt-3 border-t border-[#DCE2D5] flex justify-end"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: onDeleteRequest,
+    className: "text-[11px] font-bold text-[#96473A] hover:underline inline-flex items-center gap-1"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "trash",
+    className: "w-3 h-3"
+  }), /*#__PURE__*/React.createElement("span", null, t("del_acc_btn", "Delete Account Permanently")))))));
+}
+
+// =========================================================================
+// 13. DIAGNOSTIC REPORT DETAIL MODAL
+// =========================================================================
+function ReportDetailModal({
+  report,
+  parcel,
+  currentUser,
+  lang,
+  onClose,
+  onNewScan,
+  onToast,
+  notifTargetPhone,
+  onChangeNotifTargetPhone
+}) {
+  const t = (k, d) => window.t ? window.t(k, d) : d || k;
+  const [smsPhone, setSmsPhone] = useState(notifTargetPhone || "9382657200");
+  const [smsSending, setSmsSending] = useState(false);
+  const [waSending, setWaSending] = useState(false);
+  const [waStatusNote, setWaStatusNote] = useState(null);
+  useEffect(() => {
+    if (notifTargetPhone) setSmsPhone(notifTargetPhone);
+  }, [notifTargetPhone]);
+  if (!report) return null;
+  const r = report.prediction && window.AgriAPI && window.AgriAPI._normalizeReportOut ? window.AgriAPI._normalizeReportOut(report) : report;
+  const repId = r.id || r.report_id || "REP";
+  const confPct = r.confidence_percent != null ? Number(r.confidence_percent) : r.confidence != null ? r.confidence <= 1 ? r.confidence * 100 : r.confidence : 95.0;
+  const sev = r.severity || "Moderate";
+  const isHigh = /high|critical/i.test(sev) || (r.risk_score || 0) >= 65;
+  const handleListen = () => {
+    const summary = `${r.crop || "Crop"} specimen report ${String(repId).slice(0, 8)}: ${r.condition} at ${confPct.toFixed(1)} percent confidence, risk score ${r.risk_score} out of 100. Immediate action: ${r.immediate_action}. Organic remedy: ${r.organic_treatment || "Monitor foliage"}. Spray window: ${r.spray_window}.`;
+    speakAgroText(summary, lang);
+  };
+  const handleSendSmsReport = async () => {
+    const num = smsPhone.replace(/[^\d]/g, "");
+    if (num.length < 10) {
+      if (onToast) onToast("Phone Required", "Enter a 10-digit mobile number to dispatch advisory SMS.", "info");
+      return;
+    }
+    setSmsSending(true);
+    try {
+      await window.AgriAPI.sendSMS(repId, num.slice(-10));
+      if (onToast) onToast("SMS Dispatched", `Report ${String(repId).slice(0, 8)} sent to +91 ${num.slice(-10)}.`);
+    } catch (err) {
+      if (onToast) onToast("SMS Error", err.message, "error");
+    } finally {
+      setSmsSending(false);
+    }
+  };
+  const handleSendWhatsAppReport = async () => {
+    const num = (smsPhone || notifTargetPhone || "9382657200").replace(/[^\d]/g, "").slice(-10) || "9382657200";
+    const msg = `🌾 AGROVISION Report #${String(repId).slice(0, 8)}\nCrop: ${r.crop || parcel?.crop}\nDiagnosis: ${r.condition} (${confPct.toFixed(1)}%)\nAction: ${r.immediate_action}`;
+    setWaSending(true);
+    try {
+      const res = await window.AgriAPI.sendNotification({
+        farmer_id: currentUser?.farmer_id || null,
+        phone_number: num,
+        channel: "whatsapp",
+        report_id: repId,
+        message_text: msg,
+        live: true
+      });
+      const st = res?.sent?.[0]?.status || "QUEUED";
+      setWaStatusNote(`WhatsApp ${st} → +91 ${num}`);
+      if (onChangeNotifTargetPhone) onChangeNotifTargetPhone(num);
+      if (onToast) {
+        onToast(`WhatsApp ${st === "FAILED" ? "Failed" : "Sent"}`, `Report ${String(repId).slice(0, 8)} → +91 ${num} (${st})`, st === "FAILED" ? "error" : "success");
+      }
+    } catch (err) {
+      if (onToast) onToast("WhatsApp Error", err.message, "error");
+    } finally {
+      setWaSending(false);
+    }
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    className: "fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "bg-white border border-[#DCE2D5] rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 space-y-5 animate-in fade-in duration-150"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-start justify-between gap-3 border-b border-[#DCE2D5] pb-4"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2 flex-wrap"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-lg bg-[#F3F5F0] border border-[#DCE2D5] text-[#252525]"
+  }, "#", repId), /*#__PURE__*/React.createElement("span", {
+    className: `text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${isHigh ? "bg-[#FAF0ED] text-[#96473A] border-[#E8C4BE]" : "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6]"}`
+  }, sev, " Risk (", r.risk_score || 0, "/100)"), r.created_at && /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] text-[#646E62]"
+  }, new Date(r.created_at).toLocaleString("en-IN"))), /*#__PURE__*/React.createElement("h2", {
+    className: "text-xl font-extrabold text-[#252525] mt-1.5 capitalize"
+  }, r.condition), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62]"
+  }, t("rep_scientific", "Pathogen / Taxon"), ": ", /*#__PURE__*/React.createElement("i", {
+    className: "font-semibold text-[#3E4F47]"
+  }, r.scientific_name || "Phytopathology Diagnosis"), " • Crop: ", /*#__PURE__*/React.createElement("b", null, r.crop || parcel?.crop), " (", r.crop_stage || "Vegetative", ")")), /*#__PURE__*/React.createElement("button", {
+    onClick: onClose,
+    className: "w-8 h-8 rounded-xl bg-[#F3F5F0] hover:bg-[#DCE2D5] text-[#3E4F47] font-extrabold text-sm flex items-center justify-center"
+  }, "✕")), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-3 gap-4 items-center bg-[#F3F5F0] p-4 rounded-2xl border border-[#DCE2D5]"
+  }, Array.isArray(r.images) && r.images.length > 0 ? /*#__PURE__*/React.createElement("div", {
+    className: "sm:col-span-1"
+  }, /*#__PURE__*/React.createElement("img", {
+    src: r.images[0].image_url,
+    alt: "Specimen",
+    className: "w-full h-32 object-cover rounded-xl border border-[#DCE2D5] bg-white"
+  })) : null, /*#__PURE__*/React.createElement("div", {
+    className: Array.isArray(r.images) && r.images.length > 0 ? "sm:col-span-2 grid grid-cols-2 gap-3" : "sm:col-span-3 grid grid-cols-2 sm:grid-cols-4 gap-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-white rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-bold text-[#646E62]"
+  }, t("rep_confidence", "Neural Confidence")), /*#__PURE__*/React.createElement("div", {
+    className: "text-lg font-extrabold text-[#3E4F47] mt-0.5"
+  }, confPct.toFixed(1), "%")), /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-white rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-bold text-[#646E62]"
+  }, t("rep_risk_score", "Spread Risk Score")), /*#__PURE__*/React.createElement("div", {
+    className: "text-lg font-extrabold text-[#646E62] mt-0.5"
+  }, r.risk_score || 0, " / 100")), /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-white rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-bold text-[#646E62]"
+  }, t("temperature", "Temperature")), /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-extrabold text-[#252525] mt-0.5"
+  }, r.temperature != null ? `${r.temperature}°C` : parcel?.temp || "--")), /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-white rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-bold text-[#646E62]"
+  }, t("humidity", "Humidity")), /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-extrabold text-[#252525] mt-0.5"
+  }, r.humidity != null ? `${r.humidity}%` : parcel?.humidity || "--")))), (r.soil_n != null || r.soil_ph != null) && /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] flex flex-wrap gap-4 text-xs text-[#3E4F47]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "font-bold text-[#252525]"
+  }, t("rep_weather_soil", "Parcel Weather & Soil Snapshot"), ":"), /*#__PURE__*/React.createElement("span", null, "N: ", /*#__PURE__*/React.createElement("b", null, r.soil_n ?? "-"), " kg/ha"), /*#__PURE__*/React.createElement("span", null, "P: ", /*#__PURE__*/React.createElement("b", null, r.soil_p ?? "-"), " kg/ha"), /*#__PURE__*/React.createElement("span", null, "K: ", /*#__PURE__*/React.createElement("b", null, r.soil_k ?? "-"), " kg/ha"), /*#__PURE__*/React.createElement("span", null, "pH: ", /*#__PURE__*/React.createElement("b", null, r.soil_ph ?? "-")), /*#__PURE__*/React.createElement("span", null, "Moisture: ", /*#__PURE__*/React.createElement("b", null, r.soil_moisture != null ? `${r.soil_moisture}%` : "-"))), /*#__PURE__*/React.createElement("div", {
+    className: "p-4 bg-[#EBF2E4] rounded-2xl border border-[#B8CFA6] space-y-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-extrabold text-[#3E4F47] inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "zap",
+    className: "w-3.5 h-3.5 text-[#5E7F47]"
+  }), /*#__PURE__*/React.createElement("span", null, t("rep_immediate_action", "Immediate Field Action"))), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#252525] leading-relaxed"
+  }, r.immediate_action)), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 md:grid-cols-2 gap-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-4 bg-[#F3F5F0] rounded-2xl border border-[#DCE2D5] space-y-1.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-extrabold text-[#3E4F47] inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "leaf",
+    className: "w-3.5 h-3.5 text-[#5E7F47]"
+  }), /*#__PURE__*/React.createElement("span", null, t("rep_organic_tx", "Bio-Safe / Organic Remedy"))), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#252525] leading-relaxed"
+  }, r.organic_treatment || "Neem oil (3 ml/L) + Trichoderma viride soil drenching.")), /*#__PURE__*/React.createElement("div", {
+    className: "p-4 bg-[#F3F5F0] rounded-2xl border border-[#DCE2D5] space-y-1.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-extrabold text-[#646E62] inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "flask",
+    className: "w-3.5 h-3.5"
+  }), /*#__PURE__*/React.createElement("span", null, t("rep_chemical_tx", "Targeted Chemical Protocol"))), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#252525] leading-relaxed"
+  }, r.chemical_treatment || "Consult local extension officer before chemical application."))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-white rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-bold text-[#646E62]"
+  }, t("rep_dosage", "Dosage & Application")), /*#__PURE__*/React.createElement("div", {
+    className: "font-semibold text-[#252525] mt-1"
+  }, r.dosage || "As per label instructions")), /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-white rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-bold text-[#646E62]"
+  }, t("rep_spray_window", "Optimal Spray Window")), /*#__PURE__*/React.createElement("div", {
+    className: "font-semibold text-[#252525] mt-1"
+  }, r.spray_window || "06:30 AM - 09:30 AM")), /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-white rounded-xl border border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-bold text-[#646E62]"
+  }, t("rep_phi", "Pre-Harvest Safe Interval")), /*#__PURE__*/React.createElement("div", {
+    className: "font-semibold text-[#252525] mt-1"
+  }, r.phi_days != null ? `${r.phi_days} days` : "14 days"))), Array.isArray(r.contributing_factors) && r.contributing_factors.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "space-y-1.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#646E62]"
+  }, t("rep_factors", "Contributing Agronomic Drivers"), ":"), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap gap-1.5"
+  }, r.contributing_factors.map((f, idx) => /*#__PURE__*/React.createElement("span", {
+    key: idx,
+    className: "text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#F3F5F0] border border-[#DCE2D5] text-[#3E4F47]"
+  }, f)))), r.monitoring_guide && /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] text-xs text-[#3E4F47]"
+  }, /*#__PURE__*/React.createElement("b", null, t("rep_monitoring", "7-Day Scouting Guide"), ":"), " ", r.monitoring_guide), /*#__PURE__*/React.createElement("div", {
+    className: "pt-4 border-t border-[#DCE2D5] flex flex-wrap items-center justify-between gap-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: handleListen,
+    className: "th-btn-secondary px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "volume"
+  }), /*#__PURE__*/React.createElement("span", null, t("rep_listen_audio", "Listen in Selected Language"))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-1.5 flex-wrap"
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "tel",
+    value: smsPhone,
+    onChange: e => {
+      const d = e.target.value.replace(/[^\d]/g, "").slice(0, 10);
+      setSmsPhone(d);
+      if (onChangeNotifTargetPhone) onChangeNotifTargetPhone(d);
+    },
+    placeholder: "9382657200",
+    className: "w-28 p-2 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-xs font-mono"
+  }), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: smsSending,
+    onClick: handleSendSmsReport,
+    className: "px-3 py-2 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white text-xs font-bold disabled:opacity-50 inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "mail"
+  }), /*#__PURE__*/React.createElement("span", null, t("rep_send_sms", "Send SMS"))), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: waSending,
+    onClick: handleSendWhatsAppReport,
+    className: "px-3 py-2 rounded-xl bg-[#25D366] hover:bg-[#1EB954] text-white text-xs font-bold disabled:opacity-50 transition inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "message"
+  }), /*#__PURE__*/React.createElement("span", null, waSending ? "Sending..." : "WhatsApp")), waStatusNote && /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-bold text-[#146B34] bg-[#E9F9EF] border border-[#9DE0B6] px-2 py-1 rounded-lg"
+  }, "✓ ", waStatusNote))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: onNewScan,
+    className: "px-3.5 py-2 rounded-xl bg-[#EBF2E4] border border-[#DCE2D5] text-xs font-bold text-[#425C31] hover:border-[#B8CFA6] inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "microscope"
+  }), /*#__PURE__*/React.createElement("span", null, "New Scan")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: onClose,
+    className: "th-btn-primary px-4 py-2 rounded-xl text-xs font-extrabold"
+  }, t("rep_close", "Close Report"))))));
+}
+
+// =========================================================================
+// 14. ADD / EDIT PARCEL MODAL
+// =========================================================================
+function ParcelFormModal({
+  mode,
+  initialParcel,
+  currentUser,
+  lang,
+  onClose,
+  onSaved,
+  onDelete,
+  onToast
+}) {
+  const t = (k, d) => window.t ? window.t(k, d) : d || k;
+  const isEdit = mode === "edit" && initialParcel;
+  const [farmName, setFarmName] = useState(isEdit ? initialParcel.name || "" : "");
+  const [state, setState] = useState(isEdit ? initialParcel.state || "Punjab" : "Punjab");
+  const [district, setDistrict] = useState(isEdit ? initialParcel.district || "" : "");
+  const [crop, setCrop] = useState(isEdit ? initialParcel.crop || "Wheat" : "Wheat");
+  const [stage, setStage] = useState(isEdit ? initialParcel.rawStage || "Vegetative" : "Vegetative");
+  const [acreage, setAcreage] = useState(isEdit ? String(initialParcel.acreageNum || 2.5) : "3.0");
+  const [soilType, setSoilType] = useState(isEdit ? initialParcel.soil || "Alluvial Loam" : "Alluvial Loam");
+  const [sowingDate, setSowingDate] = useState(isEdit ? initialParcel.rawSowingDate || "" : new Date().toISOString().slice(0, 10));
+  const [lat, setLat] = useState(isEdit ? initialParcel.lat || 23.2324 : 23.2324);
+  const [lon, setLon] = useState(isEdit ? initialParcel.lon || 87.8615 : 87.8615);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const allCrops = typeof window !== "undefined" && Array.isArray(window.CROPS_104_DATA) && window.CROPS_104_DATA.length > 0 ? window.CROPS_104_DATA : [{
+    crop_name: "Wheat"
+  }, {
+    crop_name: "Rice"
+  }, {
+    crop_name: "Soybean"
+  }, {
+    crop_name: "Cotton"
+  }];
+  const handleGeocode = async () => {
+    const q = district.trim() || state;
+    const res = await window.AgriAPI.geocodeLocation(q);
+    if (res.length > 0) {
+      setLat(res[0].latitude);
+      setLon(res[0].longitude);
+      if (res[0].state) setState(res[0].state);
+      if (onToast) onToast("Coordinates Updated", `${res[0].latitude}, ${res[0].longitude}`);
+    }
+  };
+  const handleSave = async e => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const payload = {
+        farmer_id: currentUser.farmer_id,
+        farm_name: farmName.trim() || "New Plot",
+        state,
+        district: district.trim() || "Central",
+        region: `${district.trim() || "Central"}, ${state}`,
+        latitude: parseFloat(lat),
+        longitude: parseFloat(lon),
+        acreage: parseFloat(acreage) || 2.5,
+        current_crop: crop,
+        crop_stage: stage,
+        soil_type: soilType,
+        sowing_date: sowingDate || null
+      };
+      if (isEdit) {
+        await window.AgriAPI.updateFarm(initialParcel.id, payload);
+        if (onToast) onToast("Parcel Updated", `${payload.farm_name} saved.`);
+      } else {
+        await window.AgriAPI.createFarm(payload);
+        if (onToast) onToast("Parcel Added", `${payload.farm_name} registered.`);
+      }
+      onSaved();
+    } catch (err) {
+      if (onToast) onToast("Save Failed", err.message, "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    className: "fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "bg-white border border-[#DCE2D5] rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between border-b border-[#DCE2D5] pb-3"
+  }, /*#__PURE__*/React.createElement("h3", {
+    className: "text-base font-extrabold text-[#252525]"
+  }, isEdit ? t("parcel_edit_title", "Edit Farm Parcel") : t("parcel_add_title", "Add New Farm Parcel")), /*#__PURE__*/React.createElement("button", {
+    onClick: onClose,
+    className: "w-7 h-7 rounded-lg bg-[#F3F5F0] text-xs font-bold"
+  }, "✕")), /*#__PURE__*/React.createElement("form", {
+    onSubmit: handleSave,
+    className: "space-y-3 text-xs"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block font-bold text-[#3E4F47] mb-1"
+  }, t("onb_farm_name", "Farm / Plot Name")), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    required: true,
+    value: farmName,
+    onChange: e => setFarmName(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl"
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-2 gap-3"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block font-bold text-[#3E4F47] mb-1"
+  }, t("onb_state", "State")), /*#__PURE__*/React.createElement("select", {
+    value: state,
+    onChange: e => setState(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl"
+  }, INDIA_STATES_LIST.map(s => /*#__PURE__*/React.createElement("option", {
+    key: s,
+    value: s
+  }, s)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block font-bold text-[#3E4F47] mb-1"
+  }, t("onb_district", "District / Village")), /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-1"
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    required: true,
+    value: district,
+    onChange: e => setDistrict(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl"
+  }), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: handleGeocode,
+    className: "px-2.5 rounded-xl bg-[#5E7F47] text-white font-bold"
+  }, "Pin")))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-2 gap-3"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block font-bold text-[#3E4F47] mb-1"
+  }, t("onb_crop", "Primary Crop")), /*#__PURE__*/React.createElement("select", {
+    value: crop,
+    onChange: e => setCrop(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl"
+  }, allCrops.map((c, idx) => /*#__PURE__*/React.createElement("option", {
+    key: idx,
+    value: c.crop_name
+  }, c.display_name || c.crop_name)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block font-bold text-[#3E4F47] mb-1"
+  }, t("onb_stage", "Growth Stage")), /*#__PURE__*/React.createElement("select", {
+    value: stage,
+    onChange: e => setStage(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl"
+  }, GROWTH_STAGES_LIST.map(s => /*#__PURE__*/React.createElement("option", {
+    key: s,
+    value: s
+  }, s))))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-3 gap-2"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block font-bold text-[#3E4F47] mb-1"
+  }, t("onb_acreage", "Acres")), /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    step: "0.5",
+    min: "0.5",
+    value: acreage,
+    onChange: e => setAcreage(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl"
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block font-bold text-[#3E4F47] mb-1"
+  }, t("onb_soil_type", "Soil")), /*#__PURE__*/React.createElement("select", {
+    value: soilType,
+    onChange: e => setSoilType(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl"
+  }, SOIL_TEXTURES_LIST.map(s => /*#__PURE__*/React.createElement("option", {
+    key: s,
+    value: s
+  }, s)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "block font-bold text-[#3E4F47] mb-1"
+  }, t("onb_sowing_date", "Sown")), /*#__PURE__*/React.createElement("input", {
+    type: "date",
+    value: sowingDate,
+    onChange: e => setSowingDate(e.target.value),
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl"
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between gap-2 pt-3 border-t border-[#DCE2D5]"
+  }, isEdit && onDelete && initialParcel ? /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: saving || deleting,
+    onClick: async () => {
+      setDeleting(true);
+      try {
+        await onDelete(initialParcel);
+        onClose();
+      } finally {
+        setDeleting(false);
+      }
+    },
+    className: "px-3.5 py-2 rounded-xl bg-[#FAF0ED] border border-[#E8C4BE] text-[#96473A] hover:bg-[#F5DFDA] font-extrabold text-xs disabled:opacity-40 transition inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "trash"
+  }), /*#__PURE__*/React.createElement("span", null, deleting ? "..." : t("parcel_delete_btn", "Delete Parcel"))) : /*#__PURE__*/React.createElement("div", null), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: onClose,
+    className: "px-4 py-2 rounded-xl bg-[#F3F5F0] font-bold text-[#3E4F47]"
+  }, t("parcel_cancel", "Cancel")), /*#__PURE__*/React.createElement("button", {
+    type: "submit",
+    disabled: saving || deleting,
+    className: "th-btn-primary px-5 py-2 rounded-xl font-extrabold"
+  }, saving ? "..." : t("parcel_save", "Save Parcel")))))));
+}
+
+// =========================================================================
+// 15. PERMANENT ACCOUNT DELETION MODAL
+// =========================================================================
+function DeleteAccountModal({
+  currentUser,
+  deleting,
+  lang,
+  onCancel,
+  onConfirmDelete
+}) {
+  const t = (k, d) => window.t ? window.t(k, d) : d || k;
+  const [confirmText, setConfirmText] = useState("");
+  const canDelete = confirmText.trim().toUpperCase() === "DELETE";
+  return /*#__PURE__*/React.createElement("div", {
+    className: "fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "bg-white border border-[#E8C4BE] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-10 h-10 rounded-full bg-[#FAF0ED] text-[#96473A] flex items-center justify-center border border-[#E8C4BE]"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "trash",
+    className: "w-4 h-4"
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h3", {
+    className: "text-base font-extrabold text-[#96473A]"
+  }, t("del_acc_title", "Permanently Delete Account?")), /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] text-[#646E62]"
+  }, currentUser?.email || currentUser?.phone || currentUser?.name))), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#3E4F47] leading-relaxed bg-[#F3F5F0] p-3 rounded-xl border border-[#DCE2D5]"
+  }, t("del_acc_warning", "This will permanently erase your farmer profile, all saved farm parcels, diagnostic scan reports, uploaded leaf photos, and SMS logs.")), /*#__PURE__*/React.createElement("div", {
+    className: "space-y-1.5"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "block text-xs font-bold text-[#252525]"
+  }, t("del_acc_confirm_label", "Type DELETE to confirm permanent removal:")), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    value: confirmText,
+    onChange: e => setConfirmText(e.target.value),
+    placeholder: "DELETE",
+    className: "w-full p-2.5 bg-[#F3F5F0] border border-[#E8C4BE] rounded-xl text-xs font-mono font-bold text-[#96473A] focus:outline-none"
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-end gap-2 pt-2 border-t border-[#DCE2D5]"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: deleting,
+    onClick: onCancel,
+    className: "px-4 py-2 rounded-xl bg-[#F3F5F0] text-xs font-bold text-[#3E4F47] hover:bg-[#DCE2D5]"
+  }, t("del_acc_cancel", "Keep My Account")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: !canDelete || deleting,
+    onClick: onConfirmDelete,
+    className: "px-4 py-2 rounded-xl bg-[#96473A] hover:bg-[#7A382D] text-white text-xs font-extrabold disabled:opacity-40 transition"
+  }, deleting ? t("del_acc_deleting", "Deleting Account...") : t("del_acc_confirm_btn", "Delete Everything Forever")))));
+}
+
+// =========================================================================
+// 16. NOTIFICATION BELL POPOVER (Fixed Sender 9046249846 -> Recipient 9382657200)
+// =========================================================================
+function NotificationBellPopover({
+  lang,
+  currentUser,
+  parcel,
+  notifications,
+  filteredNotifications,
+  unreadCount,
+  notifFilter,
+  setNotifFilter,
+  markAllRead,
+  markOneRead,
+  deleteNotification,
+  onNavigate,
+  onToast,
+  onNotificationsUpdated,
+  defaultTargetPhone = "9382657200",
+  onChangeTargetPhone
+}) {
+  const farmerId = currentUser?.farmer_id || "global";
+  const FIXED_SENDER = "9046249846";
+  const DEFAULT_RECIPIENT = "9382657200";
+  const [config, setConfig] = useState({
+    farmer_id: farmerId,
+    sender_phone: FIXED_SENDER,
+    test_phone: DEFAULT_RECIPIENT,
+    whatsapp_enabled: true,
+    whatsapp_provider: "local_qr",
+    callmebot_apikey: "",
+    meta_phone_number_id: "",
+    meta_access_token: "",
+    meta_verify_token: "agrovision-verify-2026",
+    sms_enabled: true,
+    sms_provider: "android_gateway",
+    android_gateway_url: "",
+    android_gateway_key: "",
+    fast2sms_apikey: "",
+    auto_reply_enabled: true
+  });
+  const [targetPhone, setTargetPhone] = useState(defaultTargetPhone || DEFAULT_RECIPIENT);
+  const [customMessage, setCustomMessage] = useState("");
+  const [showSetup, setShowSetup] = useState(false);
+  const [bridgeStatus, setBridgeStatus] = useState({
+    status: "connecting",
+    qrDataUrl: null,
+    pairingCode: null
+  });
+  const [pairingCode, setPairingCode] = useState("");
+  const [pairingLoading, setPairingLoading] = useState(false);
+  const [inboundText, setInboundText] = useState("WEATHER");
+  const [inboundChannel, setInboundChannel] = useState("whatsapp");
+  const [sending, setSending] = useState(false);
+  const [savingCfg, setSavingCfg] = useState(false);
+  const [simLoading, setSimLoading] = useState(false);
+  const [lastResult, setLastResult] = useState(null);
+  const [msgLogs, setMsgLogs] = useState([]);
+  const [notifPermission, setNotifPermission] = useState(typeof Notification !== "undefined" ? Notification.permission : "unsupported");
+  const loadBellData = async () => {
+    const [cfg, logs] = await Promise.all([window.AgriAPI.getNotificationConfig(farmerId), window.AgriAPI.getNotificationLogs(farmerId, "all", 25)]);
+    if (cfg) {
+      setConfig(cfg);
+      if (cfg.bridge_status) {
+        setBridgeStatus(cfg.bridge_status);
+        if (cfg.bridge_status.pairingCode) setPairingCode(cfg.bridge_status.pairingCode);
+      }
+      if (!defaultTargetPhone && cfg.test_phone && cfg.test_phone !== "9876543210") {
+        setTargetPhone(cfg.test_phone);
+      }
+    }
+    if (Array.isArray(logs)) setMsgLogs(logs);
+  };
+  const refreshBridgeOnly = async () => {
+    const br = await window.AgriAPI.getWhatsAppBridgeStatus();
+    if (br) {
+      setBridgeStatus(br);
+      if (br.pairingCode) setPairingCode(br.pairingCode);
+    }
+  };
+  useEffect(() => {
+    if (defaultTargetPhone && defaultTargetPhone !== targetPhone) {
+      setTargetPhone(defaultTargetPhone);
+    }
+  }, [defaultTargetPhone]);
+  useEffect(() => {
+    loadBellData();
+  }, [farmerId]);
+  useEffect(() => {
+    if (!showSetup || config.whatsapp_provider !== "local_qr" || bridgeStatus?.status === "connected") return;
+    const id = setInterval(refreshBridgeOnly, 3000);
+    return () => clearInterval(id);
+  }, [showSetup, config.whatsapp_provider, bridgeStatus?.status]);
+  const cleanRecipient10 = (targetPhone || DEFAULT_RECIPIENT).replace(/\D/g, "").slice(-10) || DEFAULT_RECIPIENT;
+  const sender10 = config.sender_phone || FIXED_SENDER;
+  const previewText = customMessage.trim() || `🌾 AGROVISION Alert (From +91 ${sender10} → +91 ${cleanRecipient10}): ${parcel?.crop || "Wheat"} @ ${parcel?.block || "Farm"}`;
+  const waDirectUrl = `https://wa.me/91${cleanRecipient10}?text=${encodeURIComponent(previewText)}`;
+  const smsDirectUrl = `sms:+91${cleanRecipient10}?body=${encodeURIComponent(previewText.slice(0, 160))}`;
+  const handleSendNotification = async channel => {
+    setSending(true);
+    try {
+      const res = await window.AgriAPI.sendNotification({
+        farmer_id: farmerId,
+        phone_number: cleanRecipient10,
+        channel,
+        message_text: customMessage.trim() || null,
+        live: true
+      });
+      setLastResult(res);
+      const logs = await window.AgriAPI.getNotificationLogs(farmerId, "all", 25);
+      if (Array.isArray(logs)) setMsgLogs(logs);
+      const firstStatus = res?.sent?.[0]?.status || "SENT";
+      if (onToast) onToast(`${channel.toUpperCase()} Dispatched (${firstStatus})`, `To +91 ${cleanRecipient10}`, firstStatus === "FAILED" ? "error" : "success");
+    } catch (err) {
+      if (onToast) onToast("Dispatch Error", err.message, "error");
+    } finally {
+      setSending(false);
+    }
+  };
+  const handleSaveConfig = async e => {
+    if (e && e.preventDefault) e.preventDefault();
+    setSavingCfg(true);
+    try {
+      const updated = await window.AgriAPI.saveNotificationConfig({
+        ...config,
+        farmer_id: farmerId,
+        test_phone: cleanRecipient10
+      });
+      setConfig(updated);
+      if (onToast) onToast("Gateway Saved", `Sender +91 ${sender10} · Default Target +91 ${cleanRecipient10}`);
+    } catch (err) {
+      if (onToast) onToast("Save Error", err.message, "error");
+    } finally {
+      setSavingCfg(false);
+    }
+  };
+  const handleGetPairingCode = async () => {
+    setPairingLoading(true);
+    try {
+      const res = await window.AgriAPI.requestWhatsAppPairingCode();
+      if (res?.connected) {
+        await refreshBridgeOnly();
+        if (onToast) onToast("WhatsApp Already Connected", `Linked to +${res.connectedPhone}`, "success");
+      } else if (res?.pairingCode) {
+        setPairingCode(res.pairingCode);
+        if (onToast) onToast("Pairing Code Ready", `Enter ${res.pairingCode} in WhatsApp Linked Devices for +91 ${sender10}`, "info");
+      } else {
+        if (onToast) onToast("Pairing Code Unavailable", res?.error || "Wait 2s for QR socket initialization.", "error");
+      }
+    } catch (err) {
+      if (onToast) onToast("Pairing Error", err.message, "error");
+    } finally {
+      setPairingLoading(false);
+    }
+  };
+  const handleSimulateInbound = async e => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!inboundText.trim()) return;
+    setSimLoading(true);
+    try {
+      await window.AgriAPI.simulateInboundNotification({
+        farmer_id: farmerId,
+        phone_number: cleanRecipient10,
+        channel: inboundChannel,
+        message_text: inboundText.trim(),
+        live_reply: false
+      });
+      const logs = await window.AgriAPI.getNotificationLogs(farmerId, "all", 25);
+      if (Array.isArray(logs)) setMsgLogs(logs);
+      if (onToast) onToast("Inbound Received + AI Replied", `From +91 ${cleanRecipient10}`, "success");
+    } catch (err) {
+      if (onToast) onToast("Inbound Error", err.message, "error");
+    } finally {
+      setSimLoading(false);
+    }
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    className: "absolute right-0 mt-2 w-[360px] sm:w-[440px] max-h-[84vh] overflow-y-auto bg-white border border-[#DCE2D5] rounded-2xl shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-150"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-[#F3F5F0] border-b border-[#DCE2D5] flex items-center justify-between sticky top-0 z-10"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-extrabold text-[#252525] uppercase tracking-wider"
+  }, "Alerts & Dispatch"), unreadCount > 0 && /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] bg-[#5E7F47] text-white px-2 py-0.2 rounded-full font-bold"
+  }, unreadCount, " new")), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2"
+  }, typeof Notification !== "undefined" && notifPermission !== "granted" && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: async () => {
+      const perm = await Notification.requestPermission();
+      setNotifPermission(perm);
+    },
+    className: "text-[10px] font-bold px-2 py-0.5 rounded-lg bg-white border border-[#DCE2D5] text-[#3E4F47] inline-flex items-center gap-1"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "bell",
+    className: "w-3 h-3"
+  }), /*#__PURE__*/React.createElement("span", null, "Enable Desktop")), unreadCount > 0 && /*#__PURE__*/React.createElement("button", {
+    onClick: markAllRead,
+    className: "text-[10px] font-bold text-[#5E7F47] hover:underline"
+  }, "Mark read"))), /*#__PURE__*/React.createElement("div", {
+    className: "p-3 bg-[#F3F5F0]/60 border-b border-[#DCE2D5] space-y-2.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "relative flex-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "absolute left-2.5 top-2 text-[10px] font-bold text-[#646E62]"
+  }, "To +91"), /*#__PURE__*/React.createElement("input", {
+    type: "tel",
+    maxLength: "10",
+    value: targetPhone,
+    onChange: e => {
+      const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
+      setTargetPhone(digits);
+      if (onChangeTargetPhone) onChangeTargetPhone(digits);
+    },
+    placeholder: "9382657200",
+    "aria-label": "Recipient phone number",
+    className: "w-full pl-14 pr-2.5 py-1.5 bg-white border border-[#DCE2D5] rounded-xl text-xs font-mono font-bold text-[#252525] focus:ring-2 focus:ring-[#88A76E]"
+  })), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => {
+      setTargetPhone(DEFAULT_RECIPIENT);
+      if (onChangeTargetPhone) onChangeTargetPhone(DEFAULT_RECIPIENT);
+    },
+    className: "px-2 py-1.5 rounded-xl bg-white border border-[#DCE2D5] text-[10px] font-bold text-[#3E4F47] hover:border-[#88A76E]",
+    title: "Use default recipient 9382657200"
+  }, "9382657200"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => setCustomMessage(`🌾 AGROVISION Update (${parcel?.crop || "Wheat"}): Scout lower leaves and spray before 09:30 AM.`),
+    className: "px-2 py-1.5 rounded-xl bg-white border border-[#DCE2D5] text-[10px] font-bold text-[#3E4F47] hover:border-[#88A76E]",
+    title: "Auto-fill parcel alert"
+  }, "Auto-Fill")), /*#__PURE__*/React.createElement("textarea", {
+    rows: "2",
+    value: customMessage,
+    onChange: e => setCustomMessage(e.target.value),
+    placeholder: `Message to +91 ${cleanRecipient10} (leave blank for live weather & crop spray alert)`,
+    className: "w-full p-2 bg-white border border-[#DCE2D5] rounded-xl text-[11px] text-[#252525]"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: sending,
+    onClick: () => handleSendNotification("whatsapp"),
+    className: "w-full py-2 px-3 rounded-xl bg-[#25D366] hover:bg-[#1EB954] text-white text-xs font-extrabold disabled:opacity-50 transition inline-flex items-center justify-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "message"
+  }), /*#__PURE__*/React.createElement("span", null, sending ? "Sending WhatsApp..." : "Send WhatsApp"))), lastResult?.sent && /*#__PURE__*/React.createElement("div", {
+    className: "p-2 bg-white rounded-xl border border-[#DCE2D5] text-[10px] space-y-0.5"
+  }, lastResult.sent.map((item, idx) => /*#__PURE__*/React.createElement("div", {
+    key: idx,
+    className: "flex items-center justify-between gap-2"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "font-bold uppercase text-[#3E4F47]"
+  }, item.channel, " → +91 ", item.phone_number, ":"), /*#__PURE__*/React.createElement("span", {
+    className: `font-extrabold ${item.status === "DELIVERED" ? "text-[#3E4F47]" : item.status === "FAILED" ? "text-[#96473A]" : "text-[#646E62]"}`
+  }, item.status))))), /*#__PURE__*/React.createElement("div", {
+    className: "px-3 py-2 bg-white border-b border-[#DCE2D5] flex items-center justify-between gap-1.5 text-[10px]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-1 flex-wrap"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => setNotifFilter("all"),
+    className: `px-2 py-1 rounded-lg font-bold ${notifFilter === "all" ? "bg-[#5E7F47] text-white" : "text-[#646E62] hover:bg-[#F3F5F0]"}`
+  }, "All (", notifications.length, ")"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setNotifFilter("alerts"),
+    className: `px-2 py-1 rounded-lg font-bold ${notifFilter === "alerts" ? "bg-[#C98842] text-white" : "text-[#646E62] hover:bg-[#F3F5F0]"}`
+  }, "Alerts"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setNotifFilter("advisory"),
+    className: `px-2 py-1 rounded-lg font-bold ${notifFilter === "advisory" ? "bg-[#5E7F47] text-white" : "text-[#646E62] hover:bg-[#F3F5F0]"}`
+  }, "Advisory"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setNotifFilter("messages"),
+    className: `px-2 py-1 rounded-lg font-bold ${notifFilter === "messages" ? "bg-[#5E7F47] text-white" : "text-[#646E62] hover:bg-[#F3F5F0]"}`
+  }, "Messages (", msgLogs.length, ")")), notifFilter === "messages" && msgLogs.length > 0 && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: async () => {
+      await window.AgriAPI.clearNotificationLogs(farmerId);
+      setMsgLogs([]);
+    },
+    className: "text-[#96473A] font-bold hover:underline"
+  }, "Clear Logs")), /*#__PURE__*/React.createElement("div", {
+    className: "max-h-64 overflow-y-auto divide-y divide-[#DCE2D5]/60"
+  }, notifFilter === "messages" ? msgLogs.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    className: "p-5 text-center text-xs text-[#646E62]"
+  }, "No WhatsApp dispatches logged yet.") : msgLogs.map((l, idx) => /*#__PURE__*/React.createElement("div", {
+    key: l.id,
+    style: {
+      animationDelay: `${Math.min(idx, 6) * 35}ms`
+    },
+    className: "p-3 hover:bg-[#F3F5F0] transition space-y-1 text-[11px] agro-fade-row"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between gap-2"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "font-bold text-[#252525] inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: l.channel === "whatsapp" ? "message" : "mail",
+    className: "w-3 h-3 text-[#5E7F47]"
+  }), /*#__PURE__*/React.createElement("span", null, l.channel === "whatsapp" ? "WA" : "SMS", " · ", l.direction === "inbound" ? `From +91 ${l.phone_number}` : `To +91 ${l.phone_number}`)), /*#__PURE__*/React.createElement("span", {
+    className: `text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${l.status === "DELIVERED" || l.status === "RECEIVED" ? "bg-[#EBF2E4] text-[#425C31]" : l.status === "FAILED" ? "bg-[#FAF0ED] text-[#96473A]" : "bg-[#EBF2E4] text-[#646E62]"}`
+  }, l.status)), /*#__PURE__*/React.createElement("p", {
+    className: "text-[#3E4F47] whitespace-pre-wrap leading-snug"
+  }, l.message_text))) : filteredNotifications.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    className: "p-5 text-center text-xs text-[#646E62]"
+  }, "No notifications in this category.") : filteredNotifications.map((n, idx) => /*#__PURE__*/React.createElement("div", {
+    key: n.id,
+    style: {
+      animationDelay: `${Math.min(idx, 6) * 35}ms`
+    },
+    onClick: () => {
+      markOneRead(n.id);
+      if (n.tab) onNavigate(n.tab);
+    },
+    className: `p-3 hover:bg-[#F3F5F0] transition cursor-pointer flex gap-2.5 items-start agro-fade-row ${!n.read ? "bg-[#F3F5F0]/40 font-semibold" : "opacity-85"}`
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "mt-0.5 shrink-0"
+  }, n.type === "alert" ? /*#__PURE__*/React.createElement("span", {
+    className: "w-6 h-6 rounded-lg bg-[#FAF0ED] text-[#96473A] border border-[#E8C4BE] flex items-center justify-center"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "alert",
+    className: "w-3.5 h-3.5"
+  })) : n.type === "advisory" ? /*#__PURE__*/React.createElement("span", {
+    className: "w-6 h-6 rounded-lg bg-[#EBF2E4] text-[#425C31] border border-[#B8CFA6] flex items-center justify-center"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "leaf",
+    className: "w-3.5 h-3.5"
+  })) : /*#__PURE__*/React.createElement("span", {
+    className: "w-6 h-6 rounded-lg bg-[#F3F5F0] text-[#3E4F47] border border-[#DCE2D5] flex items-center justify-center"
+  }, /*#__PURE__*/React.createElement(AgroIcon, {
+    name: "chart",
+    className: "w-3.5 h-3.5"
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "flex-1 min-w-0"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-bold text-[#252525] truncate"
+  }, n.title), /*#__PURE__*/React.createElement("span", {
+    className: "text-[10px] text-[#646E62] ml-2 shrink-0"
+  }, n.time)), /*#__PURE__*/React.createElement("p", {
+    className: "text-[11px] text-[#3E4F47] mt-0.5 line-clamp-2 leading-relaxed"
+  }, n.desc)), /*#__PURE__*/React.createElement("button", {
+    onClick: e => deleteNotification(n.id, e),
+    className: "text-[#646E62] hover:text-[#96473A] text-xs p-1",
+    title: "Dismiss"
+  }, "×")))));
+}
+
+// Global Error Boundary to prevent blank screens
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = {
+      hasError: false,
+      error: null
+    };
+  }
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      error
+    };
+  }
+  componentDidCatch(error, errorInfo) {
+    console.error("ErrorBoundary caught:", error, errorInfo);
+  }
+  render() {
+    if (this.state.hasError) {
+      return /*#__PURE__*/React.createElement("div", {
+        className: "min-h-screen bg-[#F8F7F5] flex items-center justify-center p-6 font-sans"
+      }, /*#__PURE__*/React.createElement("div", {
+        className: "bg-white border border-[#DCE2D5] rounded-2xl p-8 max-w-md shadow-sm text-center"
+      }, /*#__PURE__*/React.createElement("div", {
+        className: "w-12 h-12 rounded-full bg-[#FDF4E7] text-[#9A6121] flex items-center justify-center mx-auto mb-4 border border-[#E8CCA4]"
+      }, /*#__PURE__*/React.createElement(AgroIcon, {
+        name: "alert",
+        className: "w-5 h-5"
+      })), /*#__PURE__*/React.createElement("h2", {
+        className: "text-base font-bold text-[#252525]"
+      }, "Agrovision Interface Alert"), /*#__PURE__*/React.createElement("p", {
+        className: "text-xs text-[#252525] mt-2 bg-[#F3F5F0] p-3 rounded-lg border border-[#DCE2D5] font-mono break-words"
+      }, this.state.error?.message || "An unexpected error occurred during rendering."), /*#__PURE__*/React.createElement("button", {
+        onClick: () => {
+          this.setState({
+            hasError: false,
+            error: null
+          });
+          window.location.reload();
+        },
+        className: "mt-5 px-5 py-2.5 bg-[#5E7F47] hover:bg-[#486635] text-white text-xs font-bold rounded-xl shadow-xs transition"
+      }, "Reload Interface")));
+    }
+    return this.props.children;
+  }
+}
+
+// Mount root
+const rootEl = document.getElementById("root");
+if (rootEl) {
+  ReactDOM.createRoot(rootEl).render(/*#__PURE__*/React.createElement(ErrorBoundary, null, /*#__PURE__*/React.createElement(App, null)));
+}

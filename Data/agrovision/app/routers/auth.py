@@ -1,0 +1,791 @@
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import time
+import logging
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Optional
+import httpx
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, delete, update
+
+from app.config import FIREBASE_WEB_API_KEY, PREDICTIONS_DIR, UPLOADS_DIR
+from app.database import get_db
+from app.models.farmer import Farmer, Farm, PhoneOtpChallenge
+from app.models.report import DiseaseReport, SMSNotification
+from app.schemas.farmer import FarmerOut
+from app.services.messaging_service import messaging_service
+
+logger = logging.getLogger("agrovision.auth")
+router = APIRouter(prefix="/api/auth", tags=["Farmer Authentication & Profile"])
+
+_AUTH_SECRET_PATH = PREDICTIONS_DIR / ".auth_secret"
+_PIN_ITERATIONS = 200_000
+_OTP_TTL_SECONDS = 300
+_OTP_MAX_ATTEMPTS = 5
+_PIN_MAX_FAILURES = 5
+_PIN_LOCK_MINUTES = 5
+
+
+def _get_auth_secret() -> bytes:
+    env_secret = os.getenv("AGROVISION_AUTH_SECRET")
+    if env_secret:
+        return env_secret.encode("utf-8")
+    if _AUTH_SECRET_PATH.exists():
+        raw = _AUTH_SECRET_PATH.read_text(encoding="utf-8").strip()
+        if raw:
+            return raw.encode("utf-8")
+    generated = secrets.token_hex(32)
+    try:
+        _AUTH_SECRET_PATH.write_text(generated, encoding="utf-8")
+    except Exception as exc:
+        logger.warning(f"Could not persist auth secret file: {exc}")
+    return generated.encode("utf-8")
+
+
+def _b64u_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _b64u_decode(val: str) -> bytes:
+    pad = "=" * (-len(val) % 4)
+    return base64.urlsafe_b64decode(val + pad)
+
+
+def _issue_auth_token(farmer_id: str, ttl_seconds: int = 86400 * 7) -> str:
+    payload = json.dumps({"fid": farmer_id, "exp": int(time.time()) + ttl_seconds}, separators=(",", ":")).encode("utf-8")
+    payload_b64 = _b64u_encode(payload)
+    sig = hmac.new(_get_auth_secret(), payload_b64.encode("ascii"), hashlib.sha256).digest()
+    return f"{payload_b64}.{_b64u_encode(sig)}"
+
+
+def _verify_auth_token(authorization: Optional[str]) -> str:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication session token required.")
+    token = authorization.split(" ", 1)[1].strip()
+    if "." not in token:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid session token format.")
+    payload_b64, sig_b64 = token.split(".", 1)
+    expected_sig = _b64u_encode(hmac.new(_get_auth_secret(), payload_b64.encode("ascii"), hashlib.sha256).digest())
+    if not hmac.compare_digest(sig_b64, expected_sig):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or tampered session token.")
+    try:
+        data = json.loads(_b64u_decode(payload_b64).decode("utf-8"))
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Corrupted session token.")
+    if int(data.get("exp", 0)) < int(time.time()):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session expired. Please sign in again.")
+    fid = data.get("fid")
+    if not fid:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid session subject.")
+    return str(fid)
+
+
+def _hash_pin(pin: str) -> str:
+    clean = (pin or "").strip()
+    if len(clean) < 4:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Security PIN must be at least 4 characters.")
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", clean.encode("utf-8"), bytes.fromhex(salt), _PIN_ITERATIONS)
+    return f"pbkdf2_sha256${salt}${dk.hex()}"
+
+
+def _verify_pin(pin: str, stored_hash: Optional[str]) -> bool:
+    if not stored_hash or "$" not in stored_hash:
+        return False
+    parts = stored_hash.split("$")
+    if len(parts) != 3 or parts[0] != "pbkdf2_sha256":
+        return False
+    _, salt_hex, expected_hex = parts
+    try:
+        dk = hashlib.pbkdf2_hmac("sha256", (pin or "").strip().encode("utf-8"), bytes.fromhex(salt_hex), _PIN_ITERATIONS)
+        return hmac.compare_digest(dk.hex(), expected_hex)
+    except Exception:
+        return False
+
+
+def _hash_otp(challenge_id: str, phone: str, otp: str) -> str:
+    return hashlib.sha256(f"{challenge_id}:{phone}:{(otp or '').strip()}".encode("utf-8")).hexdigest()
+
+
+def _as_utc(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+
+
+class PhoneOtpSendRequest(BaseModel):
+    phone: str = Field(..., description="10-digit mobile number")
+    purpose: str = Field("login", description="OTP purpose: login, signup, or reset_pin")
+
+
+class SignUpRequest(BaseModel):
+    phone: str = Field(..., description="10-digit mobile number")
+    name: str = Field(..., min_length=1, max_length=100, description="Farmer full name")
+    pin: str = Field(..., min_length=4, max_length=64, description="4-12 character Security PIN / Password")
+    otp: str = Field(..., min_length=4, max_length=8, description="6-digit WhatsApp verification OTP")
+    challenge_id: str = Field(..., min_length=8, description="OTP challenge ID from /phone/send-otp")
+    state: Optional[str] = "West Bengal"
+    district: Optional[str] = "Bardhaman"
+    farm_name: Optional[str] = "My Main Farm"
+    preferred_language: Optional[str] = "en"
+
+
+class LoginRequest(BaseModel):
+    phone: str = Field(..., description="10-digit mobile number")
+    pin: Optional[str] = Field(None, description="Farmer Security PIN / Password")
+    otp: Optional[str] = Field(None, description="6-digit WhatsApp OTP")
+    challenge_id: Optional[str] = Field(None, description="OTP challenge ID")
+    new_pin: Optional[str] = Field(None, description="Optional new PIN set during OTP verification")
+    demo_login: bool = Field(False, description="Explicit 1-Click Demo shortcut (9876543210 only)")
+
+
+class GoogleAuthRequest(BaseModel):
+    id_token: str = Field(..., min_length=20, description="Firebase Auth ID Token (JWT)")
+    preferred_language: Optional[str] = "en"
+
+
+class AuthResponse(BaseModel):
+    farmer_id: str
+    phone: Optional[str] = None
+    name: str
+    email: Optional[str] = None
+    photo_url: Optional[str] = None
+    firebase_uid: Optional[str] = None
+    auth_provider: Optional[str] = "phone"
+    has_pin: bool = False
+    auth_token: Optional[str] = None
+    preferred_language: str
+    onboarded: bool = False
+    farm_id: Optional[str] = None
+    farm_name: Optional[str] = None
+    state: Optional[str] = None
+    district: Optional[str] = None
+    message: str
+
+
+class OnboardingRequest(BaseModel):
+    farmer_id: str
+    name: str = Field(..., min_length=1, max_length=100)
+    phone: Optional[str] = None
+    preferred_language: Optional[str] = "en"
+    farm_name: str = Field(..., min_length=1, max_length=120)
+    state: str = "West Bengal"
+    district: str = "Bardhaman"
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    acreage: Optional[float] = 2.5
+    current_crop: str = "Wheat"
+    crop_stage: str = "Vegetative"
+    soil_type: Optional[str] = "Alluvial Loam"
+    sowing_date: Optional[str] = None
+
+def clean_phone_number(phone: str) -> str:
+    cleaned = re.sub(r"[^\d]", "", phone)
+    if len(cleaned) < 10:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Phone number must contain at least 10 digits.",
+        )
+    return cleaned[-10:]  # Take last 10 digits for Indian standard
+
+async def _consume_otp_challenge(
+    db: AsyncSession, phone: str, purposes: tuple, challenge_id: str, otp: str
+) -> PhoneOtpChallenge:
+    res = await db.execute(
+        select(PhoneOtpChallenge).where(
+            PhoneOtpChallenge.id == challenge_id,
+            PhoneOtpChallenge.phone == phone,
+            PhoneOtpChallenge.purpose.in_(purposes),
+        )
+    )
+    challenge = res.scalar_one_or_none()
+    if not challenge:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Verification session not found. Please request a fresh WhatsApp OTP.",
+        )
+    if challenge.verified:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="This OTP has already been used. Please request a new OTP.",
+        )
+    now = datetime.now(timezone.utc)
+    expires_at = _as_utc(challenge.expires_at)
+    if expires_at is None or expires_at < now:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="This OTP has expired. Please request a new 6-digit OTP.",
+        )
+    if (challenge.attempts or 0) >= _OTP_MAX_ATTEMPTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Maximum OTP verification attempts exceeded. Please request a new OTP.",
+        )
+
+    expected_hash = _hash_otp(challenge.id, phone, otp)
+    if not hmac.compare_digest(expected_hash, challenge.otp_hash):
+        challenge.attempts = (challenge.attempts or 0) + 1
+        await db.commit()
+        remaining = max(0, _OTP_MAX_ATTEMPTS - challenge.attempts)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Incorrect OTP code. {remaining} attempt(s) remaining.",
+        )
+
+    challenge.verified = True
+    return challenge
+
+
+def _build_auth_response(
+    farmer: Farmer,
+    farm_obj: Optional[Farm],
+    message: str,
+    fallback_state: Optional[str] = None,
+    fallback_district: Optional[str] = None,
+) -> AuthResponse:
+    district_val = farm_obj.district if farm_obj else None
+    state_val = farm_obj.state if farm_obj else None
+    if farm_obj and (not district_val or not state_val) and farm_obj.region and "," in farm_obj.region:
+        parts = [p.strip() for p in farm_obj.region.split(",")]
+        district_val = district_val or (parts[0] if len(parts) >= 1 else None)
+        state_val = state_val or (parts[1] if len(parts) >= 2 else None)
+    return AuthResponse(
+        farmer_id=farmer.id,
+        phone=farmer.phone,
+        name=farmer.name,
+        email=farmer.email,
+        photo_url=farmer.photo_url,
+        firebase_uid=farmer.firebase_uid,
+        auth_provider=farmer.auth_provider or "phone",
+        has_pin=bool(farmer.pin_hash),
+        auth_token=_issue_auth_token(farmer.id),
+        preferred_language=farmer.preferred_language or "en",
+        onboarded=bool(farmer.onboarded),
+        farm_id=farm_obj.id if farm_obj else None,
+        farm_name=farm_obj.farm_name if farm_obj else None,
+        state=state_val or fallback_state,
+        district=district_val or fallback_district,
+        message=message,
+    )
+
+
+@router.post("/phone/send-otp")
+async def send_phone_otp(req: PhoneOtpSendRequest, db: AsyncSession = Depends(get_db)):
+    """Sends a 6-digit one-time verification code to the farmer's WhatsApp (+91) to prove phone ownership."""
+    phone = clean_phone_number(req.phone)
+    purpose = (req.purpose or "login").strip().lower()
+    if purpose not in {"login", "signup", "reset_pin"}:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid OTP purpose.")
+
+    existing = (await db.execute(select(Farmer).where(Farmer.phone == phone))).scalar_one_or_none()
+    if purpose == "signup" and existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this mobile number already exists. Switch to Sign In and verify your PIN or OTP.",
+        )
+    if purpose in {"login", "reset_pin"} and not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No account is registered with this mobile number. Switch to Register Farm first.",
+        )
+
+    now = datetime.now(timezone.utc)
+    recent = (
+        await db.execute(
+            select(PhoneOtpChallenge)
+            .where(
+                PhoneOtpChallenge.phone == phone,
+                PhoneOtpChallenge.purpose == purpose,
+                PhoneOtpChallenge.verified == False,  # noqa: E712
+            )
+            .order_by(PhoneOtpChallenge.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if recent:
+        created_utc = _as_utc(recent.created_at)
+        if created_utc and (now - created_utc).total_seconds() < 30:
+            wait_sec = max(1, int(30 - (now - created_utc).total_seconds()))
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"OTP already sent recently. Wait {wait_sec}s before requesting another.",
+            )
+
+    await db.execute(
+        update(PhoneOtpChallenge)
+        .where(
+            PhoneOtpChallenge.phone == phone,
+            PhoneOtpChallenge.purpose == purpose,
+            PhoneOtpChallenge.verified == False,  # noqa: E712
+        )
+        .values(expires_at=now - timedelta(seconds=1))
+    )
+
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
+    challenge = PhoneOtpChallenge(
+        phone=phone,
+        purpose=purpose,
+        otp_hash="",
+        attempts=0,
+        verified=False,
+        expires_at=now + timedelta(seconds=_OTP_TTL_SECONDS),
+    )
+    db.add(challenge)
+    await db.flush()
+    challenge.otp_hash = _hash_otp(challenge.id, phone, otp_code)
+    await db.commit()
+
+    purpose_label = "registration" if purpose == "signup" else "sign-in verification"
+    wa_message = (
+        f"AGROVISION Security OTP: {otp_code}\n"
+        f"Use this 6-digit code for {purpose_label} on +91 {phone}.\n"
+        f"Expires in 5 minutes. Never share this code with anyone."
+    )
+    log = await messaging_service.dispatch_whatsapp(
+        db=db,
+        phone_number=phone,
+        message_text=wa_message,
+        farmer_id=existing.id if existing else "global",
+        live=True,
+    )
+
+    dry_run = os.getenv("AGROVISION_DRY_RUN_NOTIFS") == "1"
+    if not dry_run and log.status != "DELIVERED":
+        await db.delete(challenge)
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unable to send WhatsApp verification OTP right now. Ensure WhatsApp is connected or sign in with your PIN / Google.",
+        )
+
+    return {
+        "sent": True,
+        "challenge_id": challenge.id,
+        "channel": "whatsapp",
+        "masked_phone": f"+91 ******{phone[-4:]}",
+        "expires_in_seconds": _OTP_TTL_SECONDS,
+        "message": f"6-digit verification OTP sent via WhatsApp to +91 ******{phone[-4:]}.",
+    }
+
+
+@router.post("/signup", response_model=AuthResponse)
+async def signup(req: SignUpRequest, db: AsyncSession = Depends(get_db)):
+    phone = clean_phone_number(req.phone)
+
+    result = await db.execute(select(Farmer).where(Farmer.phone == phone))
+    if result.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This mobile number is already registered. Please Sign In and verify your PIN or WhatsApp OTP.",
+        )
+
+    await _consume_otp_challenge(db, phone, ("signup",), req.challenge_id, req.otp)
+
+    has_custom_farm = bool(req.farm_name and req.farm_name != "My Main Farm")
+    farmer = Farmer(
+        name=req.name.strip(),
+        phone=phone,
+        auth_provider="phone",
+        pin_hash=_hash_pin(req.pin),
+        preferred_language=req.preferred_language or "en",
+        onboarded=bool(has_custom_farm or (req.name.strip() and req.name.strip() != "Farmer")),
+    )
+    db.add(farmer)
+    await db.flush()
+
+    farm = Farm(
+        farmer_id=farmer.id,
+        farm_name=(req.farm_name or f"{req.name.strip()}'s Farm").strip(),
+        region=f"{req.district}, {req.state}" if req.district and req.state else (req.state or "India"),
+        state=req.state,
+        district=req.district,
+        current_crop="Wheat",
+        crop_stage="Vegetative",
+    )
+    db.add(farm)
+    await db.commit()
+    await db.refresh(farmer)
+    await db.refresh(farm)
+
+    return _build_auth_response(
+        farmer=farmer,
+        farm_obj=farm,
+        message="Phone verified & registration complete! Welcome to AGROVISION.",
+        fallback_state=req.state,
+        fallback_district=req.district,
+    )
+
+
+@router.post("/login", response_model=AuthResponse)
+async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
+    phone = clean_phone_number(req.phone)
+
+    # Explicit 1-Click Demo Credentials shortcut (strictly restricted to demo number 9876543210)
+    if req.demo_login:
+        if phone != "9876543210":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Instant demo login is restricted exclusively to the sandbox demo account.",
+            )
+        farmer = (await db.execute(select(Farmer).where(Farmer.phone == "9876543210"))).scalar_one_or_none()
+        if not farmer:
+            farmer = Farmer(
+                name="Ramesh Patel (Demo)",
+                phone="9876543210",
+                auth_provider="phone",
+                pin_hash=_hash_pin("1234"),
+                preferred_language="en",
+                onboarded=True,
+            )
+            db.add(farmer)
+            await db.flush()
+            db.add(
+                Farm(
+                    farmer_id=farmer.id,
+                    farm_name="Bardhaman North Farm",
+                    region="Bardhaman, West Bengal",
+                    state="West Bengal",
+                    district="Bardhaman",
+                    latitude=23.2324,
+                    longitude=87.8615,
+                    acreage=4.5,
+                    current_crop="Wheat",
+                    crop_stage="Vegetative",
+                    soil_type="Alluvial Clay Loam",
+                )
+            )
+            await db.commit()
+            await db.refresh(farmer)
+        elif not farmer.onboarded:
+            farmer.onboarded = True
+            await db.commit()
+            await db.refresh(farmer)
+        farm_obj = (await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).limit(1))).scalar_one_or_none()
+        return _build_auth_response(farmer, farm_obj, "Demo session ready.")
+
+    farmer = (await db.execute(select(Farmer).where(Farmer.phone == phone))).scalar_one_or_none()
+    if not farmer:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No account found for this mobile number. Switch to 'Register Farm' to create an account.",
+        )
+
+    using_otp = bool((req.otp or "").strip() and (req.challenge_id or "").strip())
+    using_pin = bool((req.pin or "").strip())
+    if not using_otp and not using_pin:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Authentication required: enter your Security PIN or verify with a WhatsApp OTP.",
+        )
+
+    now = datetime.now(timezone.utc)
+    if using_otp:
+        await _consume_otp_challenge(db, phone, ("login", "reset_pin"), req.challenge_id, req.otp)
+        farmer.failed_login_attempts = 0
+        farmer.locked_until = None
+        if req.new_pin and req.new_pin.strip():
+            farmer.pin_hash = _hash_pin(req.new_pin.strip())
+        msg = "Phone verified via WhatsApp OTP! Welcome back."
+    else:
+        locked_until = _as_utc(farmer.locked_until)
+        if locked_until and locked_until > now:
+            wait_mins = max(1, int((locked_until - now).total_seconds() // 60) + 1)
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Too many incorrect PIN attempts. Try again in {wait_mins} minute(s) or sign in using WhatsApp OTP.",
+            )
+        if not farmer.pin_hash:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This phone number does not have a Security PIN set yet. Switch to WhatsApp OTP verification to sign in and protect your account.",
+            )
+        if not _verify_pin(req.pin, farmer.pin_hash):
+            failures = (farmer.failed_login_attempts or 0) + 1
+            farmer.failed_login_attempts = failures
+            if failures >= _PIN_MAX_FAILURES:
+                farmer.locked_until = now + timedelta(minutes=_PIN_LOCK_MINUTES)
+                await db.commit()
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=f"Account temporarily locked for {_PIN_LOCK_MINUTES} minutes after {_PIN_MAX_FAILURES} incorrect PIN attempts. Use WhatsApp OTP instead.",
+                )
+            await db.commit()
+            remaining = _PIN_MAX_FAILURES - failures
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=f"Incorrect Security PIN. {remaining} attempt(s) remaining before temporary lockout.",
+            )
+        farmer.failed_login_attempts = 0
+        farmer.locked_until = None
+        msg = "Security PIN verified! Welcome back."
+
+    await db.commit()
+    await db.refresh(farmer)
+    farm_obj = (await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).limit(1))).scalar_one_or_none()
+    return _build_auth_response(farmer, farm_obj, msg)
+
+
+@router.get("/me", response_model=AuthResponse)
+async def get_current_user(
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_db),
+):
+    """Returns the currently authenticated farmer session strictly verified via Bearer token."""
+    farmer_id = _verify_auth_token(authorization)
+    farmer = (await db.execute(select(Farmer).where(Farmer.id == farmer_id))).scalar_one_or_none()
+    if not farmer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Authenticated farmer account not found.")
+    farm_obj = (await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).limit(1))).scalar_one_or_none()
+    return _build_auth_response(farmer, farm_obj, "Current session verified.")
+
+
+async def _verify_firebase_id_token(id_token: str) -> dict:
+    """Verifies a Firebase ID token using Google Identity Toolkit accounts:lookup."""
+    if not FIREBASE_WEB_API_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Firebase Web API key is not configured on backend.",
+        )
+
+    url = f"https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={FIREBASE_WEB_API_KEY}"
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.post(url, json={"idToken": id_token})
+    except Exception as exc:
+        logger.error(f"Firebase token verification network error: {exc}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unable to reach Firebase verification service.",
+        )
+
+    if resp.status_code != 200:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired Google Firebase authentication token.",
+        )
+
+    payload = resp.json()
+    users = payload.get("users") or []
+    if not users:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="No Firebase user associated with this token.",
+        )
+    return users[0]
+
+
+@router.post("/google", response_model=AuthResponse)
+async def google_login(req: GoogleAuthRequest, db: AsyncSession = Depends(get_db)):
+    """Verifies Firebase Google Sign-In ID token and syncs farmer profile with SQLite."""
+    fb_user = await _verify_firebase_id_token(req.id_token)
+    uid = fb_user.get("localId")
+    email = fb_user.get("email")
+    display_name = fb_user.get("displayName") or (email.split("@")[0] if email else "AGROVISION Farmer")
+    photo_url = fb_user.get("photoUrl")
+
+    farmer = None
+    if uid:
+        res = await db.execute(select(Farmer).where(Farmer.firebase_uid == uid))
+        farmer = res.scalar_one_or_none()
+    if not farmer and email:
+        res = await db.execute(select(Farmer).where(Farmer.email == email))
+        farmer = res.scalar_one_or_none()
+
+    if farmer:
+        farmer.firebase_uid = uid or farmer.firebase_uid
+        farmer.email = email or farmer.email
+        farmer.name = display_name or farmer.name
+        farmer.photo_url = photo_url or farmer.photo_url
+        farmer.auth_provider = "google"
+        if req.preferred_language:
+            farmer.preferred_language = req.preferred_language
+        msg = "Signed in with Google successfully! Welcome back."
+    else:
+        farmer = Farmer(
+            name=display_name,
+            email=email,
+            firebase_uid=uid,
+            photo_url=photo_url,
+            auth_provider="google",
+            preferred_language=req.preferred_language or "en",
+            onboarded=False,
+        )
+        db.add(farmer)
+        await db.flush()
+        msg = "Google account registered! Complete your farm profile to tailor AGROVISION."
+
+    await db.commit()
+    await db.refresh(farmer)
+
+    farm_res = await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).limit(1))
+    farm_obj = farm_res.scalar_one_or_none()
+
+    district_val = None
+    state_val = None
+    if farm_obj:
+        district_val = farm_obj.district
+        state_val = farm_obj.state
+        if (not district_val or not state_val) and farm_obj.region and "," in farm_obj.region:
+            parts = [p.strip() for p in farm_obj.region.split(",")]
+            district_val = district_val or (parts[0] if len(parts) >= 1 else None)
+            state_val = state_val or (parts[1] if len(parts) >= 2 else None)
+
+    return _build_auth_response(farmer, farm_obj, msg)
+
+
+@router.post("/onboarding", response_model=AuthResponse)
+async def complete_onboarding(
+    req: OnboardingRequest,
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_db),
+):
+    """Saves personalized farmer & primary farm setup after first login."""
+    if authorization:
+        token_fid = _verify_auth_token(authorization)
+        if token_fid != req.farmer_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Session token does not match farmer account.")
+
+    res = await db.execute(select(Farmer).where(Farmer.id == req.farmer_id))
+    farmer = res.scalar_one_or_none()
+    if not farmer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farmer account not found.")
+
+    farmer.name = req.name.strip() or farmer.name
+    if req.phone and req.phone.strip():
+        cleaned_phone = clean_phone_number(req.phone.strip())
+        collision = (
+            await db.execute(select(Farmer).where(Farmer.phone == cleaned_phone, Farmer.id != farmer.id))
+        ).scalar_one_or_none()
+        if collision:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This mobile number is already linked to another AGROVISION account.",
+            )
+        farmer.phone = cleaned_phone
+    if req.preferred_language:
+        farmer.preferred_language = req.preferred_language
+    farmer.onboarded = True
+
+    farm_res = await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).order_by(Farm.created_at.asc()).limit(1))
+    farm_obj = farm_res.scalar_one_or_none()
+    region_str = f"{req.district}, {req.state}" if req.district and req.state else (req.state or req.district or "India")
+
+    if farm_obj:
+        farm_obj.farm_name = req.farm_name.strip()
+        farm_obj.state = req.state
+        farm_obj.district = req.district
+        farm_obj.region = region_str
+        farm_obj.latitude = req.latitude
+        farm_obj.longitude = req.longitude
+        farm_obj.acreage = req.acreage or 2.5
+        farm_obj.current_crop = req.current_crop
+        farm_obj.crop_stage = req.crop_stage
+        farm_obj.soil_type = req.soil_type or "Alluvial Loam"
+        farm_obj.sowing_date = req.sowing_date
+    else:
+        farm_obj = Farm(
+            farmer_id=farmer.id,
+            farm_name=req.farm_name.strip(),
+            state=req.state,
+            district=req.district,
+            region=region_str,
+            latitude=req.latitude,
+            longitude=req.longitude,
+            acreage=req.acreage or 2.5,
+            current_crop=req.current_crop,
+            crop_stage=req.crop_stage,
+            soil_type=req.soil_type or "Alluvial Loam",
+            sowing_date=req.sowing_date,
+        )
+        db.add(farm_obj)
+
+    await db.commit()
+    await db.refresh(farmer)
+    await db.refresh(farm_obj)
+
+    return _build_auth_response(
+        farmer=farmer,
+        farm_obj=farm_obj,
+        message="Farm onboarding saved! Your dashboard is now tailored to your parcel.",
+    )
+
+
+@router.delete("/account")
+async def delete_farmer_account(
+    farmer_id: str = Query(..., description="Farmer UUID to permanently delete"),
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_db),
+):
+    """Permanently deletes the farmer profile, farms, reports, SMS logs, and uploaded scan images."""
+    token_fid = _verify_auth_token(authorization)
+    if token_fid != farmer_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to delete another farmer's account.",
+        )
+    res = await db.execute(select(Farmer).where(Farmer.id == farmer_id))
+    farmer = res.scalar_one_or_none()
+    if not farmer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found.")
+
+    # Gather reports tied to this farmer or any of their farms
+    farm_res = await db.execute(select(Farm.id).where(Farm.farmer_id == farmer_id))
+    farm_ids = [row[0] for row in farm_res.all()]
+
+    rep_query = select(DiseaseReport)
+    if farm_ids:
+        rep_query = rep_query.where((DiseaseReport.farmer_id == farmer_id) | (DiseaseReport.farm_id.in_(farm_ids)))
+    else:
+        rep_query = rep_query.where(DiseaseReport.farmer_id == farmer_id)
+
+    from sqlalchemy.orm import selectinload
+    rep_res = await db.execute(rep_query.options(selectinload(DiseaseReport.images)))
+    reports = rep_res.scalars().all()
+    report_ids = [r.id for r in reports]
+
+    # Remove uploaded image files cleanly
+    for r in reports:
+        for img in r.images:
+            if img.image_path:
+                img_file = Path(UPLOADS_DIR) / img.image_path
+                try:
+                    if img_file.exists():
+                        os.remove(img_file)
+                except Exception as exc:
+                    logger.warning(f"Failed deleting scan image {img_file}: {exc}")
+
+    # Delete SMS logs referencing farmer or reports first to preserve FK integrity
+    if report_ids:
+        await db.execute(
+            delete(SMSNotification).where(
+                (SMSNotification.farmer_id == farmer_id) | (SMSNotification.report_id.in_(report_ids))
+            )
+        )
+    else:
+        await db.execute(delete(SMSNotification).where(SMSNotification.farmer_id == farmer_id))
+
+    for r in reports:
+        await db.delete(r)
+
+    from app.models.notification import NotificationChannelConfig, NotificationLog
+    await db.execute(delete(NotificationLog).where(NotificationLog.farmer_id == farmer_id))
+    await db.execute(delete(NotificationChannelConfig).where(NotificationChannelConfig.farmer_id == farmer_id))
+
+    await db.delete(farmer)
+    await db.commit()
+
+    return {
+        "deleted": True,
+        "farmer_id": farmer_id,
+        "reports_removed": len(report_ids),
+        "farms_removed": len(farm_ids),
+        "message": "Your AGROVISION account and all associated farm and diagnostic data have been permanently deleted.",
+    }

@@ -1,0 +1,19 @@
+{
+  "auth": {
+    "providers": {
+      "anonymous": false,
+      "emailPassword": false,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "AGROVISION",
+        "supportEmail": "agritechfusion@gmail.com",
+        "authorizedRedirectUris": [
+          "https://agrovision-agritech-26180.firebaseapp.com/__/auth/handler",
+          "http://localhost:3000",
+          "http://localhost:3000/__/auth/handler",
+          "http://localhost:8000",
+          "http://localhost:8000/__/auth/handler"
+        ]
+      }
+    }
+  }
+}

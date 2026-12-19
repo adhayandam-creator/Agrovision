@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AGROVISION — Agricultural Platform</title>
+  <link rel="icon" type="image/jpeg" href="images/agrovision_logo.jpg" />
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS (Local Vendor Script with CDN Fallback) -->
+  <script src="js/vendor/tailwindcss.js"></script>
+  <script>
+    if (!window.tailwind) {
+      document.write('<script src="https://cdn.tailwindcss.com"><\/script>');
+    }
+  </script>
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              sage: { DEFAULT: '#88A76E', light: '#EBF2E4' },
+              olive: { DEFAULT: '#5E7F47', dark: '#486635', deep: '#3E4F47' },
+              cream: { DEFAULT: '#F8F7F5', soft: '#F3F5F0', subtle: '#DCE2D5' },
+              earth: { DEFAULT: '#C98842', dark: '#9A6121', light: '#E8CCA4' },
+              darkOlive: '#252525',
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <!-- Three.js (Local Vendor Script with CDN Fallback) -->
+  <script src="js/vendor/three.min.js"></script>
+  <script>
+    if (typeof THREE === "undefined") {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');
+    }
+  </script>
+
+  <!-- React 18 & ReactDOM (Local Vendor Scripts with CDN Fallback) -->
+  <script src="js/vendor/react.min.js"></script>
+  <script>
+    if (typeof React === "undefined") {
+      document.write('<script src="https://unpkg.com/react@18/umd/react.production.min.js"><\/script>');
+    }
+  </script>
+  <script src="js/vendor/react-dom.min.js"></script>
+  <script>
+    if (typeof ReactDOM === "undefined") {
+      document.write('<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"><\/script>');
+    }
+  </script>
+
+  <!-- Custom Design System Styles -->
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- Leaflet CSS & JS for Geospatial Farm Intelligence -->
+  <link rel="stylesheet" href="css/leaflet.css" />
+  <script src="js/vendor/leaflet.js"></script>
+  <script>
+    if (typeof L === "undefined") {
+      document.write('<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />');
+      document.write('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>');
+    }
+  </script>
+</head>
+<body class="bg-[#F8F7F5] text-[#252525] antialiased selection:bg-[#88A76E]/35 selection:text-[#252525]">
+  <!-- React Mount Root -->
+  <div id="root">
+    <!-- Initial Loading State -->
+    <div style="display: flex; height: 100vh; align-items: center; justify-content: center; background-color: #F8F7F5; font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;">
+      <div style="text-align: center; padding: 2rem;">
+        <div style="width: 56px; height: 56px; border-radius: 14px; background-color: #14281F; border: 1px solid #28402D; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; overflow: hidden; padding: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
+          <img src="images/agrovision_logo.jpg" alt="AGROVISION Logo" style="width: 100%; height: 100%; object-fit: contain;" />
+        </div>
+        <div style="width: 32px; height: 32px; border: 3px solid #EBF2E4; border-top-color: #5E7F47; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 14px;"></div>
+        <h2 style="font-weight: 800; color: #252525; font-size: 1.125rem; margin: 0; letter-spacing: -0.01em;">AGROVISION</h2>
+        <p style="font-size: 0.8125rem; color: #646E62; margin-top: 6px; font-weight: 500;">Initializing Platform...</p>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+
+  <!-- Client-side Scripts -->
+  <script type="module" src="js/firebase_auth.js"></script>
+  <script src="js/translations.js"></script>
+  <script src="js/crops_data.js"></script>
+  <script src="js/pathology_dataset.js"></script>
+  <script src="js/three_canopy.js"></script>
+  <script src="js/api_client.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

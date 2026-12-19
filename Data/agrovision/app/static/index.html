@@ -1,0 +1,2289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FUTURE AGRITECH — Enterprise Agricultural Intelligence Platform</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN + Strict Color Hunt Palette Extension -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            sage: { DEFAULT: '#C0C78C', light: '#DFE4BE' },
+            olive: { DEFAULT: '#A6B37D', dark: '#8F9D65', deep: '#4D533C' },
+            cream: { DEFAULT: '#FEFAE0', soft: '#FAF7EA', subtle: '#F5F1D7' },
+            earth: { DEFAULT: '#B99470', dark: '#9D7B58', light: '#D8C2AA' },
+            darkOlive: '#282D1D',
+          }
+        }
+      }
+    };
+  </script>
+  
+  <!-- Leaflet CSS & JS (for Geospatial Farm Intelligence Map) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Chart.js (for Predictive Analytics Historical Trends) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Three.js CDN (for Interactive 3D Digital Twin Field Model) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- React 18 & ReactDOM UMD (for Interactive Task Hub & Live Monitoring) -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Custom Agritech Enterprise Design System -->
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body class="bg-[#FEFAE0]
+  <!-- Compatibility Layer for Legacy Headless Bindings (Zero Visual Footprint) -->
+  <div id="legacyCompatStore" class="hidden" aria-hidden="true" style="display:none !important;">
+    <span id="sidebarUserName">Kisan Mitra</span>
+    <span id="sidebarParcelName">Bardhaman North (4.5 ac)</span>
+    <span id="sidebarParcelCrop">Wheat (Vegetative)</span>
+    <button id="sidebarProfileBtn" type="button"></button>
+    <span id="dashRain">0.0 mm</span>
+    <span id="dashSprayPill">Optimal Spray Window</span>
+    <button id="micHeroBtn" type="button"></button>
+    <div id="mobileDrawer"></div>
+    <div id="mobileDrawerBackdrop"></div>
+    <button id="sidebarToggleBtn"></button>
+    <button id="closeMobileDrawerBtn"></button>
+    <button id="mobileNavMoreBtn"></button>
+    <select id="cropTypeSelect"></select>
+    <button id="openQrCodeBtn" type="button"></button>
+    <div id="qrModal"><img id="qrImage" /></div>
+    <button id="closeQrModalBtn" type="button"></button>
+    <button id="closeQrModalBtn2" type="button"></button>
+  </div>
+ text-[#282D1D] antialiased flex flex-col min-h-screen selection:bg-[#C0C78C]/40 selection:text-[#282D1D]">
+
+  <!-- =========================================================================
+       0. INCOMING SMARTPHONE SMS ALERT TOAST (Modern Glassmorphic Notification)
+       ========================================================================= -->
+  <div id="smsIncomingToast" class="hidden fixed top-4 right-4 max-w-sm w-[94%] sm:w-full z-50 transform transition-all duration-300 ease-out shadow-2xl rounded-2xl overflow-hidden border border-[#A6B37D]/30 bg-white/95 backdrop-blur-md">
+    <div class="bg-gradient-to-r from-[#4D533C] to-[#282D1D] text-white px-4 py-3 flex items-center justify-between border-b border-[#282D1D]">
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 rounded-lg bg-[#A6B37D]/30 flex items-center justify-center text-[#C0C78C]">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold tracking-wider uppercase text-[#DFE4BE]">Kisan Telemetry • SMS Dispatch</div>
+          <div id="smsToastSender" class="text-[10px] text-[#C0C78C] font-medium">Live Transmission to Mobile</div>
+        </div>
+      </div>
+      <button id="closeSmsToastBtn" class="text-white/60 hover:text-white font-medium text-lg leading-none p-1 transition">&times;</button>
+    </div>
+    <div class="p-3.5 bg-[#FCFAF2] space-y-3">
+      <pre id="smsToastText" class="text-[11px] bg-white p-3 rounded-xl border border-[#E5E0C4] text-[#282D1D] font-mono whitespace-pre-wrap leading-relaxed shadow-inner max-h-48 overflow-y-auto"></pre>
+      
+      <div class="grid grid-cols-2 gap-2">
+        <a id="sendWhatsAppBtn" href="#" target="_blank" class="flex items-center justify-center gap-1.5 text-xs font-semibold bg-[#25D366] hover:bg-[#20ba59] text-white py-2 px-2.5 rounded-xl shadow-sm transition active:scale-95 text-center">
+          <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/></svg>
+          <span>WhatsApp</span>
+        </a>
+        <a id="openPhoneSmsLink" href="#" class="flex items-center justify-center gap-1.5 text-xs font-semibold bg-[#282D1D] hover:bg-[#4D533C] text-white py-2 px-2.5 rounded-xl shadow-sm transition active:scale-95 text-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+          <span>Phone SMS</span>
+        </a>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-[#E5E0C4]">
+        <div class="flex items-center gap-1.5">
+          <button id="copySmsBtn" type="button" class="text-xs bg-[#F6F3DF] hover:bg-[#EFEBD4] text-[#282D1D] font-semibold px-2.5 py-1 rounded-lg transition border border-[#E5E0C4]">Copy</button>
+          
+        </div>
+        <button id="shareSmsBtn" type="button" class="text-xs bg-[#F3F6E8] hover:bg-[#E2EBBF] text-[#444C33] border border-[#C8D3A3] font-semibold px-2.5 py-1 rounded-lg transition">Share</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global In-App Toast Container -->
+  <div id="agroToastContainer" class="agro-toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- =========================================================================
+       1. SLIM HORIZONTAL TOP NAVIGATION (STRICTLY NO SIDEBAR)
+       ========================================================================= -->
+  <header class="top-nav-bar">
+    <div class="top-nav-container">
+      
+      <!-- Left: Logo & Branding -->
+      <div class="flex items-center gap-3 shrink-0">
+        <a href="#dashboard" data-nav-target="dashboard" class="flex items-center gap-2.5 text-decoration-none group cursor-pointer">
+          <div class="w-9 h-9 rounded-xl bg-[#A6B37D] text-white flex items-center justify-center shadow-xs group-hover:bg-[#8F9D65] transition border border-[#C0C78C]/40">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-sm tracking-tight text-[#282D1D] leading-tight">FUTURE AGRITECH</span>
+              <span class="text-[9px] font-bold bg-[#FEFAE0] text-[#4D533C] px-1.5 py-0.5 rounded border border-[#E5E0C4] uppercase tracking-wider">AI PRO</span>
+            </div>
+            <p class="text-[10px] text-[#747A64] font-medium leading-none mt-0.5">Agricultural Intelligence Platform</p>
+          </div>
+        </a>
+      </div>
+
+      <!-- Center: Main Navigation Links Arranged Horizontally -->
+      <nav class="top-nav-menu" aria-label="Main Navigation">
+        <button type="button" data-nav-target="dashboard" class="app-nav-link active">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 12a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z"/></svg>
+          <span>Command Centre</span>
+        </button>
+        
+        <button type="button" data-nav-target="diagnosis" class="app-nav-link">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+          <span>Diagnosis Lab</span>
+        </button>
+        
+        <button type="button" data-nav-target="geospatial" class="app-nav-link">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+          <span>GIS Farm Map</span>
+        </button>
+        
+        <button type="button" data-nav-target="analytics" class="app-nav-link">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          <span>Climate Analytics</span>
+        </button>
+        
+        <button type="button" data-nav-target="advisory" class="app-nav-link">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          <span>104 Crops Guide</span>
+        </button>
+        
+        <button type="button" data-nav-target="assistant" class="app-nav-link">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+          <span>Kisan AI Assistant</span>
+        </button>
+        
+        <button type="button" data-nav-target="landing" class="app-nav-link">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Overview</span>
+        </button>
+        
+        <button type="button" data-nav-target="profile" class="app-nav-link">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+          <span>Farm Profile</span>
+        </button>
+      </nav>
+
+      <!-- Right: Parcel Selector, Language, Quick Scan, Profile Avatar -->
+      <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <!-- Header Farm Parcel Selector -->
+        <div class="hidden xl:flex items-center gap-1.5">
+          <select id="dashHeaderFarmSelector" aria-label="Header Farm Selector" class="bg-[#FCFAF2] border border-[#E5E0C4] text-[#282D1D] text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-[#A6B37D] focus:outline-none cursor-pointer shadow-xs hover:border-[#CEC7A2] transition">
+            <option value="farm_wb_01" selected>Parcel 1: Bardhaman North (4.5 ac • Wheat)</option>
+            <option value="farm_wb_02">Parcel 2: Kalna Delta (3.2 ac • Paddy)</option>
+            <option value="farm_mp_01">Parcel 3: Malwa Black Soil (5.0 ac • Soybean)</option>
+            <option value="farm_pb_01">Parcel 4: Ludhiana Canal Belt (6.0 ac • Cotton)</option>
+          </select>
+        </div>
+
+        <!-- Language Select -->
+        <select id="langSelect" aria-label="Select Language" class="bg-[#FCFAF2] border border-[#E5E0C4] text-[#282D1D] text-xs rounded-lg px-2 py-1.5 font-semibold focus:ring-2 focus:ring-[#A6B37D] focus:outline-none cursor-pointer hover:border-[#CEC7A2] transition">
+          <option value="en">English (EN)</option>
+          <option value="hi">हिंदी (Hindi)</option>
+          <option value="bn">বাংলা (Bengali)</option>
+          <option value="pa">ਪੰਜਾਬੀ (Punjabi)</option>
+          <option value="ta">தமிழ் (Tamil)</option>
+          <option value="te">తెలుగు (Telugu)</option>
+          <option value="kn">ಕನ್ನಡ (Kannada)</option>
+          <option value="mr">मराठी (Marathi)</option>
+        </select>
+
+        <!-- Quick Scan CTA -->
+        <button id="quickScanCtaBtn" type="button" class="bg-[#A6B37D] hover:bg-[#8F9D65] text-white font-semibold text-xs px-3.5 py-1.5 rounded-lg shadow-xs transition active:scale-95 flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span class="hidden sm:inline">Scan Specimen</span><span class="sm:hidden">Scan</span>
+        </button>
+
+        <!-- Profile Button -->
+        <button id="headerAuthBtn" type="button" class="bg-[#FCFAF2] hover:bg-[#F6F3DF] text-[#282D1D] text-xs px-2.5 py-1.5 rounded-full flex items-center gap-2 font-semibold transition border border-[#E5E0C4]">
+          <div class="w-6 h-6 rounded-full bg-[#A6B37D] text-white font-bold text-[10px] flex items-center justify-center">KM</div>
+          <span id="headerUserName" class="hidden md:inline">Kisan Mitra</span>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       2. MAIN VIEWPORT (All 8 Screens Contained Centrally)
+       ========================================================================= -->
+  <main class="flex-grow max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6">
+    
+<section id="screenLanding" class="screen-view active space-y-10">
+          
+          <!-- Hero Section -->
+          <div class="agro-card-hero p-8 sm:p-12 text-center relative shadow-lg">
+            <div class="max-w-3xl mx-auto space-y-5">
+              <div class="inline-flex items-center gap-2 bg-white/10 border border-[#A6B37D]/30 text-[#C0C78C] text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider backdrop-blur-sm">
+                <span>Enterprise Agritech & Crop Pathology Suite</span>
+              </div>
+
+              <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white tracking-tight leading-tight">
+                Pre-Symptomatic Crop Health & Edge Agricultural Intelligence
+              </h1>
+
+              <p class="text-sm sm:text-base text-[#FEFAE0] max-w-2xl mx-auto leading-relaxed font-normal">
+                Predict fungal outbreaks <b>48 to 72 hours before visible foliar symptoms emerge</b> using first-principles thermodynamic microclimate modeling, 69,600-image multimodal vision AI, and native voice advisories.
+              </p>
+
+              <!-- Main Hero CTAs -->
+              <div class="flex flex-wrap items-center justify-center gap-3 pt-3">
+                <button type="button" data-nav-target="diagnosis" class="agro-btn agro-btn-accent text-sm px-6 py-3 flex items-center gap-2">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                  <span>Open Diagnosis Lab</span>
+                </button>
+                <button type="button" data-nav-target="dashboard" class="agro-btn bg-white/10 hover:bg-white/20 text-white border border-white/20 text-sm px-6 py-3 flex items-center gap-2">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 12a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z"/></svg>
+                  <span>Launch Command Centre</span>
+                </button>
+                <button type="button" data-nav-target="geospatial" class="agro-btn bg-white text-[#282D1D] hover:bg-[#F6F3DF] text-sm px-5 py-3 flex items-center gap-2">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                  <span>Explore GIS Farm Map</span>
+                </button>
+              </div>
+
+              <!-- Proof Metrics Strip -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t border-white/10 max-w-2xl mx-auto text-center">
+                <div>
+                  <div class="text-2xl font-extrabold text-[#A6B37D]">104 Crops</div>
+                  <div class="text-[11px] text-[#DFE4BE]/80 uppercase font-semibold">Agronomic Registry</div>
+                </div>
+                <div>
+                  <div class="text-2xl font-extrabold text-[#A6B37D]">69,600</div>
+                  <div class="text-[11px] text-[#DFE4BE]/80 uppercase font-semibold">Field Images Trained</div>
+                </div>
+                <div>
+                  <div class="text-2xl font-extrabold text-[#A6B37D]">48-72 hrs</div>
+                  <div class="text-[11px] text-[#DFE4BE]/80 uppercase font-semibold">Early Warning</div>
+                </div>
+                <div>
+                  <div class="text-2xl font-extrabold text-[#A6B37D]">&lt; 15 min</div>
+                  <div class="text-[11px] text-[#DFE4BE]/80 uppercase font-semibold">Agronomist SLA</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Instant Diagnostic Simulator Demo -->
+          <div class="agro-card p-6 sm:p-8 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E0C4] pb-4">
+              <div>
+                <h2 class="text-lg font-bold text-[#282D1D] flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#A6B37D]"></span>
+                  <span>Instant Field Diagnosis Simulator</span>
+                </h2>
+                <p class="text-xs text-[#747A64] mt-0.5">Click any field leaf specimen below to simulate live neural inference in 1 click:</p>
+              </div>
+              <span class="provenance-tag provenance-tag-live">
+                Deterministic Biological Guard Active
+              </span>
+            </div>
+
+            <!-- Sample Leaf Test Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              
+              <!-- Sample 1: Rice Sheath Blight -->
+              <div class="demo-specimen-card bg-[#FCFAF2] hover:bg-[#F3F6E8]/50 border border-[#E5E0C4] hover:border-[#A6B37D] rounded-xl p-3.5 cursor-pointer transition shadow-xs space-y-2.5" data-sample="sheath_blight" data-crop="Rice">
+                <div class="h-32 rounded-lg overflow-hidden relative bg-[#EFEBD4]">
+                  <img src="/static/samples/sheath_blight.jpg" alt="Rice Sheath Blight" class="w-full h-full object-cover" />
+                  <span class="absolute top-2 left-2 text-[10px] font-bold bg-rose-600 text-white px-2 py-0.5 rounded-full shadow-xs">Fungal Blight</span>
+                </div>
+                <div>
+                  <div class="font-bold text-sm text-[#282D1D]">Rice Sheath Blight</div>
+                  <div class="text-xs text-[#747A64]">Rhizoctonia solani • Paddy Leaf</div>
+                </div>
+                <button type="button" class="agro-btn agro-btn-primary w-full py-2 text-xs">
+                  Test This Specimen
+                </button>
+              </div>
+
+              <!-- Sample 2: Aphids Infestation -->
+              <div class="demo-specimen-card bg-[#FCFAF2] hover:bg-[#F3F6E8]/50 border border-[#E5E0C4] hover:border-[#A6B37D] rounded-xl p-3.5 cursor-pointer transition shadow-xs space-y-2.5" data-sample="aphids" data-crop="Wheat">
+                <div class="h-32 rounded-lg overflow-hidden relative bg-[#EFEBD4]">
+                  <img src="/static/samples/aphids.jpg" alt="Aphids Colony" class="w-full h-full object-cover" />
+                  <span class="absolute top-2 left-2 text-[10px] font-bold bg-amber-600 text-white px-2 py-0.5 rounded-full shadow-xs">Pest Colony</span>
+                </div>
+                <div>
+                  <div class="font-bold text-sm text-[#282D1D]">Aphid Infestation</div>
+                  <div class="text-xs text-[#747A64]">Rhopalosiphum padi • Wheat Leaf</div>
+                </div>
+                <button type="button" class="agro-btn agro-btn-primary w-full py-2 text-xs">
+                  Test This Specimen
+                </button>
+              </div>
+
+              <!-- Sample 3: Powdery Mildew -->
+              <div class="demo-specimen-card bg-[#FCFAF2] hover:bg-[#F3F6E8]/50 border border-[#E5E0C4] hover:border-[#A6B37D] rounded-xl p-3.5 cursor-pointer transition shadow-xs space-y-2.5" data-sample="powdery_mildew" data-crop="Barley">
+                <div class="h-32 rounded-lg overflow-hidden relative bg-[#EFEBD4]">
+                  <img src="/static/samples/powdery_mildew.jpg" alt="Powdery Mildew" class="w-full h-full object-cover" />
+                  <span class="absolute top-2 left-2 text-[10px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-full shadow-xs">Foliar Powder</span>
+                </div>
+                <div>
+                  <div class="font-bold text-sm text-[#282D1D]">Powdery Mildew</div>
+                  <div class="text-xs text-[#747A64]">Blumeria graminis • Foliar Spots</div>
+                </div>
+                <button type="button" class="agro-btn agro-btn-primary w-full py-2 text-xs">
+                  Test This Specimen
+                </button>
+              </div>
+
+              <!-- Sample 4: Leaf Rust -->
+              <div class="demo-specimen-card bg-[#FCFAF2] hover:bg-[#F3F6E8]/50 border border-[#E5E0C4] hover:border-[#A6B37D] rounded-xl p-3.5 cursor-pointer transition shadow-xs space-y-2.5" data-sample="leaf_rust" data-crop="Wheat">
+                <div class="h-32 rounded-lg overflow-hidden relative bg-[#EFEBD4]">
+                  <img src="/static/samples/leaf_rust.jpg" alt="Wheat Leaf Rust" class="w-full h-full object-cover" />
+                  <span class="absolute top-2 left-2 text-[10px] font-bold bg-orange-600 text-white px-2 py-0.5 rounded-full shadow-xs">Brown Rust</span>
+                </div>
+                <div>
+                  <div class="font-bold text-sm text-[#282D1D]">Wheat Brown Rust</div>
+                  <div class="text-xs text-[#747A64]">Puccinia triticina • Orange Pustules</div>
+                </div>
+                <button type="button" class="agro-btn agro-btn-primary w-full py-2 text-xs">
+                  Test This Specimen
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6 Engineered Pillars Grid -->
+          <div class="space-y-4">
+            <div class="text-center max-w-xl mx-auto space-y-1">
+              <h2 class="text-2xl font-bold text-[#282D1D] tracking-tight">Engineered for Indian Rural Realities</h2>
+              <p class="text-xs text-[#747A64]">Every architectural decision solves a verified physical failure point in traditional field sensors.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div class="agro-card p-5 space-y-2.5">
+                <div class="w-9 h-9 rounded-lg bg-[#F3F6E8] text-[#282D1D] flex items-center justify-center font-bold">
+                  <svg class="w-5 h-5 text-[#4D533C]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                </div>
+                <h3 class="font-bold text-sm text-[#282D1D]">Virtual Leaf Wetness (LWD)</h3>
+                <p class="text-xs text-[#4D533C] leading-relaxed">
+                  Physical resistance grid sensors fail within weeks from mud splattering and corrosion. AGROVISION computes surface dew formation thermodynamically using the Magnus-Tetens boundary layer formulation.
+                </p>
+              </div>
+
+              <div class="agro-card p-5 space-y-2.5">
+                <div class="w-9 h-9 rounded-lg bg-[#F3F6E8] text-[#282D1D] flex items-center justify-center font-bold">
+                  <svg class="w-5 h-5 text-[#4D533C]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                </div>
+                <h3 class="font-bold text-sm text-[#282D1D]">Anti-Selfie Biological Guard</h3>
+                <p class="text-xs text-[#4D533C] leading-relaxed">
+                  Before invoking neural weights, an ultra-fast (&lt;15ms) multi-cascade filter evaluates Haar face/body cascades and HSV chlorophyll saturation, rejecting human skin or walls from false alarms.
+                </p>
+              </div>
+
+              <div class="agro-card p-5 space-y-2.5">
+                <div class="w-9 h-9 rounded-lg bg-[#F3F6E8] text-[#282D1D] flex items-center justify-center font-bold">
+                  <svg class="w-5 h-5 text-[#4D533C]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                </div>
+                <h3 class="font-bold text-sm text-[#282D1D]">Zero-Cloud Offline Autonomy</h3>
+                <p class="text-xs text-[#4D533C] leading-relaxed">
+                  Rural farmlands experience frequent cellular dead zones. The edge node executes on-device 1D Kalman drift filtering and buffers all transactions in a local SQLite FIFO queue with zero data loss.
+                </p>
+              </div>
+
+              <div class="agro-card p-5 space-y-2.5">
+                <div class="w-9 h-9 rounded-lg bg-[#F3F6E8] text-[#282D1D] flex items-center justify-center font-bold">
+                  <svg class="w-5 h-5 text-[#4D533C]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                </div>
+                <h3 class="font-bold text-sm text-[#282D1D]">15-Min Agronomist Triage</h3>
+                <p class="text-xs text-[#4D533C] leading-relaxed">
+                  AI must never hallucinate on ambiguous pathology. Any diagnostic confidence below 60% automatically triggers a 15-minute Human-in-the-Loop SLA with certified university agronomists before recommending sprays.
+                </p>
+              </div>
+
+              <div class="agro-card p-5 space-y-2.5">
+                <div class="w-9 h-9 rounded-lg bg-[#F3F6E8] text-[#282D1D] flex items-center justify-center font-bold">
+                  <svg class="w-5 h-5 text-[#4D533C]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 100-6 3 3 0 000 6z"/></svg>
+                </div>
+                <h3 class="font-bold text-sm text-[#282D1D]">Vernacular Voice-First Dispatch</h3>
+                <p class="text-xs text-[#4D533C] leading-relaxed">
+                  Removes literacy barriers by delivering automated voice notes in Bengali, Hindi, and regional dialects directly through WhatsApp, paired with local village Green Clinics for 24-hour bio-rational input fulfillment.
+                </p>
+              </div>
+
+              <div class="agro-card p-5 space-y-2.5">
+                <div class="w-9 h-9 rounded-lg bg-[#F3F6E8] text-[#282D1D] flex items-center justify-center font-bold">
+                  <svg class="w-5 h-5 text-[#4D533C]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </div>
+                <h3 class="font-bold text-sm text-[#282D1D]">40% Chemical Cost Savings</h3>
+                <p class="text-xs text-[#4D533C] leading-relaxed">
+                  Replaces calendar spraying with precision spot applications and bio-IPM alternatives (*Trichoderma*, Neem Azadirachtin), saving smallholders ₹15,000–₹30,000 per season.
+                </p>
+              </div>
+            </div>
+          </div>
+
+        </section>
+
+        <section id="screenDashboard" class="screen-view space-y-6">
+          
+          <!-- Command Centre Top Status Header Strip -->
+          <div class="agro-card p-5 sm:p-6 bg-[#FCFAF2] border border-[#E5E0C4] shadow-xs relative overflow-hidden">
+            <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 relative z-10">
+              <div class="space-y-1.5 max-w-2xl">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4D533C] bg-[#FEFAE0] border border-[#E5E0C4] px-3 py-0.5 rounded-full">
+                    <span id="dashFarmerGreeting">Namaste, Ramesh Kumar Patel</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4D533C] bg-[#F3F6E8] border border-[#C8D3A3] px-2.5 py-0.5 rounded-full">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#A6B37D] animate-pulse"></span>
+                    <span id="dashLiveSyncStatus">Live IoT Telemetry • Synced 2m ago</span>
+                  </span>
+                </div>
+
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-[#282D1D] tracking-tight">
+                  Agricultural Intelligence Command Centre
+                </h2>
+                <p class="text-xs sm:text-sm text-[#747A64] leading-relaxed font-normal">
+                  Real-time root-zone telemetry, microclimate risk modeling, and prioritized agronomist recommendations for
+                  <b id="dashCurrentCrop" class="text-[#4D533C] underline font-bold">Wheat</b> across
+                  <span id="dashCurrentBlock" class="font-bold text-[#282D1D]">Bardhaman North (Parcel 1)</span>.
+                </p>
+              </div>
+
+              <!-- Action & Selector Controls -->
+              <div class="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+                <div class="flex-1 lg:flex-initial">
+                  <label class="block text-[10px] uppercase font-bold text-[#747A64] mb-1">Monitored Farm Parcel:</label>
+                  <select id="dashFarmSelector" aria-label="Select Farm Parcel" class="w-full bg-white border border-[#E5E0C4] text-[#282D1D] font-semibold text-xs rounded-lg px-3 py-2 focus:ring-2 focus:ring-[#A6B37D] focus:outline-none cursor-pointer shadow-xs hover:border-[#CEC7A2] transition">
+                    <option value="farm_wb_01" selected>Parcel 1: Bardhaman North (4.5 ac • Wheat)</option>
+                    <option value="farm_wb_02">Parcel 2: Kalna Delta (3.2 ac • Paddy)</option>
+                    <option value="farm_mp_01">Parcel 3: Malwa Black Soil (5.0 ac • Soybean)</option>
+                    <option value="farm_pb_01">Parcel 4: Ludhiana Canal Belt (6.0 ac • Cotton)</option>
+                  </select>
+                </div>
+
+                <div class="pt-4 lg:pt-0">
+                  <button type="button" id="dashScanCropBtn" data-nav-target="diagnosis" class="w-full sm:w-auto bg-[#A6B37D] hover:bg-[#8F9D65] text-white font-bold text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow-xs transition active:scale-95 flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    <span>Scan Specimen Now</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ROW 1: 4 TEAMHUB-STYLE CIRCULAR PROGRESS METRIC CARDS -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            
+            <!-- CARD 1: SOIL MOISTURE -->
+            <div class="agro-card p-4 space-y-3 flex flex-col justify-between">
+              <div class="flex items-center justify-between text-xs font-semibold text-[#747A64]">
+                <span class="flex items-center gap-1.5 text-[#282D1D]">Soil Moisture</span>
+                <span class="provenance-tag provenance-tag-live">7-in-1 Probe</span>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-3xl font-extrabold text-[#282D1D] tracking-tight" id="dashMoisture">48.2%</div>
+                  <div class="text-[11px] font-semibold text-[#4D533C] mt-0.5" id="dashIrrigationPill">Root turgidity optimal</div>
+                </div>
+                <div class="w-14 h-14 shrink-0">
+                  <svg viewBox="0 0 36 36" class="circular-chart">
+                    <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <path class="circle-bar circle-bar-olive" stroke-dasharray="74, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <text x="18" y="20.5" class="circle-text">48%</text>
+                  </svg>
+                </div>
+              </div>
+              <div class="bg-[#F3F6E8] p-2.5 rounded-lg border border-[#C8D3A3] text-[11px] text-[#444C33] leading-relaxed">
+                <b>Target:</b> 40–65% holding. Next irrigation cycle in ~48 hrs.
+              </div>
+            </div>
+
+            <!-- CARD 2: CANOPY HEALTH INDEX -->
+            <div class="agro-card p-4 space-y-3 flex flex-col justify-between">
+              <div class="flex items-center justify-between text-xs font-semibold text-[#747A64]">
+                <span class="flex items-center gap-1.5 text-[#282D1D]">Canopy Health</span>
+                <span class="provenance-tag provenance-tag-vision">Vision AI</span>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-3xl font-extrabold text-[#4D533C] tracking-tight" id="dashHealthIndex">88 / 100</div>
+                  <span id="dashThreatBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-optimal uppercase mt-1 inline-block">OPTIMAL</span>
+                </div>
+                <div class="w-14 h-14 shrink-0">
+                  <svg viewBox="0 0 36 36" class="circular-chart">
+                    <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <path class="circle-bar circle-bar-sage" stroke-dasharray="88, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <text x="18" y="20.5" class="circle-text">88%</text>
+                  </svg>
+                </div>
+              </div>
+              <div class="hidden"><div id="dashHealthBar" style="width: 88%;"></div></div>
+              <div class="bg-[#FCFAF2] p-2.5 rounded-lg border border-[#E5E0C4] text-[11px] text-[#4D533C] leading-relaxed">
+                <b>Stage:</b> <span id="dashGrowthStage">Vegetative (Day 42/120)</span> • 0 active lesions
+              </div>
+            </div>
+
+            <!-- CARD 3: FUNGAL SPORULATION RISK -->
+            <div class="agro-card p-4 space-y-3 flex flex-col justify-between">
+              <div class="flex items-center justify-between text-xs font-semibold text-[#747A64]">
+                <span class="flex items-center gap-1.5 text-[#282D1D]">Sporulation Risk</span>
+                <span class="provenance-tag provenance-tag-model">Mills Period</span>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-3xl font-extrabold text-[#8B6841] tracking-tight" id="dashSgiScore">4.2 SGI</div>
+                  <span id="dashSporulationPill" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FAF5ED] text-[#8B6841] border border-[#E0C7AC] mt-1 inline-block">
+                    Low Pathogen Risk
+                  </span>
+                </div>
+                <div class="w-14 h-14 shrink-0">
+                  <svg viewBox="0 0 36 36" class="circular-chart">
+                    <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <path class="circle-bar circle-bar-earth" stroke-dasharray="21, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <text x="18" y="20.5" class="circle-text">4.2</text>
+                  </svg>
+                </div>
+              </div>
+              <div class="bg-[#FAF5ED] p-2.5 rounded-lg border border-[#E0C7AC] text-[11px] text-[#8B6841] leading-relaxed">
+                <b>Foliar Wetness:</b> <span id="dashWetHours" class="font-bold">3.5 hrs</span> (Requires &gt;8h)
+              </div>
+            </div>
+
+            <!-- CARD 4: WEATHER & SPRAY WINDOW -->
+            <div class="agro-card p-4 space-y-3 flex flex-col justify-between">
+              <div class="flex items-center justify-between text-xs font-semibold text-[#747A64]">
+                <span class="flex items-center gap-1.5 text-[#282D1D]">Spray Window</span>
+                <span id="dashSprayWindowPill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F3F6E8] text-[#444C33] border border-[#C8D3A3]">
+                  OPEN (NEXT 6H)
+                </span>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-3xl font-extrabold text-[#282D1D] tracking-tight" id="dashTemp">24.5°C</div>
+                  <div class="text-[11px] text-[#747A64] mt-0.5" id="dashWeatherSummary">Clear sky • Calm Breeze</div>
+                </div>
+                <div class="w-14 h-14 shrink-0">
+                  <svg viewBox="0 0 36 36" class="circular-chart">
+                    <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <path class="circle-bar circle-bar-olive" stroke-dasharray="82, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <text x="18" y="20.5" class="circle-text">6h</text>
+                  </svg>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-1 pt-2 border-t border-[#E5E0C4] text-[10px] font-semibold text-center text-[#4D533C]">
+                <div>RH: <b id="dashHumidity">78%</b></div>
+                <div>Wind: <b id="dashWind">3.2 km/h</b></div>
+                <div>Rain: <b id="dashPrecip">0.0 mm</b></div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- ROW 2: MAIN TEAMHUB 3-COLUMN GRID -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            
+            <!-- LEFT COLUMN (4 COLS): FARMER & PARCEL SPEC PROFILE + SOIL NPK BREAKDOWN -->
+            <div class="lg:col-span-4 space-y-5">
+              
+              <!-- Farm Entity Profile Card (TeamHub Style) -->
+              <div class="agro-card p-5 space-y-4">
+                <div class="flex items-start gap-3.5">
+                  <div class="w-14 h-14 rounded-2xl bg-[#A6B37D] text-white flex items-center justify-center font-bold text-lg shadow-sm border border-[#C0C78C] shrink-0">
+                    KM
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                      <h3 class="text-base font-bold text-[#282D1D] truncate">Ramesh Kumar Patel</h3>
+                    </div>
+                    <p class="text-xs text-[#747A64] font-medium">Chief Agronomist & Farm Owner</p>
+                    <div class="flex items-center gap-1.5 mt-2">
+                      <span class="text-[10px] font-bold bg-[#FEFAE0] text-[#4D533C] px-2 py-0.5 rounded-md border border-[#E5E0C4]">
+                        Parcel 1 • 4.5 Acres
+                      </span>
+                      <span class="text-[10px] font-bold bg-[#F3F6E8] text-[#444C33] px-2 py-0.5 rounded-md border border-[#C8D3A3]">
+                        Wheat • Day 42
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pt-3 border-t border-[#E5E0C4] space-y-2 text-xs text-[#4D533C]">
+                  <div class="flex justify-between py-1 border-b border-[#F5F1D7]">
+                    <span class="text-[#747A64]">Location / Soil:</span>
+                    <span class="font-bold text-[#282D1D]">Bardhaman North (Alluvial)</span>
+                  </div>
+                  <div class="flex justify-between py-1 border-b border-[#F5F1D7]">
+                    <span class="text-[#747A64]">Next Harvest Target:</span>
+                    <span class="font-bold text-[#282D1D]">78 Days Remaining</span>
+                  </div>
+                  <div class="flex justify-between py-1">
+                    <span class="text-[#747A64]">Pathology Shield:</span>
+                    <span class="font-bold text-[#4D533C] flex items-center gap-1">
+                      <span class="w-2 h-2 rounded-full bg-[#A6B37D]"></span> 100% Protected
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Quick Action CTAs -->
+                <div class="grid grid-cols-2 gap-2 pt-2">
+                  <button type="button" data-nav-target="diagnosis" class="agro-btn agro-btn-primary text-xs py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/></svg>
+                    <span>Scan Leaf</span>
+                  </button>
+                  <button type="button" id="dashSendSmsAlertBtn" class="agro-btn agro-btn-secondary text-xs py-2.5 rounded-xl font-semibold flex items-center justify-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-[#B99470]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                    <span>Alert SMS</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Soil N-P-K Telemetry Rounded Bar Card (TeamHub Hours Logged Style) -->
+              <div class="agro-card p-5 space-y-4">
+                <div class="flex items-center justify-between border-b border-[#E5E0C4] pb-3">
+                  <div>
+                    <h4 class="text-sm font-bold text-[#282D1D]">In-Situ Soil Chemistry</h4>
+                    <p class="text-[11px] text-[#747A64]">Real-time optical reflectance sensor readings</p>
+                  </div>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FEFAE0] text-[#4D533C] border border-[#E5E0C4]">
+                    Optimal pH
+                  </span>
+                </div>
+
+                <div class="space-y-3">
+                  <!-- Nitrogen (N) -->
+                  <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1">
+                      <span class="text-[#4D533C]">Nitrogen (N)</span>
+                      <span class="font-bold text-[#282D1D]" id="dashSoilN">74.2 kg/ha</span>
+                    </div>
+                    <div class="w-full bg-[#F5F1D7] h-2.5 rounded-full overflow-hidden">
+                      <div class="h-2.5 rounded-full bg-[#A6B37D]" style="width: 74%;"></div>
+                    </div>
+                  </div>
+
+                  <!-- Phosphorus (P) -->
+                  <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1">
+                      <span class="text-[#4D533C]">Phosphorus (P)</span>
+                      <span class="font-bold text-[#282D1D]" id="dashSoilP">38.4 kg/ha</span>
+                    </div>
+                    <div class="w-full bg-[#F5F1D7] h-2.5 rounded-full overflow-hidden">
+                      <div class="h-2.5 rounded-full bg-[#C0C78C]" style="width: 58%;"></div>
+                    </div>
+                  </div>
+
+                  <!-- Potassium (K) -->
+                  <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1">
+                      <span class="text-[#4D533C]">Potassium (K)</span>
+                      <span class="font-bold text-[#8B6841]" id="dashSoilK">38.0 kg/ha</span>
+                    </div>
+                    <div class="w-full bg-[#F5F1D7] h-2.5 rounded-full overflow-hidden">
+                      <div class="h-2.5 rounded-full bg-[#B99470]" style="width: 45%;"></div>
+                    </div>
+                  </div>
+
+                  <!-- Soil pH -->
+                  <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1">
+                      <span class="text-[#4D533C]">Soil pH Buffer</span>
+                      <span class="font-bold text-[#282D1D]" id="dashSoilPH">6.7 pH</span>
+                    </div>
+                    <div class="w-full bg-[#F5F1D7] h-2.5 rounded-full overflow-hidden">
+                      <div class="h-2.5 rounded-full bg-[#8F9D65]" style="width: 67%;"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="bg-[#FCFAF2] p-2.5 rounded-xl border border-[#E5E0C4] text-[11px] text-[#747A64] leading-relaxed">
+                  <b>Diagnostic Note:</b> Soil nutrient ratio is balanced. Adequate foliar nitrogen reserves prevent early chlorosis.
+                </div>
+              </div>
+
+            </div>
+
+            <!-- CENTER COLUMN (5 COLS): 3D DIGITAL TWIN + REACT AG-INTELLIGENCE HUB -->
+            <div class="lg:col-span-5 space-y-5">
+              
+              <!-- Three.js 3D Agricultural Digital Twin Field Canvas -->
+              <div class="agro-card p-4 space-y-3">
+                <div class="flex items-center justify-between border-b border-[#E5E0C4] pb-2.5">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#A6B37D] animate-pulse"></span>
+                    <div>
+                      <h3 class="text-sm font-bold text-[#282D1D]">3D Parcel Canopy Digital Twin</h3>
+                      <p class="text-[10px] text-[#747A64]">Procedural vegetative canopy & IoT telemetry nodes</p>
+                    </div>
+                  </div>
+                  <span class="text-[10px] font-bold bg-[#FEFAE0] text-[#4D533C] border border-[#E5E0C4] px-2 py-0.5 rounded-full">
+                    Three.js 60FPS
+                  </span>
+                </div>
+
+                <!-- 3D Canvas Mount -->
+                <div class="twin-canvas-container">
+                  <div class="twin-overlay-badge">
+                    <span class="w-2 h-2 rounded-full bg-[#A6B37D]"></span>
+                    <span>Live Canopy Sensor Stream</span>
+                  </div>
+                  <div id="agriDigitalTwinCanvas"></div>
+                  <div class="twin-controls-hint">
+                    <span>Drag to rotate • Pinch to zoom</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- React-Powered Ag-Intelligence Action & Task Board -->
+              <div class="agro-card p-5">
+                <div id="reactAgriHubRoot">
+                  <!-- Fallback Native Checklist for app.js sync -->
+                  <div class="space-y-3" id="dashActionItemsList">
+                    <div class="flex items-start gap-2 text-xs">
+                      <input type="checkbox" checked id="taskCheck1" class="mt-1" />
+                      <span>Morning Foliar Spray Window</span>
+                    </div>
+                    <div class="flex items-start gap-2 text-xs">
+                      <input type="checkbox" id="taskCheck2" class="mt-1" />
+                      <span>Pest Scouting: Aphid & Armyworm</span>
+                    </div>
+                    <div class="flex items-start gap-2 text-xs">
+                      <input type="checkbox" id="taskCheck3" class="mt-1" />
+                      <span>Sub-surface Moisture Sensor Audit</span>
+                    </div>
+                    <div class="flex items-start gap-2 text-xs">
+                      <input type="checkbox" id="taskCheck4" class="mt-1" />
+                      <span>Stage Day 42 Nutrition Verification</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- RIGHT COLUMN (3 COLS): RISK ALERTS & GEOSPATIAL MINI MAP -->
+            <div class="lg:col-span-3 space-y-5">
+              
+              <!-- Prioritized Risk Alerts Card -->
+              <div class="agro-card p-5 space-y-3.5">
+                <div class="flex items-center justify-between border-b border-[#E5E0C4] pb-2.5">
+                  <div>
+                    <h3 class="font-bold text-sm text-[#282D1D]">Prioritized Risk Alerts</h3>
+                    <p class="text-[10px] text-[#747A64]">Early epidemic alerts</p>
+                  </div>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FAF5ED] text-[#8B6841] border border-[#E0C7AC]">
+                    1 Active Alert
+                  </span>
+                </div>
+
+                <!-- Alerts Stack -->
+                <div class="space-y-2.5" id="dashAlertsList">
+                  <!-- Alert Item 1: Potassium Depletion -->
+                  <div class="p-3 rounded-xl border border-[#E0C7AC] bg-[#FAF5ED] space-y-1.5">
+                    <div class="flex items-center justify-between">
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-[#B99470] text-white">P2 CAUTION</span>
+                      <span class="text-[10px] text-[#8B6841]">Telemetry Trend</span>
+                    </div>
+                    <div class="text-xs font-bold text-[#282D1D]">Potassium Buffer Depletion</div>
+                    <p class="text-[11px] text-[#747A64] leading-relaxed">
+                      Available K at 38 kg/ha. Apply bio-potash foliar spray during flag leaf expansion.
+                    </p>
+                  </div>
+                  <!-- Alert Item 2: Mandi Advantage -->
+                  <div class="p-3 rounded-xl border border-[#E5E0C4] bg-[#FCFAF2] space-y-1.5">
+                    <div class="flex items-center justify-between">
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-[#A6B37D] text-white">P3 INFO</span>
+                      <span class="text-[10px] text-[#4D533C]">APMC Benchmark</span>
+                    </div>
+                    <div class="text-xs font-bold text-[#282D1D]">APMC Wheat Premium ₹2,480/Q</div>
+                    <p class="text-[11px] text-[#747A64] leading-relaxed">
+                      Current mandi trading price is +8% above national MSP. Plan grain holding accordingly.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Geospatial Risk Map Preview -->
+              <div class="agro-card p-4 space-y-3" id="dashGeoMapPreviewCard">
+                <div class="flex items-center justify-between border-b border-[#E5E0C4] pb-2">
+                  <div>
+                    <h3 class="font-bold text-xs text-[#282D1D]">GIS Farm Perimeter</h3>
+                    <p class="text-[10px] text-[#747A64]">5km surveillance buffer</p>
+                  </div>
+                  <span class="text-[10px] font-bold text-[#4D533C]" id="dashMapCorridor">Gangetic Delta</span>
+                </div>
+
+                <div class="relative">
+                  <div id="dashMiniMap" class="w-full h-44 rounded-xl border border-[#E5E0C4] z-10 shadow-xs"></div>
+                </div>
+
+                <button type="button" data-nav-target="geospatial" class="w-full agro-btn agro-btn-secondary text-xs py-2 rounded-xl font-semibold flex items-center justify-center gap-1.5">
+                  <span>Expand Full GIS Farm Map →</span>
+                </button>
+              </div>
+
+            </div>
+
+          </div>
+
+          <!-- ROW 3: RECENT DIAGNOSIS SCANS DATA TABLE & STREAM (TeamHub Table Style) -->
+          <div class="agro-card p-5 sm:p-6 space-y-4" id="dashRecentScansCard">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E0C4] pb-3.5">
+              <div>
+                <h3 class="font-bold text-base text-[#282D1D]">Recent Crop Pathology Scans & Lab Results</h3>
+                <p class="text-xs text-[#747A64] mt-0.5">Clinical diagnostics, neural confidence ratings, and agronomic prescriptions</p>
+              </div>
+              <button type="button" data-nav-target="diagnosis" class="agro-btn agro-btn-primary text-xs py-2 px-4 rounded-xl font-bold flex items-center gap-1.5">
+                <span>+ New Leaf Scan</span>
+              </button>
+            </div>
+
+            <!-- Scans Stream Container -->
+            <div id="dashRecentScansList" class="space-y-2.5"></div>
+
+            <!-- Empty State Container -->
+            <div id="dashScansEmptyState" class="hidden p-8 text-center space-y-3 bg-[#FCFAF2] rounded-2xl border border-[#E5E0C4]">
+              <div class="w-12 h-12 rounded-full bg-[#FEFAE0] text-[#A6B37D] border border-[#E5E0C4] flex items-center justify-center mx-auto shadow-xs">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+              </div>
+              <div class="space-y-1">
+                <h4 class="font-bold text-sm text-[#282D1D]">No Crop Scans Recorded Yet</h4>
+                <p class="text-xs text-[#747A64] max-w-sm mx-auto leading-relaxed">
+                  Pre-symptomatic detection prevents up to 35% of harvest loss before foliar spots emerge. Upload or snap a leaf photo now!
+                </p>
+              </div>
+              <button type="button" data-nav-target="diagnosis" class="agro-btn agro-btn-primary text-xs px-4 py-2.5 rounded-xl font-bold inline-flex items-center gap-2">
+                <span>Take Your First Leaf Scan</span>
+              </button>
+            </div>
+
+            <!-- Action Footer -->
+            <div class="pt-3 flex items-center justify-between border-t border-[#E5E0C4] text-xs text-[#747A64]">
+              <span>Encrypted in SQLite & Cloud DB</span>
+              <button type="button" data-nav-target="profile" class="font-bold text-[#4D533C] hover:underline">
+                View Complete Diagnostics History in Profile →
+              </button>
+            </div>
+          </div>
+
+        </section>
+
+<section id="screenDiagnosis" class="screen-view space-y-6">
+          
+          <!-- Step-by-Step Progress Header -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div id="diagStep1" class="step-indicator-pill active">
+              <span class="w-6 h-6 rounded-full bg-[#A6B37D] text-slate-950 flex items-center justify-center text-xs font-bold">1</span>
+              <div class="min-w-0">
+                <div class="text-[10px] uppercase tracking-wider text-[#C0C78C] font-bold">Step 1</div>
+                <div class="text-xs truncate font-bold text-white">Specimen Upload</div>
+              </div>
+            </div>
+            <div id="diagStep2" class="step-indicator-pill pending">
+              <span class="w-6 h-6 rounded-full bg-[#EFEBD4] text-[#4D533C] flex items-center justify-center text-xs font-bold">2</span>
+              <div class="min-w-0">
+                <div class="text-[10px] uppercase tracking-wider text-[#9BA08B] font-bold">Step 2</div>
+                <div class="text-xs truncate font-semibold text-[#4D533C]">Crop & Farm Location</div>
+              </div>
+            </div>
+            <div id="diagStep3" class="step-indicator-pill pending">
+              <span class="w-6 h-6 rounded-full bg-[#EFEBD4] text-[#4D533C] flex items-center justify-center text-xs font-bold">3</span>
+              <div class="min-w-0">
+                <div class="text-[10px] uppercase tracking-wider text-[#9BA08B] font-bold">Step 3</div>
+                <div class="text-xs truncate font-semibold text-[#4D533C]">Clinical Prescription</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Diagnostic Workspace Card -->
+          <div class="agro-card p-5 sm:p-6 space-y-5">
+            
+            <!-- Header & Model Badge -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E0C4] pb-4">
+              <div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-[#282D1D] tracking-tight">
+                  AI Crop Health & Pathogen Diagnostic Workspace
+                </h2>
+                <p class="text-xs text-[#747A64] mt-0.5">High-precision SAHI multi-patch vision inference calibrated with live root-zone telemetry.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs text-[#282D1D] bg-[#F3F6E8] border border-[#E5E0C4] px-3 py-1 rounded-full font-semibold shadow-xs">
+                  MobileNetV2 • 12 Pathology Classes
+                </span>
+              </div>
+            </div>
+
+            <!-- Sample Specimen Quick-Loader Chips -->
+            <div class="bg-[#FCFAF2] border border-[#E5E0C4] rounded-xl p-3.5 space-y-2">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                <div class="text-xs font-bold text-[#282D1D] uppercase tracking-wide">
+                  Quick Test Specimen Samples (Click to Instant Load):
+                </div>
+                <span class="text-[11px] text-[#747A64] font-medium">Test with verified agricultural pathology photos</span>
+              </div>
+              <div class="flex flex-wrap gap-2 pt-0.5">
+                <button type="button" class="sample-chip" data-sample="sheath_blight" data-crop="Rice">
+                  Rice Sheath Blight
+                </button>
+                <button type="button" class="sample-chip" data-sample="aphids" data-crop="Wheat">
+                  Wheat Aphid Colony
+                </button>
+                <button type="button" class="sample-chip" data-sample="leaf_rust" data-crop="Wheat">
+                  Wheat Leaf Rust
+                </button>
+                <button type="button" class="sample-chip" data-sample="powdery_mildew" data-crop="Barley">
+                  Powdery Mildew
+                </button>
+                <button type="button" class="sample-chip" data-sample="stem_borer" data-crop="Rice">
+                  Stem Borer Damage
+                </button>
+              </div>
+            </div>
+
+            <!-- Multi-Image Upload Area (Drag & Drop + Mobile Camera) -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="block text-xs font-bold text-[#282D1D] uppercase tracking-wider">
+                  Step 1: Leaf & Plant Photos (1 to 5 Photos)
+                </label>
+                <button type="button" id="clearPhotosBtn" class="text-[11px] text-rose-700 hover:text-rose-900 font-semibold hover:underline hidden">
+                  ✕ Clear Photos
+                </button>
+              </div>
+              
+              <div id="dropZoneArea" class="p-6 sm:p-8 text-center transition-all cursor-pointer">
+                <!-- Hidden File & Camera Inputs -->
+                <input type="file" id="cropImageInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" />
+                <input type="file" id="cameraInput" accept="image/jpeg,image/png,image/webp" capture="environment" class="hidden" />
+                
+                <div class="max-w-md mx-auto space-y-3">
+                  <div class="w-12 h-12 rounded-xl bg-[#F3F6E8] text-[#282D1D] flex items-center justify-center mx-auto shadow-xs border border-emerald-100">
+                    <svg class="w-6 h-6 text-[#4D533C]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                  </div>
+                  <div>
+                    <div class="text-sm font-bold text-[#282D1D]">Drag & drop leaf photos here, or tap an option below</div>
+                    <div class="text-xs text-[#747A64] mt-1">Capture leaf topsides, undersides, and stems in clear natural daylight. JPG, PNG, WebP up to 15 MB.</div>
+                  </div>
+
+                  <!-- Action Buttons -->
+                  <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                    <button type="button" id="openCameraBtn" class="bg-[#4D533C] hover:bg-[#282D1D] text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-xs transition active:scale-95 flex items-center gap-2">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                      <span>Open Camera</span>
+                    </button>
+                    <button type="button" id="openGalleryBtn" class="bg-[#8F9D65] hover:bg-[#4D533C] text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-xs transition active:scale-95 flex items-center gap-2">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                      <span>Choose from Gallery / Files</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Counter -->
+                <p id="fileCounter" class="text-xs text-[#747A64] mt-3 font-medium">0 / 5 photos selected (Different leaf angles give higher accuracy)</p>
+                
+                <!-- Image Thumbnails Preview Container -->
+                <div id="previewContainer" class="flex flex-wrap gap-3 justify-center mt-4 empty:hidden"></div>
+              </div>
+            </div>
+
+            <!-- Step 2: Crop & Farm Context Grid -->
+            <div class="space-y-4 pt-2 border-t border-[#F5F1D7]">
+              <div class="text-xs font-bold text-[#282D1D] uppercase tracking-wider">
+                Step 2: Crop Type & Farm Location Context
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                
+                <!-- Target Crop & Stage Card -->
+                <div class="bg-white border border-[#E5E0C4] rounded-xl p-4 space-y-3 shadow-xs">
+                  <div class="flex items-center justify-between">
+                    <label class="block text-xs font-bold text-[#4D533C] uppercase">Target Crop & Growth Stage</label>
+                    <span id="cropCountBadge" class="text-[10px] bg-[#F3F6E8] text-[#282D1D] font-bold px-2 py-0.5 rounded-full border border-[#E5E0C4]">104 Crops</span>
+                  </div>
+                  
+                  <div>
+                    <input type="text" id="cropSearchInput" placeholder="Search crop (e.g. Wheat, Rice, Cotton, Soybean)..." class="agro-input text-xs mb-2" />
+                    <select id="cropSelect" class="agro-select font-bold text-sm">
+                      <option value="Wheat">Wheat (गेहूं)</option>
+                      <option value="Rice">Rice (चावल / धान)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label class="agro-label text-[11px] mb-1">Current Crop Growth Stage:</label>
+                    <select id="stageSelect" class="agro-select text-xs font-semibold">
+                      <option value="Seedling">Seedling / Early Emergence</option>
+                      <option value="Vegetative" selected>Vegetative / Active Tillering</option>
+                      <option value="Flowering">Flowering Stage / Heading</option>
+                      <option value="Fruiting">Fruiting / Grain / Pod Formation</option>
+                      <option value="Harvest">Maturity / Pre-Harvest</option>
+                    </select>
+                  </div>
+
+                  <!-- Crop Requirement Pill -->
+                  <div id="cropReqCard" class="hidden bg-[#F3F6E8] border border-[#E5E0C4] rounded-lg p-2.5 text-[11px] text-[#282D1D]">
+                    <div class="font-bold flex items-center justify-between">
+                      <span id="cropReqName">Wheat</span>
+                      <span class="text-[10px] text-[#4D533C] font-semibold">Standard Agronomic Targets</span>
+                    </div>
+                    <div class="text-[10px] text-[#4D533C] mt-0.5">
+                      Ideal NPK: <span id="cropReqN">80</span>-<span id="cropReqP">40</span>-<span id="cropReqK">40</span> kg/ha • pH: <span id="cropReqPH">6.5</span>
+                    </div>
+                    <div class="text-[10px] text-[#4D533C] mt-0.5">
+                      Schedule: <span id="cropReqFert" class="font-medium text-[#282D1D]">Balanced NPK schedule</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Monitored Location / Farm Selector Card -->
+                <div class="bg-white border border-[#E5E0C4] rounded-xl p-4 space-y-3 shadow-xs">
+                  <div class="flex items-center justify-between">
+                    <label class="block text-xs font-bold text-[#4D533C] uppercase">Farm Location & Microclimate</label>
+                    <span id="diagLocationBadge" class="provenance-tag provenance-tag-live">Monitored Parcel</span>
+                  </div>
+
+                  <div>
+                    <label class="agro-label text-[11px] mb-1">Select Farm Parcel:</label>
+                    <select id="diagLocationSelector" class="agro-select text-xs font-semibold">
+                      <option value="farm_wb_01" selected>Parcel 1: Bardhaman North (West Bengal) • 23.24°N, 87.86°E</option>
+                      <option value="farm_wb_02">Parcel 2: Kalna Delta (West Bengal) • 23.22°N, 88.36°E</option>
+                      <option value="farm_mp_01">Parcel 3: Malwa Valley (Madhya Pradesh) • 22.75°N, 77.72°E</option>
+                      <option value="farm_pb_01">Parcel 4: Ludhiana Canal (Punjab) • 30.90°N, 75.85°E</option>
+                      <option value="custom_gps">Use Live Device GPS Geolocation</option>
+                    </select>
+                  </div>
+
+                  <!-- GPS Detection Bar -->
+                  <div class="bg-[#FCFAF2] border border-[#E5E0C4] rounded-lg p-2.5 flex items-center justify-between">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <svg class="w-4 h-4 text-[#4D533C] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                      <div class="min-w-0">
+                        <div id="diagActiveLocationTitle" class="text-xs font-bold text-[#282D1D] truncate">Bardhaman North (23.24°N, 87.86°E)</div>
+                        <div id="gpsStatus" class="text-[10px] text-[#747A64] truncate">Live weather: 27.8°C • 68% Hum • 0.0mm Rain</div>
+                      </div>
+                    </div>
+                    <button id="gpsBtn" type="button" class="shrink-0 agro-btn agro-btn-primary agro-btn-sm text-xs">
+                      <span>Detect GPS</span>
+                    </button>
+                  </div>
+
+                  <!-- Optional Symptoms & Voice Dictation -->
+                  <div>
+                    <div class="flex items-center justify-between mb-1">
+                      <label class="agro-label text-[11px] mb-0">Optional Field Observations:</label>
+                      <button id="micFormBtn" type="button" class="text-[11px] text-[#4D533C] font-semibold hover:underline flex items-center gap-1">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 100-6 3 3 0 000 6z"/></svg>
+                        <span id="micFormBtnText">Tap to speak (Voice)</span>
+                      </button>
+                    </div>
+                    <input type="text" id="symptomInput" placeholder="e.g. Yellow leaf spots, ragged edges, saw-dust frass in whorl..." class="agro-input text-xs" />
+                  </div>
+                </div>
+
+              </div>
+
+              <!-- Root-Zone Soil Sensor Telemetry (NPK, pH & Moisture) -->
+              <div class="bg-[#FCFAF2] border border-[#E5E0C4] rounded-xl p-4 space-y-2">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-[#282D1D] uppercase tracking-wide">Root-Zone Telemetry Inputs</span>
+                    <span class="text-[10px] bg-[#F3F6E8] text-[#282D1D] border border-[#E5E0C4] font-semibold px-2 py-0.5 rounded-full">Auto-Calibrated</span>
+                  </div>
+                  <span class="text-[10px] text-[#747A64]">Fine-tune if you have fresh soil lab test readings:</span>
+                </div>
+                
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-1">
+                  <div class="bg-white p-2.5 rounded-lg border border-[#E5E0C4] shadow-xs">
+                    <label class="block text-[10px] font-semibold text-[#747A64] uppercase">Soil N (kg/ha)</label>
+                    <input type="number" id="inputN" step="0.1" value="74.2" class="w-full text-xs font-bold text-[#282D1D] border-b border-[#CEC7A2] focus:outline-none focus:border-emerald-600 mt-1" />
+                  </div>
+                  <div class="bg-white p-2.5 rounded-lg border border-[#E5E0C4] shadow-xs">
+                    <label class="block text-[10px] font-semibold text-[#747A64] uppercase">Soil P (kg/ha)</label>
+                    <input type="number" id="inputP" step="0.1" value="38.4" class="w-full text-xs font-bold text-[#282D1D] border-b border-[#CEC7A2] focus:outline-none focus:border-emerald-600 mt-1" />
+                  </div>
+                  <div class="bg-white p-2.5 rounded-lg border border-[#E5E0C4] shadow-xs">
+                    <label class="block text-[10px] font-semibold text-[#747A64] uppercase">Soil K (kg/ha)</label>
+                    <input type="number" id="inputK" step="0.1" value="38.0" class="w-full text-xs font-bold text-[#282D1D] border-b border-[#CEC7A2] focus:outline-none focus:border-emerald-600 mt-1" />
+                  </div>
+                  <div class="bg-white p-2.5 rounded-lg border border-[#E5E0C4] shadow-xs">
+                    <label class="block text-[10px] font-semibold text-[#747A64] uppercase">Soil pH</label>
+                    <input type="number" id="inputPH" step="0.1" value="6.7" class="w-full text-xs font-bold text-[#282D1D] border-b border-[#CEC7A2] focus:outline-none focus:border-emerald-600 mt-1" />
+                  </div>
+                  <div class="bg-white p-2.5 rounded-lg border border-[#E5E0C4] shadow-xs col-span-2 sm:col-span-1">
+                    <label class="block text-[10px] font-semibold text-[#747A64] uppercase">Moisture (%)</label>
+                    <input type="number" id="inputMoisture" step="0.1" value="48.5" class="w-full text-xs font-bold text-[#282D1D] border-b border-[#CEC7A2] focus:outline-none focus:border-emerald-600 mt-1" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Primary Analysis CTA Button -->
+              <div class="pt-2">
+                <button id="analyzeBtn" type="button" class="agro-btn agro-btn-primary w-full py-3.5 px-6 rounded-xl shadow-sm flex flex-col items-center justify-center gap-0.5">
+                  <span class="flex items-center gap-2 text-sm font-bold">
+                    <span>Analyze Crop Health & Risk</span>
+                  </span>
+                  <span class="text-[11px] text-[#DFE4BE]/90 font-medium">SAHI Multi-slice Vision AI • Microclimate Correlation • Certified Advisory</span>
+                </button>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Multi-Stage Animated Loading Progress Overlay -->
+          <div id="loadingOverlay" class="hidden agro-card p-8 sm:p-10 text-center space-y-5 shadow-lg border border-[#E5E0C4]">
+            <div class="relative w-12 h-12 mx-auto">
+              <div class="w-12 h-12 border-3 border-emerald-900 border-t-emerald-400 rounded-full animate-spin"></div>
+            </div>
+            
+            <div>
+              <div class="font-bold text-[#282D1D] text-base" id="loadingStageTitle">Executing Agricultural Intelligence Pipeline...</div>
+              <div class="text-xs text-[#747A64] max-w-md mx-auto mt-1" id="loadingStageSub">Decomposing image slices, evaluating pathology patterns, and running predictive weather model...</div>
+            </div>
+
+            <!-- 4 Sequential Progress Steps -->
+            <div class="max-w-md mx-auto grid grid-cols-2 gap-2 text-left text-xs">
+              <div id="loadStep1" class="p-2.5 rounded-lg bg-[#F3F6E8] border border-[#E5E0C4] text-[#282D1D] font-semibold flex items-center gap-2">
+                <span class="text-[#4D533C]">✓</span> <span>1. Specimen Check</span>
+              </div>
+              <div id="loadStep2" class="p-2.5 rounded-lg bg-[#F3F6E8] border border-[#E5E0C4] text-[#282D1D] font-semibold flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-[#A6B37D] animate-pulse"></span> <span>2. SAHI Patch Scan</span>
+              </div>
+              <div id="loadStep3" class="p-2.5 rounded-lg bg-[#F6F3DF] text-[#747A64] font-medium flex items-center gap-2">
+                <span>○</span> <span>3. Telemetry Weather</span>
+              </div>
+              <div id="loadStep4" class="p-2.5 rounded-lg bg-[#F6F3DF] text-[#747A64] font-medium flex items-center gap-2">
+                <span>○</span> <span>4. Verified Advisory</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Diagnostic Error State Card -->
+          <div id="diagErrorCard" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-5 space-y-3 shadow-xs">
+            <div class="flex items-start gap-3">
+              <div class="w-6 h-6 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 font-bold text-xs">!</div>
+              <div class="flex-1">
+                <div class="font-bold text-rose-950 text-sm" id="diagErrorTitle">Crop Diagnosis Could Not Be Completed</div>
+                <div class="text-xs text-rose-800 mt-1 leading-relaxed" id="diagErrorMessage">
+                  The uploaded file was invalid or the AI inference service encountered an error. Please verify your photo is in JPG or PNG format.
+                </div>
+                <div class="pt-3">
+                  <button type="button" id="diagRetryBtn" class="bg-rose-700 hover:bg-rose-800 text-white font-semibold text-xs px-4 py-2 rounded-lg transition">
+                    Try Uploading Again
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Non-Crop Specimen Detected Notice -->
+          <div id="nonCropNotice" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-5 space-y-3 shadow-xs">
+            <div class="flex items-start gap-3">
+              <div class="w-6 h-6 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 font-bold text-xs">!</div>
+              <div class="flex-1">
+                <div class="font-bold text-amber-950 text-sm">Non-Agricultural Image Detected</div>
+                <div class="text-xs text-amber-900 mt-1 leading-relaxed">
+                  The AI Vision Model did not detect recognizable crop leaves, stems, or agricultural organs in this image. To ensure accurate diagnosis, please take a close-up photo of the affected plant leaf in bright natural light.
+                </div>
+                <div class="pt-3 flex items-center gap-3">
+                  <button type="button" onclick="document.getElementById('openCameraBtn').click()" class="bg-amber-700 hover:bg-amber-800 text-white font-semibold text-xs px-4 py-2 rounded-lg transition">
+                    Retake Leaf Photo
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Diagnosis Clinical Results Container (Step 3) -->
+          <div id="resultCard" class="hidden space-y-5">
+            
+            <!-- Primary Diagnosis & Specimen Hero Banner -->
+            <div class="agro-card p-5 sm:p-6 space-y-5 border border-[#C8D3A3] shadow-sm">
+              
+              <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 border-b border-[#E5E0C4] pb-4">
+                
+                <!-- Left: Specimen Photo Thumbnail & Condition Header -->
+                <div class="flex items-center gap-4">
+                  <div class="relative group cursor-pointer shrink-0" id="resultSpecimenPreviewWrapper" title="Click to view full photo">
+                    <img id="resultSpecimenPreview" src="" alt="Analyzed Crop Specimen" class="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-xl border border-[#C8D3A3] shadow-xs" />
+                    <span class="absolute bottom-1 right-1 bg-[#282D1D]/80 text-white text-[9px] font-semibold px-1.5 py-0.5 rounded">View</span>
+                  </div>
+                  <div>
+                    <span id="conditionCategoryTag" class="text-[10px] font-bold uppercase tracking-wider text-[#282D1D] bg-[#F3F6E8] border border-[#E5E0C4] px-2.5 py-0.5 rounded-full">
+                      Fungal Foliar Pathology
+                    </span>
+                    <h2 id="conditionTitle" class="text-xl sm:text-2xl font-extrabold text-[#282D1D] mt-1 leading-tight">
+                      Rice Sheath Blight (धान का शीथ ब्लाइट)
+                    </h2>
+                    <div class="text-xs text-[#747A64] mt-0.5" id="specimenMetaText">
+                      Rice • Vegetative Stage • 1 Specimen • 16 SAHI Optical Tiles Analyzed
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Right: Confidence & Severity Badges -->
+                <div class="flex flex-wrap items-center gap-2.5 self-stretch lg:self-center justify-end">
+                  <div class="bg-[#FCFAF2] border border-[#E5E0C4] p-2.5 rounded-xl text-right">
+                    <div class="text-[10px] uppercase font-bold text-[#747A64]">Model Confidence</div>
+                    <div class="flex items-center gap-1.5 justify-end">
+                      <div class="text-base sm:text-lg font-bold text-[#282D1D]" id="confidenceBadge">94.8% Conf</div>
+                      <span class="w-2 h-2 rounded-full bg-[#A6B37D]" id="confidenceStatusDot"></span>
+                    </div>
+                    <div class="text-[10px] font-semibold text-[#4D533C]" id="confidenceLevelDesc">High Diagnostic Confidence</div>
+                  </div>
+
+                  <div class="bg-[#FCFAF2] border border-[#E5E0C4] p-2.5 rounded-xl text-right">
+                    <div class="text-[10px] uppercase font-bold text-[#747A64]">Severity Assessment</div>
+                    <div id="severityBadge" class="text-xs font-bold px-2.5 py-1 rounded-full badge-moderate uppercase mt-0.5 inline-block">
+                      Moderate Watch
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              <!-- Confidence Calibration Bar -->
+              <div class="bg-[#FCFAF2] rounded-xl p-3 border border-[#E5E0C4] space-y-1.5">
+                <div class="flex items-center justify-between text-xs font-semibold text-[#4D533C]">
+                  <span>Model Certainty Calibration</span>
+                  <span id="confidenceRatioText" class="text-[#282D1D] font-bold">94.8% / 100%</span>
+                </div>
+                <div class="w-full bg-[#EFEBD4] h-2 rounded-full overflow-hidden">
+                  <div id="confidenceProgressBar" class="h-2 rounded-full bg-[#A6B37D] transition-all duration-700" style="width: 95%;"></div>
+                </div>
+                <div class="flex justify-between text-[10px] text-[#9BA08B] font-medium">
+                  <span>0% Low / Uncertain</span>
+                  <span>60% Min Threshold</span>
+                  <span>80% High Confidence</span>
+                  <span>100%</span>
+                </div>
+              </div>
+
+              <!-- Low Confidence Alert (<70%) -->
+              <div id="lowConfNotice" class="hidden bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl space-y-2">
+                <div class="flex items-start gap-3">
+                  <div class="w-5 h-5 rounded-full bg-amber-200 text-amber-900 flex items-center justify-center font-bold text-xs shrink-0">!</div>
+                  <div>
+                    <div class="font-bold text-amber-950 text-sm">Low Diagnostic Certainty (&lt; 70%) — Expert Verification Required</div>
+                    <div class="text-xs text-amber-900 mt-1 leading-relaxed">
+                      The visual patterns in this specimen show partial blur or overlapping traits with other crop conditions. <b>Do NOT apply high-potency chemical sprays without confirmation.</b>
+                    </div>
+                    <div class="text-xs text-amber-950 font-semibold mt-2 flex flex-wrap items-center gap-3">
+                      <span>Kisan Call Centre: <a href="tel:18001801551" class="underline text-amber-900 font-bold">1800-180-1551</a></span>
+                      <span>•</span>
+                      <span>Nearest KVK: Krishi Vigyan Kendra Extension Desk</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Advisory Notice Disclaimer -->
+              <div class="bg-[#FCFAF2] border border-[#E5E0C4] rounded-lg p-2.5 text-[11px] text-[#4D533C] flex items-center gap-2">
+                <span class="text-[#9BA08B] font-bold">ℹ</span>
+                <span><b>Agronomic Advisory Notice:</b> Vision AI predictions are diagnostic assistance based on leaf optical patterns. Always confirm physical symptoms across multiple field quadrants before tank mixing.</span>
+              </div>
+
+            </div>
+
+            <!-- Visible Symptoms Field Cross-Check -->
+            <div class="agro-card p-5 space-y-3">
+              <div class="flex items-center justify-between border-b border-[#F5F1D7] pb-2.5">
+                <h3 class="font-bold text-sm text-[#282D1D] uppercase tracking-wide">
+                  Visible Symptoms to Verify in the Field
+                </h3>
+                <span class="text-[10px] bg-[#F6F3DF] text-[#4D533C] font-semibold px-2 py-0.5 rounded">Field Cross-Check</span>
+              </div>
+              <div class="text-xs text-[#4D533C]">Cross-reference these visible biological markers with your actual field plants:</div>
+              <ul id="symptomsList" class="space-y-1.5 text-xs text-[#282D1D] pl-1"></ul>
+              <div class="bg-[#F3F6E8]/70 border border-[#E5E0C4] rounded-lg p-2.5 text-xs text-[#282D1D] flex items-center gap-2 font-medium">
+                <span class="text-[#4D533C] font-bold">Field Check:</span>
+                <span id="symptomsFieldCheck">Inspect lower tillers at the water level for grayish-white banded lesions.</span>
+              </div>
+            </div>
+
+            <!-- Alternative Possible Diagnoses -->
+            <div class="agro-card p-5 space-y-3">
+              <div class="flex items-center justify-between border-b border-[#F5F1D7] pb-2.5">
+                <h3 class="font-bold text-sm text-[#282D1D] uppercase tracking-wide">
+                  Alternative Possible Diagnoses Considered
+                </h3>
+                <span class="text-[10px] bg-[#F6F3DF] text-[#4D533C] font-semibold px-2 py-0.5 rounded">Differential Analysis</span>
+              </div>
+              <p class="text-xs text-[#747A64]">
+                Foliar pathogens in early stages can share visual chlorosis. The AI model evaluated these secondary possibilities:
+              </p>
+              <div id="alternativeDiagnosesList" class="space-y-2 pt-1"></div>
+            </div>
+
+            <!-- Practical Next Steps & Treatment Guidance -->
+            <div class="agro-card p-5 sm:p-6 space-y-4">
+              <div class="flex items-center justify-between border-b border-[#F5F1D7] pb-3">
+                <h3 class="font-bold text-base text-[#282D1D]">Practical Next Steps & Treatment Guidance</h3>
+                <span class="text-xs bg-[#F3F6E8] text-[#282D1D] border border-[#E5E0C4] font-semibold px-3 py-1 rounded-full">
+                  KVK & CIB-RC Compliant
+                </span>
+              </div>
+
+              <!-- Immediate Action vs Organic Option -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-4 space-y-1.5 shadow-xs">
+                  <div class="text-xs font-bold text-rose-900 uppercase tracking-wide">Immediate Action (Today):</div>
+                  <p id="immediateActionEl" class="text-xs text-rose-950 leading-relaxed font-semibold">
+                    Inspect leaf whorls and apply targeted spot treatment.
+                  </p>
+                </div>
+
+                <div class="bg-[#F3F6E8]/70 border border-[#E5E0C4] rounded-xl p-4 space-y-1.5 shadow-xs">
+                  <div class="text-xs font-bold text-[#282D1D] uppercase tracking-wide">Organic / Bio-IPM Alternative:</div>
+                  <p id="organicTreatmentEl" class="text-xs text-[#282D1D] font-semibold leading-relaxed">
+                    Neem Oil 1500 ppm @ 5 ml/L of water.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Targeted Chemical & Exact Dosage -->
+              <div class="bg-sky-50/70 border border-sky-200 rounded-xl p-4 space-y-1.5 shadow-xs">
+                <div class="text-xs font-bold text-sky-900 uppercase tracking-wide">Targeted Chemical & Exact Dosage:</div>
+                <div id="chemicalTreatmentEl" class="text-xs font-bold text-sky-950">
+                  Chlorantraniliprole 18.5% SC
+                </div>
+                <div id="dosageEl" class="text-xs text-sky-900 font-medium leading-relaxed">
+                  0.4 ml per Liter of water. Spray during calm morning window with protective gear.
+                </div>
+              </div>
+
+              <!-- Spray Timing Window & Pre-Harvest Safety Interval (PHI) -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-[#FCFAF2] rounded-xl p-4 border border-[#E5E0C4]">
+                <div>
+                  <span class="font-bold text-[#4D533C]">Weather Spray Window:</span>
+                  <div id="sprayWindowEl" class="text-[#282D1D] font-semibold mt-1">
+                    Favorable morning window (7 AM - 10 AM).
+                  </div>
+                </div>
+                <div>
+                  <span class="font-bold text-[#4D533C]">Pre-Harvest Safety Interval (PHI):</span>
+                  <div id="phiEl" class="text-[#282D1D] font-semibold mt-1">
+                    14 Days Pre-Harvest Interval
+                  </div>
+                </div>
+              </div>
+
+              <!-- Multilingual Audio Readout Button -->
+              <div class="pt-1">
+                <button id="audioReadoutBtn" type="button" class="w-full bg-[#282D1D] hover:bg-[#4D533C] text-white font-bold text-sm py-3 px-4 rounded-xl shadow-xs transition flex items-center justify-center gap-2 active:scale-95">
+                  <svg class="w-4 h-4 text-[#A6B37D]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+                  <span id="listenBtnText">Listen to Advisory (Hindi / English / Native)</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Root-Zone Telemetry Comparison Table -->
+            <div class="rounded-xl border border-[#E5E0C4] overflow-hidden shadow-xs bg-white">
+              <div class="bg-[#282D1D] text-white p-3.5 flex items-center justify-between">
+                <div class="font-bold text-xs uppercase tracking-wide">Live Field Telemetry vs. Recommended Agronomic Target</div>
+                <span class="text-[10px] bg-[#4D533C] text-slate-200 px-2 py-0.5 rounded font-semibold">NPK • pH • Moisture</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-[#FCFAF2] text-[#4D533C] uppercase font-bold border-b border-[#E5E0C4]">
+                    <tr>
+                      <th class="py-2.5 px-3">Agronomic Parameter</th>
+                      <th class="py-2.5 px-3 text-center">Current Reading</th>
+                      <th class="py-2.5 px-3 text-center">Target</th>
+                      <th class="py-2.5 px-3 text-center">Status</th>
+                      <th class="py-2.5 px-3">Field Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="telemetryComparisonBody" class="divide-y divide-slate-100 text-[#282D1D]"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Predictive Risk Meter -->
+            <div class="bg-[#FCFAF2] rounded-xl p-4 sm:p-5 border border-[#E5E0C4] space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-[#4D533C] uppercase tracking-wide">Predictive Location Risk Score</span>
+                <div class="text-sm font-extrabold text-[#282D1D]">
+                  <span id="riskScoreEl">75 / 100</span> — <span id="riskLevelEl" class="text-amber-700 font-bold">High Risk</span>
+                </div>
+              </div>
+              <div class="w-full bg-[#EFEBD4] h-2 rounded-full overflow-hidden">
+                <div id="riskProgressBar" class="h-2 rounded-full bg-amber-500 transition-all duration-500" style="width: 75%;"></div>
+              </div>
+              <div class="pt-2">
+                <div class="text-xs font-bold text-[#4D533C] mb-1">Contributing Environmental Risk Factors:</div>
+                <ul id="riskFactorsList" class="space-y-1 text-xs text-[#4D533C] pl-1"></ul>
+              </div>
+            </div>
+
+            <!-- Farmer Feedback Loop -->
+            <div id="feedbackSection" class="agro-card p-4 space-y-2 border border-[#E5E0C4]">
+              <div class="text-xs font-bold text-[#4D533C] uppercase tracking-wide">Did this recommended solution help your crop?</div>
+              <div class="flex items-center gap-3">
+                <button id="fbYesBtn" type="button" class="flex-1 bg-[#F3F6E8] hover:bg-[#F3F6E8] border border-[#E5E0C4] text-[#282D1D] font-semibold text-xs py-2 px-3 rounded-lg transition">
+                  Yes, Worked
+                </button>
+                <button id="fbPartialBtn" type="button" class="flex-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-semibold text-xs py-2 px-3 rounded-lg transition">
+                  Partially
+                </button>
+                <button id="fbNoBtn" type="button" class="flex-1 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 font-semibold text-xs py-2 px-3 rounded-lg transition">
+                  No, Need Change
+                </button>
+              </div>
+              <p id="fbSuccessMsg" class="hidden text-xs text-[#4D533C] font-bold pt-1">
+                Thank you! Your feedback has been recorded to improve future AI recommendations.
+              </p>
+            </div>
+
+          </div>
+
+        </section>
+
+<section id="screenGeospatial" class="screen-view space-y-6">
+          
+          <!-- Operational Header & Corridor KPI Strip -->
+          <div class="agro-card p-5 space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E5E0C4] pb-4">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-xl font-bold text-[#282D1D] tracking-tight">Geospatial Agricultural Intelligence Grid</h2>
+                  <span class="bg-[#F3F6E8] text-[#282D1D] text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-[#E5E0C4]">Live GIS v2.4</span>
+                </div>
+                <p class="text-xs text-[#747A64] mt-1">
+                  Precision smallholder field monitoring, root-zone telemetry, cadastral plot boundaries, and bio-climatic disease vectors.
+                </p>
+              </div>
+
+              <!-- Quick Corridor Shortcuts & GPS Trigger -->
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="geoZoomWbBtn" type="button" class="bg-[#F6F3DF] hover:bg-[#EFEBD4] text-[#282D1D] font-semibold text-xs px-3 py-1.5 rounded-lg transition border border-[#CEC7A2]">
+                  Gangetic Delta (WB)
+                </button>
+                <button id="geoZoomPbBtn" type="button" class="bg-[#F6F3DF] hover:bg-[#EFEBD4] text-[#282D1D] font-semibold text-xs px-3 py-1.5 rounded-lg transition border border-[#CEC7A2]">
+                  Malwa Basin (PB)
+                </button>
+                <button id="geoFitAllBtn" type="button" class="bg-[#F6F3DF] hover:bg-[#EFEBD4] text-[#282D1D] font-semibold text-xs px-3 py-1.5 rounded-lg transition border border-[#CEC7A2]">
+                  Fit All
+                </button>
+                <button id="geoLocateMeBtn" type="button" class="bg-[#8F9D65] hover:bg-[#4D533C] text-white font-semibold text-xs px-3.5 py-1.5 rounded-lg shadow-xs transition active:scale-95 flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                  <span>Locate GPS</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Telemetry Network Metrics Strip -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1">
+              <div class="bg-[#FCFAF2] p-2.5 rounded-lg border border-[#E5E0C4]">
+                <div class="text-[10px] text-[#747A64] font-semibold uppercase tracking-wider">Monitored Plots</div>
+                <div class="font-bold text-[#282D1D] text-sm flex items-center gap-1.5 mt-0.5">
+                  <span class="w-2 h-2 rounded-full bg-[#A6B37D] inline-block"></span>
+                  <span id="gisStatTotalPlots">441 In-situ Nodes</span>
+                </div>
+              </div>
+              <div class="bg-[#FCFAF2] p-2.5 rounded-lg border border-[#E5E0C4]">
+                <div class="text-[10px] text-[#747A64] font-semibold uppercase tracking-wider">Cadastral Boundaries</div>
+                <div class="font-bold text-[#282D1D] text-sm mt-0.5" id="gisStatSurveyed">88 Verified (20%)</div>
+              </div>
+              <div class="bg-[#FCFAF2] p-2.5 rounded-lg border border-[#E5E0C4]">
+                <div class="text-[10px] text-[#747A64] font-semibold uppercase tracking-wider">High-Risk Outbreaks</div>
+                <div class="font-bold text-rose-600 text-sm mt-0.5" id="gisStatHighRisk">76 Hotspots</div>
+              </div>
+              <div class="bg-[#FCFAF2] p-2.5 rounded-lg border border-[#E5E0C4]">
+                <div class="text-[10px] text-[#747A64] font-semibold uppercase tracking-wider">Avg Soil Moisture</div>
+                <div class="font-bold text-[#282D1D] text-sm mt-0.5" id="gisStatAvgMoist">48.2% (Adequate)</div>
+              </div>
+              <div class="bg-[#FCFAF2] p-2.5 rounded-lg border border-[#E5E0C4]">
+                <div class="text-[10px] text-[#747A64] font-semibold uppercase tracking-wider">Monitored Crops</div>
+                <div class="font-bold text-[#282D1D] text-sm mt-0.5" id="gisStatCrops">6 Major Crops</div>
+              </div>
+              <div class="bg-[#FCFAF2] p-2.5 rounded-lg border border-[#E5E0C4]">
+                <div class="text-[10px] text-[#747A64] font-semibold uppercase tracking-wider">Satellite Pass</div>
+                <div class="font-bold text-amber-700 text-sm mt-0.5" id="gisStatSatellite">Cloud Occlusion (72%)</div>
+              </div>
+            </div>
+
+            <!-- GIS Filter Matrix -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-[#4D533C] mb-1">Corridor / State:</label>
+                <select id="geoStateFilter" class="w-full bg-white border border-[#CEC7A2] rounded-lg p-2 text-xs font-semibold focus:ring-2 focus:ring-emerald-500">
+                  <option value="all">All Corridors (441 Nodes)</option>
+                  <option value="West Bengal" selected>West Bengal (Gangetic Delta)</option>
+                  <option value="Punjab">Punjab (Malwa & Majha)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-[#4D533C] mb-1">Crop Type:</label>
+                <select id="geoCropFilter" class="w-full bg-white border border-[#CEC7A2] rounded-lg p-2 text-xs font-semibold focus:ring-2 focus:ring-emerald-500">
+                  <option value="all" selected>All Crops</option>
+                  <option value="Rice (Paddy)">Rice (Paddy)</option>
+                  <option value="Wheat">Wheat</option>
+                  <option value="Potato">Potato</option>
+                  <option value="Mustard">Mustard</option>
+                  <option value="Cotton">Cotton</option>
+                  <option value="Maize">Maize</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-[#4D533C] mb-1">Risk Severity:</label>
+                <select id="geoRiskFilter" class="w-full bg-white border border-[#CEC7A2] rounded-lg p-2 text-xs font-semibold focus:ring-2 focus:ring-emerald-500">
+                  <option value="all">All Risk Levels</option>
+                  <option value="High">High Outbreak Risk (&gt;70)</option>
+                  <option value="Moderate">Moderate Stress (45–69)</option>
+                  <option value="Optimal">Optimal Health (&lt;45)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-[#4D533C] mb-1">Cadastral Boundary:</label>
+                <select id="geoBoundaryFilter" class="w-full bg-white border border-[#CEC7A2] rounded-lg p-2 text-xs font-semibold focus:ring-2 focus:ring-emerald-500">
+                  <option value="all" selected>All Plots (Surveyed & Nodes)</option>
+                  <option value="surveyed">Verified Boundaries Only (Polygons)</option>
+                  <option value="nodes">Point Nodes Only (Unsurveyed)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-[#4D533C] mb-1">Temporal Horizon / Date:</label>
+                <select id="geoDateFilter" class="w-full bg-white border border-[#CEC7A2] rounded-lg p-2 text-xs font-semibold focus:ring-2 focus:ring-emerald-500">
+                  <option value="live" selected>Live Telemetry (14 Oct 2026)</option>
+                  <option value="24h">Past 24 Hours Observation</option>
+                  <option value="7d">Past 7 Days Aggregated</option>
+                  <option value="rabi">Rabi 2025-26 Season</option>
+                  <option value="kharif">Kharif 2025 Baseline</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Search Bar -->
+            <div class="flex flex-col sm:flex-row items-center gap-3 pt-1">
+              <div class="relative flex-1 w-full">
+                <input type="text" id="geoSearchInput" placeholder="Search by Farm ID (e.g. FARM-WB-001) or District (e.g. Bardhaman, Ludhiana)..." class="w-full px-3 py-2 bg-white border border-[#CEC7A2] rounded-lg text-xs font-medium focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <button id="geoResetFiltersBtn" type="button" class="text-xs text-[#4D533C] hover:text-[#282D1D] font-semibold px-3 py-2 border border-[#CEC7A2] rounded-lg bg-[#FCFAF2] hover:bg-[#F6F3DF] transition whitespace-nowrap">
+                Reset Filters
+              </button>
+            </div>
+
+            <!-- Hardware Availability Disclaimer Banner -->
+            <div id="gisHardwareNotice" class="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg p-3 text-xs flex items-start gap-2.5">
+              <div class="flex-1">
+                <span class="font-bold text-amber-950">Data Provenance:</span>
+                <span class="text-amber-800 ml-1">
+                  Field telemetry is sourced from 441 in-situ electrochemical soil and micromet probes. 88 pilot plots feature verified cadastral survey polygons; remaining 353 nodes display verified center GPS locations.
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- MAP VIEWPORT + INSPECTOR -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- MAP VIEWPORT (8 COLS) -->
+            <div class="lg:col-span-8 agro-card p-4 relative overflow-hidden flex flex-col space-y-3">
+              
+              <!-- Map Toolbar Strip -->
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E0C4] pb-2.5 text-xs">
+                
+                <!-- Base Layer Switcher Tabs -->
+                <div class="flex flex-wrap items-center gap-1 bg-[#F6F3DF] p-1 rounded-lg border border-[#E5E0C4]">
+                  <span class="text-[10px] text-[#9BA08B] font-bold uppercase px-1">Base:</span>
+                  <button type="button" id="baseLayerCleanSatBtn" class="px-2.5 py-1 rounded font-bold text-xs bg-white text-[#282D1D] shadow-xs border border-[#E5E0C4] transition">
+                    Satellite
+                  </button>
+                  <button type="button" id="baseLayerGoogleSatBtn" class="px-2.5 py-1 rounded font-semibold text-xs text-[#4D533C] hover:text-[#282D1D] transition">
+                    Hybrid
+                  </button>
+                  <button type="button" id="baseLayerSatBtn" class="px-2.5 py-1 rounded font-semibold text-xs text-[#4D533C] hover:text-[#282D1D] transition">
+                    ESRI Sat
+                  </button>
+                  <button type="button" id="baseLayerStreetBtn" class="px-2.5 py-1 rounded font-semibold text-xs text-[#4D533C] hover:text-[#282D1D] transition">
+                    Street Map
+                  </button>
+                  <button type="button" id="baseLayerTopoBtn" class="px-2.5 py-1 rounded font-semibold text-xs text-[#4D533C] hover:text-[#282D1D] transition">
+                    Terrain
+                  </button>
+                </div>
+
+                <!-- Live Vector Overlays -->
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="flex items-center gap-1.5 text-xs font-semibold text-[#4D533C] cursor-pointer">
+                    <input type="checkbox" id="layerToggleNodes" checked class="w-3.5 h-3.5 text-[#4D533C] rounded" />
+                    <span>In-situ Nodes</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 text-xs font-semibold text-[#4D533C] cursor-pointer">
+                    <input type="checkbox" id="layerToggleBoundaries" checked class="w-3.5 h-3.5 text-[#4D533C] rounded" />
+                    <span>Cadastral Plots</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 text-xs font-semibold text-[#4D533C] cursor-pointer">
+                    <input type="checkbox" id="layerToggleRiskBuffers" class="w-3.5 h-3.5 text-rose-600 rounded" />
+                    <span>Risk Buffers (5km)</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 text-xs font-semibold text-[#4D533C] cursor-pointer">
+                    <input type="checkbox" id="layerToggleMoistureStress" class="w-3.5 h-3.5 text-sky-600 rounded" />
+                    <span>Moisture Stress</span>
+                  </label>
+                </div>
+
+                <!-- Zoom Presets -->
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] text-[#9BA08B] font-bold uppercase">Zoom:</span>
+                  <button type="button" id="geoZoomMacroBtn" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-[#F6F3DF] hover:bg-[#EFEBD4] text-[#4D533C] transition">Macro</button>
+                  <button type="button" id="geoZoomDistrictBtn" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-[#F6F3DF] hover:bg-[#EFEBD4] text-[#4D533C] transition">District</button>
+                  <button type="button" id="geoZoomFieldBtn" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-[#F6F3DF] hover:bg-[#EFEBD4] text-[#4D533C] transition">Field</button>
+                  <button type="button" id="geoZoomUltraBtn" class="px-2 py-0.5 rounded text-[11px] font-bold bg-[#F3F6E8] text-[#282D1D] transition">Ultra 19x</button>
+                </div>
+              </div>
+
+              <!-- Interactive Map Container -->
+              <div class="relative w-full rounded-xl overflow-hidden border border-[#E5E0C4] shadow-inner">
+                <div id="gisMapContainer"></div>
+
+                <!-- Zoom Level Indicator Pill -->
+                <div id="gisZoomPill" class="gis-floating-ctrl absolute top-3 left-3 z-[500] px-3 py-1.5 text-xs flex items-center gap-2">
+                  <div class="w-2 h-2 rounded-full bg-[#A6B37D] animate-pulse"></div>
+                  <div>
+                    <span class="font-bold text-[#282D1D]" id="gisZoomLevelText">Zoom: 10</span>
+                    <span class="text-[10px] text-[#747A64] ml-1" id="gisZoomScaleText">(District Overview)</span>
+                  </div>
+                </div>
+
+                <!-- Node Count Pill -->
+                <div class="gis-floating-ctrl absolute top-3 right-3 z-[500] px-3 py-1.5 text-xs flex items-center gap-2">
+                  <span class="text-[#747A64] font-semibold">Visible:</span>
+                  <span class="font-bold text-[#282D1D]" id="gisVisibleCount">441 Nodes</span>
+                </div>
+
+                <!-- Map Active Selected Parcel Pill -->
+                <div id="gisMapActivePill" class="hidden gis-floating-ctrl absolute bottom-3 left-3 right-3 sm:right-auto z-[500] px-3.5 py-2 text-xs flex items-center justify-between gap-3 shadow-md border-l-4 border-l-emerald-600">
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-[#282D1D]" id="gisMapActivePillText">FARM-WB-001 (Wheat)</span>
+                  </div>
+                  <button id="gisMapActivePillClear" type="button" class="text-xs text-[#9BA08B] hover:text-[#4D533C] font-bold px-1.5">&times;</button>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- PARCEL CONTEXT INSPECTOR (4 COLS) -->
+            <div class="lg:col-span-4 agro-card p-5 space-y-4">
+              
+              <!-- Empty Inspector State -->
+              <div id="geoInspectorEmpty" class="text-center py-10 space-y-3">
+                <div class="w-12 h-12 rounded-full bg-[#F6F3DF] text-[#9BA08B] flex items-center justify-center mx-auto text-xl">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </div>
+                <div>
+                  <div class="font-bold text-sm text-[#282D1D]">Select Any Parcel on Map</div>
+                  <p class="text-xs text-[#747A64] max-w-xs mx-auto mt-1">
+                    Click any marker or parcel boundary to inspect live root-zone NPK, micromet telemetry, and sporulation risks.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Active Inspector State -->
+              <div id="geoInspectorActive" class="hidden space-y-4">
+                <div class="flex items-start justify-between border-b border-[#E5E0C4] pb-3">
+                  <div>
+                    <div class="text-[10px] font-bold text-[#9BA08B] uppercase tracking-wider" id="inspFarmId">FARM-WB-001</div>
+                    <div class="font-bold text-base text-[#282D1D] mt-0.5" id="inspLocationText">Bardhaman North, West Bengal</div>
+                  </div>
+                  <button id="inspCloseBtn" type="button" class="text-[#9BA08B] hover:text-[#4D533C] text-base font-bold">&times;</button>
+                </div>
+
+                <!-- Badges -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span id="inspRiskBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-optimal uppercase">Low Risk</span>
+                  <span id="inspCropPill" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#F3F6E8] text-[#282D1D] border border-[#E5E0C4]">Wheat</span>
+                  <span id="inspCadastralPill" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200">Cadastral Boundary</span>
+                </div>
+
+                <!-- Telemetry Metrics Grid -->
+                <div class="bg-[#FCFAF2] p-3 rounded-xl border border-[#E5E0C4] space-y-2 text-xs">
+                  <div class="font-bold text-[#4D533C] uppercase tracking-wider text-[10px]">Root-Zone Telemetry</div>
+                  <div id="inspNpkText" class="font-bold text-[#282D1D]">N: 74 • P: 38 • K: 38 kg/ha</div>
+                  <div class="grid grid-cols-3 gap-1 text-[11px] text-[#4D533C]">
+                    <div>N: <b id="inspSoilN">74</b></div>
+                    <div>P: <b id="inspSoilP">38</b></div>
+                    <div>K: <b id="inspSoilK">38</b></div>
+                  </div>
+                  <div class="text-[11px] text-[#4D533C] pt-1 border-t border-[#E5E0C4]">
+                    <span>pH & Moisture: </span><b id="inspPhMoist" class="text-[#282D1D]">pH 6.7 • 48.2% H2O</b>
+                  </div>
+                  <div class="text-[11px] text-[#4D533C]">
+                    <span>Micromet: </span><b id="inspMicromet" class="text-[#282D1D]">28.4°C • 64% RH</b>
+                  </div>
+                  <div class="text-[11px] text-[#4D533C]">
+                    <span>Foliar Status: </span><b id="inspFoliarDiagnosis" class="text-[#4D533C]">Healthy Canopy</b>
+                  </div>
+                </div>
+
+                <!-- Risk & Sporulation Section -->
+                <div class="bg-amber-50/70 p-3 rounded-xl border border-amber-200 space-y-1.5 text-xs text-amber-950">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold uppercase tracking-wider text-[10px]">Sporulation Assessment</span>
+                    <span id="inspRiskScoreText" class="font-bold text-amber-900">Score: 35</span>
+                  </div>
+                  <div id="inspSporulationText" class="text-[11px] font-medium leading-relaxed">
+                    Spore germination index below threshold. No cuticular penetration.
+                  </div>
+                  <div id="inspRecommendation" class="text-[11px] font-bold text-[#282D1D] pt-1">
+                    Recommendation: Routine monitoring; maintain balanced irrigation.
+                  </div>
+                </div>
+
+                <!-- Missing Metrics Tags (Honest Provenance) -->
+                <div id="inspMissingList" class="text-[10px] text-[#747A64] space-y-0.5"></div>
+
+                <!-- Inspector Action Buttons -->
+                <div class="space-y-2 pt-2">
+                  <button id="inspSyncTelemetryBtn" type="button" class="w-full agro-btn agro-btn-primary agro-btn-sm text-xs">
+                    Sync Telemetry to Workspace
+                  </button>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button id="inspCenterMapBtn" type="button" class="agro-btn agro-btn-secondary agro-btn-sm text-xs">
+                      Center Map
+                    </button>
+                    <button id="inspZoomUltraBtn" type="button" class="agro-btn agro-btn-secondary agro-btn-sm text-xs">
+                      Ultra Zoom (19x)
+                    </button>
+                  </div>
+                  <button id="inspViewAdvisoryBtn" type="button" class="w-full text-xs font-bold text-[#4D533C] hover:underline pt-1 text-center block">
+                    Open Crop Advisory Dossier →
+                  </button>
+                </div>
+
+              </div>
+
+            </div>
+
+          </div>
+
+        </section>
+
+<section id="screenAnalytics" class="screen-view space-y-6">
+          
+          <!-- Filter Controls Strip -->
+          <div class="agro-card p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E0C4] pb-3">
+              <div>
+                <h2 class="text-xl font-bold text-[#282D1D] tracking-tight">Predictive Climate Analytics & Regional Modeling</h2>
+                <p class="text-xs text-[#747A64] mt-0.5">Multi-year meteorological synthesis, Wallin degree-hour simulation, and APMC Mandi trends.</p>
+              </div>
+              <span id="analyticsTimestampBadge" class="text-xs text-[#747A64] bg-[#F6F3DF] px-2.5 py-1 rounded-full font-medium">
+                Live Data • Updated Today
+              </span>
+            </div>
+
+            <!-- Parameters Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div>
+                <label class="agro-label text-[10px] mb-1">State / Corridor</label>
+                <select id="analyticsStateSelect" class="agro-select text-xs font-semibold">
+                  <option value="West Bengal" selected>West Bengal</option>
+                  <option value="Punjab">Punjab</option>
+                  <option value="Madhya Pradesh">Madhya Pradesh</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="agro-label text-[10px] mb-1">District</label>
+                <select id="analyticsDistrictSelect" class="agro-select text-xs font-semibold">
+                  <option value="Bardhaman" selected>Bardhaman</option>
+                  <option value="Hooghly">Hooghly</option>
+                  <option value="Ludhiana">Ludhiana</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="agro-label text-[10px] mb-1">Crop Type</label>
+                <select id="analyticsCropSelect" class="agro-select text-xs font-semibold">
+                  <option value="Wheat" selected>Wheat (गेहूं)</option>
+                  <option value="Rice">Rice (धान)</option>
+                  <option value="Potato">Potato (आलू)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="agro-label text-[10px] mb-1">Crop Stage</label>
+                <select id="analyticsStageSelect" class="agro-select text-xs font-semibold">
+                  <option value="Seedling">Seedling</option>
+                  <option value="Vegetative" selected>Vegetative</option>
+                  <option value="Flowering">Flowering</option>
+                  <option value="Fruiting">Fruiting / Grain</option>
+                  <option value="Harvest">Maturity</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="agro-label text-[10px] mb-1">Climate Model Year</label>
+                <select id="analyticsYearSelect" class="agro-select text-xs font-semibold">
+                  <option value="2026" selected>2026 (Live Forecast)</option>
+                  <option value="2025">2025 (Historical)</option>
+                  <option value="2024">2024 (Baseline)</option>
+                </select>
+              </div>
+
+              <div class="flex items-end">
+                <button id="analyticsComputeBtn" type="button" class="w-full agro-btn agro-btn-primary agro-btn-sm text-xs font-bold">
+                  <span>Re-Compute Risk</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Risk Synthesis Hero Card -->
+          <div id="riskActionCard" class="agro-card p-5 sm:p-6 space-y-4 border-l-4 border-l-emerald-600">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E0C4] pb-3">
+              <div>
+                <div class="text-[10px] font-bold text-[#9BA08B] uppercase tracking-wider" id="riskLocationLabel">Bardhaman North • Vegetative Wheat</div>
+                <h3 class="text-lg font-bold text-[#282D1D] mt-0.5">Composite Agronomic Risk Assessment</h3>
+              </div>
+              <div class="flex items-center gap-2">
+                <span id="riskStageMultiplierPill" class="text-xs bg-[#F6F3DF] text-[#4D533C] px-2.5 py-1 rounded-full font-semibold">Stage Weight: 1.0x</span>
+                <span id="riskLevelBadge" class="text-xs font-bold px-3 py-1 rounded-full badge-optimal uppercase">Low Risk</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+              <div class="md:col-span-4 text-center md:text-left space-y-1">
+                <div class="text-xs text-[#747A64] font-semibold uppercase tracking-wider">Composite Score</div>
+                <div class="text-4xl font-extrabold text-[#282D1D] tracking-tight" id="riskScoreNumber">35 <span class="text-base text-[#9BA08B] font-normal">/ 100</span></div>
+                <div class="text-xs text-[#4D533C] font-semibold" id="riskConfidenceLabel">High Confidence Calculation</div>
+                <div id="riskGaugeContainer" class="pt-2"></div>
+              </div>
+
+              <div class="md:col-span-8 space-y-3">
+                <div class="text-xs text-[#4D533C] leading-relaxed" id="riskSummaryText">
+                  Microclimate conditions are optimal for vegetative wheat. Ambient temperatures are well within thermal tolerance thresholds.
+                </div>
+                <div class="bg-[#FCFAF2] p-3 rounded-xl border border-[#E5E0C4] space-y-1 text-xs">
+                  <div class="font-bold text-[#282D1D]">Agronomist Recommendation:</div>
+                  <div id="riskImmediateActionText" class="text-[#4D533C] leading-relaxed">
+                    Maintain normal furrow irrigation. Monitor morning canopy wetness duration if humidity exceeds 80%.
+                  </div>
+                </div>
+                <div class="text-[11px] text-[#747A64]" id="riskStageExplanationText">
+                  Vegetative stage carries standard baseline vulnerability to foliar rusts and aphids.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Soil & Water Table Indicators -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="agro-card p-5 space-y-3">
+              <div class="flex items-center justify-between border-b border-[#E5E0C4] pb-2.5">
+                <h4 class="font-bold text-sm text-[#282D1D] uppercase tracking-wide">Regional Soil Profile</h4>
+                <span id="soilBlockBadge" class="text-[10px] font-semibold bg-[#F6F3DF] text-[#4D533C] px-2.5 py-0.5 rounded-full">Bardhaman Block</span>
+              </div>
+              <div class="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <div class="text-[#9BA08B] font-medium">Texture:</div>
+                  <div class="font-bold text-[#282D1D]" id="soilTextureText">Alluvial Clay Loam</div>
+                </div>
+                <div>
+                  <div class="text-[#9BA08B] font-medium">Water Holding Cap:</div>
+                  <div class="font-bold text-[#282D1D]" id="soilWhcText">46% (High)</div>
+                </div>
+                <div>
+                  <div class="text-[#9BA08B] font-medium">Salinity (EC):</div>
+                  <div class="font-bold text-[#282D1D]" id="soilSalinityText">0.42 dS/m (Normal)</div>
+                </div>
+                <div>
+                  <div class="text-[#9BA08B] font-medium">Aquifer Depth:</div>
+                  <div class="font-bold text-[#282D1D]" id="soilWaterTableText">6.4 meters</div>
+                </div>
+              </div>
+              <div class="text-xs text-[#4D533C] pt-2 border-t border-[#F5F1D7]" id="soilSummarySentence">
+                Deep alluvial root zone with high retention. Balanced fertilizer responsiveness.
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-[#747A64]">
+                <span>In-situ Soil Reading:</span>
+                <span id="soilLiveNpkBadge" class="font-bold text-[#282D1D]">N:74 P:38 K:38 pH:6.7</span>
+              </div>
+            </div>
+
+            <!-- Fungal Degree-Hour Sporulation Simulator -->
+            <div class="agro-card p-5 space-y-3">
+              <div class="flex items-center justify-between border-b border-[#E5E0C4] pb-2.5">
+                <h4 class="font-bold text-sm text-[#282D1D] uppercase tracking-wide">Sporulation Degree-Hour Simulator</h4>
+                <span class="text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded-full">Wallin Model</span>
+              </div>
+              <p class="text-xs text-[#747A64]">Simulate ambient temperature and continuous foliar wetness hours to evaluate pathogen risk:</p>
+              
+              <div class="space-y-3 text-xs">
+                <div>
+                  <div class="flex justify-between font-semibold mb-1">
+                    <span>Temperature (°C):</span>
+                    <span id="simTempDisplay" class="font-bold text-[#282D1D]">22°C</span>
+                  </div>
+                  <input type="range" id="simTempSlider" min="10" max="38" value="22" class="w-full accent-emerald-600" />
+                </div>
+                <div>
+                  <div class="flex justify-between font-semibold mb-1">
+                    <span>Relative Humidity (%):</span>
+                    <span id="simRhDisplay" class="font-bold text-[#282D1D]">85%</span>
+                  </div>
+                  <input type="range" id="simRhSlider" min="40" max="100" value="85" class="w-full accent-emerald-600" />
+                </div>
+                <div>
+                  <div class="flex justify-between font-semibold mb-1">
+                    <span>Foliar Wetness Duration (Hours):</span>
+                    <span id="simHoursDisplay" class="font-bold text-[#282D1D]">8 hrs</span>
+                  </div>
+                  <input type="range" id="simHoursSlider" min="1" max="24" value="8" class="w-full accent-emerald-600" />
+                </div>
+              </div>
+
+              <!-- Simulation Output Verdict -->
+              <div id="simResultBox" class="p-3 rounded-lg bg-[#F3F6E8] border border-[#E5E0C4] text-xs font-semibold text-[#282D1D]">
+                Simulation: Low Risk (Degree-hours below threshold).
+              </div>
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="agro-card p-5 space-y-3">
+              <h4 class="font-bold text-sm text-[#282D1D]">Temperature & Humidity 12-Month Trend</h4>
+              <div class="h-64 relative">
+                <canvas id="tempHumidityChart"></canvas>
+              </div>
+            </div>
+
+            <div class="agro-card p-5 space-y-3">
+              <h4 class="font-bold text-sm text-[#282D1D]">Monthly Rainfall & Infiltration Profile</h4>
+              <div class="h-64 relative">
+                <canvas id="rainfallChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- APMC Mandi Wholesale Price Trends Table -->
+          <div class="agro-card p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E0C4] pb-3">
+              <div>
+                <h4 class="font-bold text-base text-[#282D1D]">APMC Mandi Wholesale Pricing & MSP Benchmarks</h4>
+                <p class="text-xs text-[#747A64] mt-0.5">Government Minimum Support Price vs real-time wholesale auction rates.</p>
+              </div>
+              <input type="text" id="marketPriceSearchInput" placeholder="Filter crops (e.g. Wheat, Paddy, Cotton)..." class="agro-input text-xs max-w-xs" />
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#FCFAF2] text-[#4D533C] uppercase font-bold border-b border-[#E5E0C4]">
+                  <tr>
+                    <th class="py-2.5 px-3">Crop Name</th>
+                    <th class="py-2.5 px-3 text-right">Govt MSP (₹/Qtl)</th>
+                    <th class="py-2.5 px-3 text-right">Mandi Price (₹/Qtl)</th>
+                    <th class="py-2.5 px-3 text-center">Price Delta</th>
+                    <th class="py-2.5 px-3 text-center">Trend Forecast</th>
+                  </tr>
+                </thead>
+                <tbody id="marketTrendsTableBody" class="divide-y divide-slate-100 text-[#282D1D]"></tbody>
+              </table>
+            </div>
+          </div>
+
+        </section>
+
+<section id="screenAdvisory" class="screen-view space-y-6">
+          
+          <div class="agro-card p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E0C4] pb-3">
+              <div>
+                <h2 class="text-xl font-bold text-[#282D1D] tracking-tight">104 Crops Agronomic Master Registry</h2>
+                <p class="text-xs text-[#747A64] mt-0.5">Verified soil nutrient baselines, split fertilization schedules, and bio-IPM pest controls.</p>
+              </div>
+              <input type="text" id="advisoryCropSearch" placeholder="Search 104 crops by name..." class="agro-input text-xs max-w-xs" />
+            </div>
+
+            <!-- Crop Pill Grid -->
+            <div id="advisoryCropPillGrid" class="flex flex-wrap gap-2 max-h-48 overflow-y-auto p-1 bg-[#FCFAF2] rounded-xl border border-[#E5E0C4]"></div>
+          </div>
+
+          <!-- Selected Crop Detail Dossier Card -->
+          <div id="cropDossierHero" class="agro-card p-6 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E0C4] pb-4">
+              <div>
+                <span class="text-[10px] font-bold text-[#282D1D] bg-[#F3F6E8] border border-[#E5E0C4] px-2.5 py-0.5 rounded-full uppercase">Agronomic Master Sheet</span>
+                <h3 class="text-2xl font-extrabold text-[#282D1D] mt-1" id="dossierCropName">Wheat (गेहूं)</h3>
+                <div class="text-xs text-[#747A64] mt-0.5" id="dossierClimate">Optimal Temperature: 18°C–25°C • Water: 450–650 mm</div>
+              </div>
+              <button type="button" data-nav-target="diagnosis" class="agro-btn agro-btn-primary agro-btn-sm text-xs font-semibold">
+                Scan Specimen of this Crop
+              </button>
+            </div>
+
+            <!-- Detailed Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              
+              <!-- NPK Requirements -->
+              <div class="bg-[#FCFAF2] p-4 rounded-xl border border-[#E5E0C4] space-y-2">
+                <div class="text-xs font-bold text-[#4D533C] uppercase tracking-wider">Target Root-Zone NPK</div>
+                <div class="text-xl font-extrabold text-[#282D1D]">
+                  <span id="dossierN">80</span> - <span id="dossierP">40</span> - <span id="dossierK">40</span> <span class="text-xs font-normal text-[#747A64]">kg/acre</span>
+                </div>
+                <div class="text-xs text-[#4D533C]">
+                  <span>Soil Moisture Limits: </span><b id="dossierMinMoisture">35%</b> to <b id="dossierMaxMoisture">65%</b>
+                </div>
+              </div>
+
+              <!-- Fertilizer Recommendation -->
+              <div class="bg-[#FCFAF2] p-4 rounded-xl border border-[#E5E0C4] space-y-2">
+                <div class="text-xs font-bold text-[#4D533C] uppercase tracking-wider">Fertilization Protocol</div>
+                <div class="text-xs font-bold text-[#282D1D]" id="dossierFertiliser">Urea, DAP, MOP split schedule</div>
+                <div class="text-xs text-[#4D533C]" id="dossierMicro">Zinc Sulphate 0.5% foliar spray</div>
+              </div>
+
+              <!-- Pathology Threats & Prevention -->
+              <div class="bg-[#FCFAF2] p-4 rounded-xl border border-[#E5E0C4] space-y-2">
+                <div class="text-xs font-bold text-[#4D533C] uppercase tracking-wider">Key Pathology Threats</div>
+                <div class="text-xs font-bold text-rose-900" id="dossierCommonDisease">Late Blight, Leaf Rust, Aphids</div>
+                <div class="text-xs text-[#4D533C]" id="dossierPreventive">Neem Azadirachtin preventive barrier</div>
+              </div>
+            </div>
+
+            <!-- Micro-Nutrient Advisory & Deficiency Guide -->
+            <div class="bg-[#F3F6E8]/60 p-4 rounded-xl border border-[#E5E0C4] space-y-1.5 text-xs text-[#282D1D]">
+              <div class="font-bold">Micro-Nutrient & Deficiency Symptoms:</div>
+              <p id="dossierDeficiency" class="text-[#4D533C] leading-relaxed font-medium">Interveinal chlorosis indicates zinc or iron deficiency.</p>
+              <p id="dossierMicroAdvisory" class="text-[#282D1D] font-bold leading-relaxed pt-1">Spray 5g ZnSO4 + 2.5g lime per liter water during early vegetative stage.</p>
+            </div>
+          </div>
+
+        </section>
+
+<section id="screenAssistant" class="screen-view space-y-6">
+          
+          <div class="agro-card p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E0C4] pb-3">
+              <div>
+                <h2 class="text-xl font-bold text-[#282D1D] tracking-tight">Kisan Multilingual AI Agricultural Assistant</h2>
+                <p class="text-xs text-[#747A64] mt-0.5">Speak or type your crop questions in English, Hindi, Tamil, Telugu, Kannada, Marathi, or Punjabi.</p>
+              </div>
+              
+              <!-- Context Pills -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span id="assistantActiveCropBadge" class="text-[10px] font-bold bg-[#F3F6E8] text-[#282D1D] border border-[#E5E0C4] px-2.5 py-0.5 rounded-full">Wheat</span>
+                <span id="assistantActiveStageBadge" class="text-[10px] font-bold bg-[#F6F3DF] text-[#4D533C] px-2.5 py-0.5 rounded-full">Vegetative</span>
+                <span id="assistantActiveLocBadge" class="text-[10px] font-bold bg-[#F6F3DF] text-[#4D533C] px-2.5 py-0.5 rounded-full">Bardhaman North</span>
+                <span id="assistantActiveLangLabel" class="text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 px-2.5 py-0.5 rounded-full">English</span>
+                <button type="button" id="assistantChangeContextBtn" class="text-[10px] font-semibold text-[#4D533C] hover:text-[#282D1D] hover:underline transition-colors ml-1">Change Context</button>
+              </div>
+            </div>
+
+            <!-- Voice Status Banner -->
+            <div id="voiceStatusBanner" class="hidden bg-[#282D1D] text-white p-3 rounded-xl flex items-center justify-between text-xs">
+              <div class="flex items-center gap-2">
+                <span id="voiceStatusIcon" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <div>
+                  <div id="voiceStatusTitle" class="font-bold">Listening...</div>
+                  <div id="voiceStatusSub" class="text-[10px] text-[#9BA08B]">Speak your question clearly into your microphone</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="voiceRetryBtn" type="button" class="text-xs bg-[#4D533C] px-2.5 py-1 rounded hover:bg-slate-700 font-semibold">Retry</button>
+                <button id="voiceDismissBtn" type="button" class="text-xs text-[#9BA08B] hover:text-white">&times;</button>
+              </div>
+            </div>
+
+            <!-- Language Pills -->
+            <div id="assistantLangPills" class="flex flex-wrap gap-1.5 pt-1">
+              <button type="button" class="lang-pill-btn active" data-lang="en">English</button>
+              <button type="button" class="lang-pill-btn" data-lang="hi">हिन्दी (Hindi)</button>
+              <button type="button" class="lang-pill-btn" data-lang="bn">বাংলা (Bengali)</button>
+              <button type="button" class="lang-pill-btn" data-lang="pa">ਪੰਜਾਬੀ (Punjabi)</button>
+              <button type="button" class="lang-pill-btn" data-lang="ta">தமிழ் (Tamil)</button>
+              <button type="button" class="lang-pill-btn" data-lang="te">తెలుగు (Telugu)</button>
+              <button type="button" class="lang-pill-btn" data-lang="kn">ಕನ್ನಡ (Kannada)</button>
+              <button type="button" class="lang-pill-btn" data-lang="mr">मराठी (Marathi)</button>
+            </div>
+
+            <!-- Quick Agronomic Questions -->
+            <div class="flex flex-wrap gap-2 pt-1 text-xs">
+              <button type="button" id="btnQuickDiagnose" class="quick-action-card">
+                <span>Diagnose leaf symptoms</span>
+              </button>
+              <button type="button" id="btnQuickWeather" class="quick-action-card">
+                <span>Spray window forecast</span>
+              </button>
+              <button type="button" id="btnQuickFertilizer" class="quick-action-card">
+                <span>Fertilizer split dosage</span>
+              </button>
+              <button type="button" id="btnQuickPest" class="quick-action-card">
+                <span>Bio-IPM pest controls</span>
+              </button>
+              <button type="button" id="btnQuickSafety" class="quick-action-card">
+                <span>Pre-Harvest Interval safety</span>
+              </button>
+            </div>
+
+            <!-- Chat Messages Log -->
+            <div id="chatMessages" class="h-96 overflow-y-auto p-4 bg-[#FCFAF2] rounded-xl border border-[#E5E0C4] space-y-3 text-xs"></div>
+
+            <!-- Chat Input Area -->
+            <div class="flex items-center gap-2 pt-2">
+              <button id="chatMicBtn" type="button" class="p-3 rounded-xl bg-[#F6F3DF] hover:bg-[#EFEBD4] text-[#4D533C] transition shrink-0 mic-btn-pulse" title="Speak via microphone">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 100-6 3 3 0 000 6z"/></svg>
+              </button>
+              
+              <input type="text" id="chatInput" placeholder="Type your crop or fertilizer question here..." class="agro-input text-xs flex-1" />
+              
+              <button id="chatSendBtn" type="button" class="agro-btn agro-btn-primary agro-btn-sm text-xs font-bold px-4 py-2.5">
+                Send
+              </button>
+              
+              <button id="chatClearBtn" type="button" class="p-2.5 text-[#9BA08B] hover:text-[#4D533C] transition" title="Clear Chat History">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          </div>
+
+        </section>
+
+<section id="screenProfile" class="screen-view space-y-6">
+          
+          <!-- Farmer Profile Card -->
+          <div class="agro-card p-6 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E5E0C4] pb-4">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-[#8F9D65] text-white font-extrabold text-base flex items-center justify-center shadow-xs">
+                  KP
+                </div>
+                <div>
+                  <h2 class="text-xl font-bold text-[#282D1D]" id="profileName">Ramesh Kumar Patel</h2>
+                  <div class="text-xs text-[#747A64] mt-0.5">Mobile: <b id="profilePhone" class="text-[#282D1D]">+91 9876543210</b></div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button id="profileSwitchBtn" type="button" class="agro-btn agro-btn-secondary agro-btn-sm text-xs">
+                  Switch Account
+                </button>
+                <button id="profileLogoutBtn" type="button" class="agro-btn agro-btn-danger agro-btn-sm text-xs">
+                  Logout
+                </button>
+              </div>
+            </div>
+
+            <!-- Profile Details Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div class="bg-[#FCFAF2] p-3 rounded-lg border border-[#E5E0C4]">
+                <div class="text-[#9BA08B] font-medium">State / Corridor:</div>
+                <div class="font-bold text-[#282D1D] mt-0.5" id="profileState">West Bengal</div>
+              </div>
+              <div class="bg-[#FCFAF2] p-3 rounded-lg border border-[#E5E0C4]">
+                <div class="text-[#9BA08B] font-medium">District:</div>
+                <div class="font-bold text-[#282D1D] mt-0.5" id="profileDistrict">Bardhaman</div>
+              </div>
+              <div class="bg-[#FCFAF2] p-3 rounded-lg border border-[#E5E0C4]">
+                <div class="text-[#9BA08B] font-medium">Account Tier:</div>
+                <div class="font-bold text-[#282D1D] mt-0.5">Verified Smallholder</div>
+              </div>
+              <div class="bg-[#FCFAF2] p-3 rounded-lg border border-[#E5E0C4]">
+                <div class="text-[#9BA08B] font-medium">Data Storage:</div>
+                <div class="font-bold text-[#282D1D] mt-0.5">Local SQLite + Sync</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- History Logs (Scans & SMS) -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            
+            <!-- Diagnosis History Log -->
+            <div class="agro-card p-5 space-y-4">
+              <h3 class="font-bold text-base text-[#282D1D] border-b border-[#E5E0C4] pb-2.5">Diagnostic Scan History</h3>
+              <div id="historyList" class="space-y-3 max-h-96 overflow-y-auto"></div>
+            </div>
+
+            <!-- SMS Telemetry Dispatch Log -->
+            <div class="agro-card p-5 space-y-4">
+              <h3 class="font-bold text-base text-[#282D1D] border-b border-[#E5E0C4] pb-2.5">SMS Telemetry Dispatch Logs</h3>
+              <div id="smsList" class="space-y-3 max-h-96 overflow-y-auto"></div>
+            </div>
+
+          </div>
+
+        </section>
+
+  </main>
+
+  <!-- =========================================================================
+       AUTHENTICATION MODAL (Farmer Login / Register)
+       ========================================================================= -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#282D1D]/60 backdrop-blur-sm">
+    <div class="agro-card p-6 w-full max-w-md shadow-2xl relative bg-white border border-[#E5E0C4]">
+      <div class="flex items-center justify-between border-b border-[#E5E0C4] pb-3">
+        <h3 class="text-lg font-bold text-[#282D1D]">Farmer Authentication</h3>
+        <button id="closeAuthModalBtn" type="button" class="text-[#747A64] hover:text-[#282D1D] text-lg font-bold p-1 leading-none">&times;</button>
+      </div>
+
+      <!-- Tab Buttons -->
+      <div class="grid grid-cols-2 gap-2 my-4 bg-[#F6F3DF] p-1 rounded-lg text-xs font-semibold">
+        <button id="modalTabSignupBtn" type="button" class="py-2 rounded-md bg-white text-[#282D1D] shadow-xs">Sign Up (New)</button>
+        <button id="modalTabLoginBtn" type="button" class="py-2 rounded-md text-[#747A64] hover:text-[#282D1D]">Login (Phone)</button>
+      </div>
+
+      <!-- Signup Form -->
+      <form id="signupForm" class="space-y-3">
+        <div>
+          <label class="agro-label text-[11px]">Mobile Number (10 Digits)</label>
+          <input type="tel" id="signupPhone" required placeholder="9876543210" class="agro-input text-xs" />
+        </div>
+        <div>
+          <label class="agro-label text-[11px]">Farmer Full Name</label>
+          <input type="text" id="signupName" required placeholder="e.g. Ramesh Patel" class="agro-input text-xs" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="agro-label text-[11px]">State / Region</label>
+            <input type="text" id="signupState" value="West Bengal" class="agro-input text-xs" />
+          </div>
+          <div>
+            <label class="agro-label text-[11px]">District</label>
+            <input type="text" id="signupDistrict" value="Bardhaman" class="agro-input text-xs" />
+          </div>
+        </div>
+        <button type="submit" class="w-full agro-btn agro-btn-primary text-xs py-3 mt-2 font-bold">
+          Register & Continue
+        </button>
+      </form>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="hidden space-y-3">
+        <div>
+          <label class="agro-label text-[11px]">Registered Mobile Number</label>
+          <input type="tel" id="loginPhone" required placeholder="9876543210" class="agro-input text-xs" />
+        </div>
+        <button type="submit" class="w-full agro-btn agro-btn-primary text-xs py-3 mt-2 font-bold">
+          Login with Phone
+        </button>
+      </form>
+
+      <!-- Quick Demo Account Fill -->
+      <div class="pt-4 border-t border-[#E5E0C4] text-center">
+        <button id="modalQuickDemoBtn" type="button" class="text-xs text-[#4D533C] hover:underline font-semibold">
+          ⚡ Use Instant Demo Farmer Account (Ramesh Patel)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Client-side Scripts -->
+  <script src="/static/js/i18n.js"></script>
+  <script src="/static/js/voice.js"></script>
+  <script src="/static/js/uploader.js"></script>
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/agri3d.js"></script>
+  <script src="/static/js/react_hub.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

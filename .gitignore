@@ -1,0 +1,44 @@
+# Python & Caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.cpython-*.pyc
+tempCodeRunnerFile.py
+*.log
+
+# Virtual Environment
+Data/venv/
+venv/
+ENV/
+
+# Node & Mobile Dependencies
+node_modules/
+.expo/
+.expo-shared/
+dist/
+npm-debug.log*
+yarn-debug.log*
+
+# Database & Uploads
+*.db
+*.sqlite3
+Data/agrovision/app/uploads/*
+!Data/agrovision/app/uploads/.gitkeep
+
+# OS Artifacts & IDEs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Secrets & Live Sessions
+.env
+*.env
+**/.auth_secret
+whatsapp_bridge/auth_info/
+
+# Large Datasets & Model Weights (exclude raw training sets from Git)
+Data/dataset/
+Data/dataset_v3/
+Data/trusted_sources/
+Data/pest_vision_v3_best.keras
