@@ -1,6 +1,3 @@
-import java.net.Inet4Address
-import java.net.NetworkInterface
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -22,19 +19,6 @@ if (hasGoogleServicesJson) {
     )
 }
 
-val detectedLanUrls: String = runCatching {
-    NetworkInterface.getNetworkInterfaces().toList()
-        .filter { it.isUp && !it.isLoopback && !it.isVirtual }
-        .flatMap { it.inetAddresses.toList() }
-        .filterIsInstance<Inet4Address>()
-        .filter { it.isSiteLocalAddress }
-        .sortedBy { addr -> if (addr.hostAddress?.endsWith(".1") == true) 1 else 0 }
-        .mapNotNull { addr -> addr.hostAddress?.let { "http://$it:8000/" } }
-        .distinct()
-        .take(4)
-        .joinToString(",")
-}.getOrDefault("")
-
 android {
     namespace = "com.agrovision.agro"
     compileSdk {
@@ -50,8 +34,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8000/\"")
-        buildConfigField("String", "LAN_BASE_URLS", "\"$detectedLanUrls\"")
+        buildConfigField("String", "BASE_URL", "\"https://laptop-idq4639e.tail356370.ts.net/\"")
         buildConfigField(
             "String",
             "FIREBASE_WEB_CLIENT_ID",

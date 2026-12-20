@@ -40,7 +40,7 @@ class AgroCoreAndSerializationTest {
 
     @Test
     fun `session manager normalizes local and lan base urls`() {
-        assertEquals("http://10.0.2.2:8000/", BuildConfig.BASE_URL)
+        assertEquals("https://laptop-idq4639e.tail356370.ts.net/", BuildConfig.BASE_URL)
         assertEquals("http://127.0.0.1:8000/", SessionManager.normalizeBaseUrl("127.0.0.1:8000"))
         assertEquals("http://192.168.1.42:8000/", SessionManager.normalizeBaseUrl("http://192.168.1.42:8000"))
         assertNull(SessionManager.normalizeBaseUrl("   "))
@@ -285,6 +285,5 @@ class AgroCoreAndSerializationTest {
             "https://agro-demo.trycloudflare.com/",
             BaseUrlProvider.normalizeUrl("https://agro-demo.trycloudflare.com"),
         )
-        assertTrue(BaseUrlProvider().candidateBaseUrls("https://agro-demo.trycloudflare.com/").first() == "https://agro-demo.trycloudflare.com/")
     }
 }

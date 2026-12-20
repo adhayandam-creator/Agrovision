@@ -47,7 +47,6 @@ import com.agrovision.agro.ui.components.AgroHeroCard
 import com.agrovision.agro.ui.components.AgroProvenanceTag
 import com.agrovision.agro.ui.components.LanguageSwitcherChips
 import com.agrovision.agro.ui.components.SectionHeader
-import com.agrovision.agro.ui.components.ServerConnectionCard
 import com.agrovision.agro.ui.components.rememberGpsFetcher
 
 @Composable
@@ -174,15 +173,6 @@ fun ProfileScreen(
                     }
                 }
             }
-        }
-
-        item {
-            ServerConnectionCard(
-                currentBaseUrl = state.session.serverBaseUrl,
-                onUpdateBaseUrl = viewModel::updateServerBaseUrl,
-                onTestHealth = viewModel::pingHealth,
-                healthStatusText = state.healthStatus,
-            )
         }
 
         item {

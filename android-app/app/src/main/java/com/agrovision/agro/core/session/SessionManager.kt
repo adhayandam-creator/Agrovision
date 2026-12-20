@@ -8,8 +8,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.agrovision.agro.BuildConfig
 import com.agrovision.agro.core.i18n.AppLanguage
-import com.agrovision.agro.core.network.BaseUrlProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -116,12 +116,8 @@ class SessionManager(private val context: Context) {
     suspend fun clearSession() {
         context.agroSessionDataStore.edit { prefs ->
             val preservedLang = prefs[Keys.PREFERRED_LANGUAGE] ?: "en"
-            val preservedBaseUrl = prefs[Keys.SERVER_BASE_URL]
             prefs.clear()
             prefs[Keys.PREFERRED_LANGUAGE] = preservedLang
-            if (!preservedBaseUrl.isNullOrBlank()) {
-                prefs[Keys.SERVER_BASE_URL] = preservedBaseUrl
-            }
         }
     }
 
@@ -139,7 +135,7 @@ class SessionManager(private val context: Context) {
         farmName = this[Keys.FARM_NAME],
         state = this[Keys.STATE],
         district = this[Keys.DISTRICT],
-        serverBaseUrl = this[Keys.SERVER_BASE_URL] ?: BaseUrlProvider.defaultBaseUrlForDevice(),
+        serverBaseUrl = BuildConfig.BASE_URL,
     )
 
     companion object {

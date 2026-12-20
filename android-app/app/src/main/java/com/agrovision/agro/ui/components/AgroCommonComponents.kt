@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -274,121 +273,6 @@ fun LanguageSwitcherChips(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
-        }
-    }
-}
-
-@Composable
-fun ServerConnectionCard(
-    currentBaseUrl: String,
-    onUpdateBaseUrl: (String) -> Unit,
-    onTestHealth: () -> Unit,
-    healthStatusText: String?,
-    modifier: Modifier = Modifier,
-) {
-    val colors = AgroThemeTokens.colors
-    var customInput by remember(currentBaseUrl) { mutableStateOf(currentBaseUrl) }
-
-    AgroCard(modifier = modifier.fillMaxWidth(), warmBackground = true) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.auth_server_title),
-                style = MaterialTheme.typography.titleSmall,
-                color = colors.textPrimary,
-            )
-            if (!healthStatusText.isNullOrBlank()) {
-                AgroProvenanceTag(text = healthStatusText)
-            }
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = currentBaseUrl,
-            style = AgroMonoMetricStyle,
-            color = colors.oliveDeep,
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OutlinedButton(
-                onClick = {
-                    customInput = BuildConfig.BASE_URL
-                    onUpdateBaseUrl(BuildConfig.BASE_URL)
-                },
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("Emulator 10.0.2.2", maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            OutlinedButton(
-                onClick = {
-                    val usbUrl = "http://127.0.0.1:8000/"
-                    customInput = usbUrl
-                    onUpdateBaseUrl(usbUrl)
-                },
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("USB 127.0.0.1", maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        val lanPresets = BuildConfig.LAN_BASE_URLS
-            .split(",")
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-        if (lanPresets.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                lanPresets.forEach { preset ->
-                    val tag = if (preset.contains("192.168.137.1")) "Hotspot" else "Wi-Fi LAN"
-                    OutlinedButton(
-                        onClick = {
-                            customInput = preset
-                            onUpdateBaseUrl(preset)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("$tag ($preset)", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OutlinedTextField(
-                value = customInput,
-                onValueChange = { customInput = it },
-                singleLine = true,
-                label = { Text("HTTPS Tunnel / Wi-Fi URL") },
-                modifier = Modifier.weight(1f),
-            )
-            Button(
-                onClick = { onUpdateBaseUrl(customInput) },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-            ) {
-                Text(stringResource(R.string.common_save))
-            }
-        }
-        if (healthStatusText == "OFFLINE") {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Hotspot / Wi-Fi: allow TCP 8000 on Windows Firewall, grant Local Network access on phone, and tap Auto-Detect below.",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textSecondary,
-            )
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        TextButton(onClick = onTestHealth) {
-            Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(4.dp))
-            Text("Auto-Detect Wi-Fi / Hotspot")
         }
     }
 }

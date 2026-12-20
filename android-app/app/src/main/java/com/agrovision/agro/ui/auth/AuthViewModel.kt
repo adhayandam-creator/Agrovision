@@ -67,11 +67,10 @@ class AuthViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             sessionManager.sessionFlow.collect { session ->
-                baseUrlProvider.setBaseUrl(session.serverBaseUrl)
                 _uiState.update {
                     it.copy(
                         selectedLanguage = session.preferredLanguage,
-                        currentBaseUrl = session.serverBaseUrl,
+                        currentBaseUrl = BuildConfig.BASE_URL,
                     )
                 }
             }
@@ -124,45 +123,17 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    fun updateServerBaseUrl(url: String) {
-        viewModelScope.launch {
-            val normalized = BaseUrlProvider.normalizeUrl(url) ?: BaseUrlProvider.defaultBaseUrlForDevice()
-            sessionManager.updateServerBaseUrl(normalized)
-            baseUrlProvider.setBaseUrl(normalized)
-            pingHealth()
-        }
-    }
-
     fun pingHealth() {
         viewModelScope.launch {
             _uiState.update { it.copy(healthStatus = "CHECKING…") }
-            val sessionUrl = sessionManager.getCurrentSession().serverBaseUrl
-            baseUrlProvider.setBaseUrl(sessionUrl)
+            baseUrlProvider.setBaseUrl(BuildConfig.BASE_URL)
             when (val res = diagnosisRepository.healthCheck()) {
                 is ApiResult.Success -> {
                     val label = if (res.data.visionAiReady) "ONLINE • VISION AI" else "ONLINE"
-                    _uiState.update { it.copy(healthStatus = label, currentBaseUrl = baseUrlProvider.getBaseUrl()) }
+                    _uiState.update { it.copy(healthStatus = label, currentBaseUrl = BuildConfig.BASE_URL) }
                 }
                 is ApiResult.Error -> {
-                    val discovered = baseUrlProvider.autoResolveHealthyUrl(sessionUrl)
-                    if (discovered != null) {
-                        sessionManager.updateServerBaseUrl(discovered)
-                        when (val retry = diagnosisRepository.healthCheck()) {
-                            is ApiResult.Success -> {
-                                val label = if (retry.data.visionAiReady) "ONLINE • VISION AI" else "ONLINE"
-                                _uiState.update {
-                                    it.copy(
-                                        currentBaseUrl = discovered,
-                                        healthStatus = label,
-                                        errorMessage = null,
-                                    )
-                                }
-                            }
-                            is ApiResult.Error -> _uiState.update { it.copy(healthStatus = "OFFLINE") }
-                        }
-                    } else {
-                        _uiState.update { it.copy(healthStatus = "OFFLINE") }
-                    }
+                    _uiState.update { it.copy(healthStatus = "OFFLINE") }
                 }
             }
         }
@@ -346,8 +317,6 @@ class AuthViewModel @Inject constructor(
 
     private fun formatNetworkError(error: ApiResult.Error): String {
         if (error.code != null) return error.message
-        val lanHint = BuildConfig.LAN_BASE_URLS.split(",").firstOrNull { it.isNotBlank() }
-            ?: "http://<PC_LAN_IP>:8000/"
-        return "${error.message}\n\nWithout USB: allow inbound TCP port 8000 on Windows Firewall (so $lanHint works over Wi-Fi) or save an HTTPS tunnel URL in Server settings below. With USB: run adb reverse tcp:8000 tcp:8000."
+        return "${error.message}\n\nCould not reach ${BuildConfig.BASE_URL}. Please check your internet connection and verify the server is running."
     }
 }

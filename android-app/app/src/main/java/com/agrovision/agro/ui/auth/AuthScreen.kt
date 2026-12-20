@@ -77,7 +77,6 @@ import com.agrovision.agro.ui.components.AgroReveal
 import com.agrovision.agro.ui.components.AgroShinyText
 import com.agrovision.agro.ui.components.AgroSplitWordText
 import com.agrovision.agro.ui.components.LanguageSwitcherChips
-import com.agrovision.agro.ui.components.ServerConnectionCard
 
 @Composable
 fun AuthScreen(
@@ -123,8 +122,6 @@ fun AuthScreen(
         onSendOtp = { purpose -> viewModel.sendOtp(purpose) },
         onSubmit = { viewModel.submit() },
         onDemoLogin = { viewModel.submit(demoShortcut = true) },
-        onUpdateBaseUrl = viewModel::updateServerBaseUrl,
-        onTestHealth = viewModel::pingHealth,
     )
 }
 
@@ -148,8 +145,6 @@ fun AuthScreenContent(
     onSendOtp: (String) -> Unit,
     onSubmit: () -> Unit,
     onDemoLogin: () -> Unit,
-    onUpdateBaseUrl: (String) -> Unit,
-    onTestHealth: () -> Unit,
 ) {
     val colors = AgroThemeTokens.colors
 
@@ -589,15 +584,6 @@ fun AuthScreenContent(
                     }
                 }
             }
-
-            AgroReveal(index = 3) {
-                ServerConnectionCard(
-                    currentBaseUrl = state.currentBaseUrl.ifBlank { "http://127.0.0.1:8000/" },
-                    onUpdateBaseUrl = onUpdateBaseUrl,
-                    onTestHealth = onTestHealth,
-                    healthStatusText = state.healthStatus,
-                )
-            }
         }
     }
 }
@@ -625,8 +611,6 @@ private fun AuthSignInPreview() {
             onSendOtp = {},
             onSubmit = {},
             onDemoLogin = {},
-            onUpdateBaseUrl = {},
-            onTestHealth = {},
         )
     }
 }
@@ -660,8 +644,6 @@ private fun AuthOtpPreview() {
             onSendOtp = {},
             onSubmit = {},
             onDemoLogin = {},
-            onUpdateBaseUrl = {},
-            onTestHealth = {},
         )
     }
 }

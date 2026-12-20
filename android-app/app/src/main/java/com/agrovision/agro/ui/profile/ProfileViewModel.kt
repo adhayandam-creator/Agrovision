@@ -9,7 +9,6 @@ import com.agrovision.agro.core.auth.GoogleFirebaseAuthHelper
 import com.agrovision.agro.core.i18n.AppLanguage
 import com.agrovision.agro.core.i18n.LocaleManager
 import com.agrovision.agro.core.network.ApiResult
-import com.agrovision.agro.core.network.BaseUrlProvider
 import com.agrovision.agro.core.session.SessionManager
 import com.agrovision.agro.core.session.SessionState
 import com.agrovision.agro.data.model.FarmCreateRequest
@@ -40,7 +39,6 @@ class ProfileViewModel @Inject constructor(
     private val authFarmRepository: AuthFarmRepository,
     private val diagnosisRepository: DiagnosisRepository,
     private val sessionManager: SessionManager,
-    private val baseUrlProvider: BaseUrlProvider,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState())
@@ -118,14 +116,6 @@ class ProfileViewModel @Inject constructor(
                 is ApiResult.Success -> refresh()
                 is ApiResult.Error -> _uiState.update { it.copy(errorMessage = res.message) }
             }
-        }
-    }
-
-    fun updateServerBaseUrl(url: String) {
-        viewModelScope.launch {
-            sessionManager.updateServerBaseUrl(url)
-            baseUrlProvider.setBaseUrl(url)
-            pingHealth()
         }
     }
 
