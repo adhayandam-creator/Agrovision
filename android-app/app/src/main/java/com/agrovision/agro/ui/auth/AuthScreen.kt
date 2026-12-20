@@ -579,7 +579,7 @@ fun AuthScreenContent(
                                 modifier = Modifier.size(16.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("1-Click Demo Credentials (Adhayan Dam)")
+                            Text(stringResource(R.string.auth_demo_btn))
                         }
                     }
                 }

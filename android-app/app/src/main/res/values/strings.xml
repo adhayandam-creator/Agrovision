@@ -31,7 +31,7 @@
     <string name="auth_district_label">District</string>
     <string name="auth_login_btn">Sign In</string>
     <string name="auth_signup_btn">Create Account</string>
-    <string name="auth_demo_btn">Quick Demo (Adhayan Dam · 9382657200)</string>
+    <string name="auth_demo_btn">1-Click Demo Credentials (Adhayan Dam)</string>
     <string name="auth_tab_signin">Sign In</string>
     <string name="auth_tab_register">Register Farm</string>
     <string name="auth_switch_signup">New farmer? Create an account</string>

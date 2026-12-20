@@ -1,5 +1,6 @@
 package com.agrovision.agro.ui.profile
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,7 +9,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -76,19 +81,31 @@ fun ProfileScreen(
 
         item {
             AgroHeroCard {
-                Text(
-                    text = state.session.farmerName.ifBlank { "Kisan Mitra" },
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-                val contactText = state.session.email?.takeIf { it.isNotBlank() }
-                    ?: "+91 ${state.session.phone.ifBlank { "9382657200" }}"
-                Text(
-                    text = contactText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
-                )
-                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.agrovision_logo),
+                        contentDescription = stringResource(R.string.app_name),
+                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),
+                    )
+                    Column {
+                        Text(
+                            text = state.session.farmerName.ifBlank { "Adhayan Dam" },
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                        val contactText = state.session.email?.takeIf { it.isNotBlank() }
+                            ?: "+91 ${state.session.phone.ifBlank { "9382657200" }}"
+                        Text(
+                            text = contactText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Active Parcel: ${state.session.farmName ?: "None"}",
                     style = MaterialTheme.typography.labelMedium,

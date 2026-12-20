@@ -9,8 +9,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -173,18 +177,29 @@ fun OnboardingScreenContent(
         ) {
             AgroReveal(index = 0) {
                 AgroHeroCard {
-                    Text(
-                        text = "Step ${state.currentStep} of 3 • $stepTitle",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = AgroSage,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    AgroSplitWordText(
-                        text = stringResource(R.string.onboarding_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.agrovision_logo),
+                            contentDescription = stringResource(R.string.app_name),
+                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)),
+                        )
+                        Column {
+                            Text(
+                                text = "Step ${state.currentStep} of 3 • $stepTitle",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = AgroSage,
+                            )
+                            AgroSplitWordText(
+                                text = stringResource(R.string.onboarding_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = stringResource(R.string.onboarding_sub),
                         style = MaterialTheme.typography.bodySmall,

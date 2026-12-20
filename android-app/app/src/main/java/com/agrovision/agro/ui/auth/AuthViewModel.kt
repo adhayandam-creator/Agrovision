@@ -215,7 +215,7 @@ class AuthViewModel @Inject constructor(
 
     fun submit(demoShortcut: Boolean = false) {
         val current = _uiState.value
-        val targetPhone = if (demoShortcut) "9382657200" else current.phone.filter { it.isDigit() }
+        val targetPhone = if (demoShortcut) DEMO_PHONE else current.phone.filter { it.isDigit() }
         if (targetPhone.length < 10) {
             _uiState.update { it.copy(errorMessage = "Enter a valid 10-digit mobile number.") }
             return
@@ -267,7 +267,7 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             val result = when {
-                demoShortcut -> authFarmRepository.login(phone = "9382657200", demoLogin = true)
+                demoShortcut -> authFarmRepository.login(phone = DEMO_PHONE, demoLogin = true)
                 current.isSignUpMode -> authFarmRepository.signUp(
                     phone = targetPhone,
                     name = current.name,
@@ -318,5 +318,9 @@ class AuthViewModel @Inject constructor(
     private fun formatNetworkError(error: ApiResult.Error): String {
         if (error.code != null) return error.message
         return "${error.message}\n\nCould not reach ${BuildConfig.BASE_URL}. Please check your internet connection and verify the server is running."
+    }
+
+    companion object {
+        const val DEMO_PHONE = "9382657200"
     }
 }

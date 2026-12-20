@@ -3,6 +3,7 @@ package com.agrovision.agro
 import android.app.Application
 import com.agrovision.agro.core.network.BaseUrlProvider
 import com.agrovision.agro.core.notifications.AgroLocalNotifier
+import com.agrovision.agro.core.notifications.HourlyFarmAlertWorker
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -19,5 +20,6 @@ class AgroApplication : Application() {
         super.onCreate()
         localNotifier.ensureChannel()
         baseUrlProvider.setBaseUrl(BuildConfig.BASE_URL)
+        HourlyFarmAlertWorker.scheduleHourly(this)
     }
 }

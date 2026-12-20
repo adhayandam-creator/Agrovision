@@ -120,6 +120,7 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.osmdroid.android)
+    implementation(libs.androidx.work.runtime.ktx)
 
     implementation(libs.play.services.location)
     implementation(libs.kotlinx.coroutines.play.services)

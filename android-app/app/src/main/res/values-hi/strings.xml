@@ -31,7 +31,7 @@
     <string name="auth_district_label">जिला</string>
     <string name="auth_login_btn">लॉगिन करें</string>
     <string name="auth_signup_btn">खाता बनाएं</string>
-    <string name="auth_demo_btn">डेमो लॉगिन (अध्ययन दाम · 9382657200)</string>
+    <string name="auth_demo_btn">1-क्लिक डेमो क्रेडेंशियल (अध्ययन दाम)</string>
     <string name="auth_tab_signin">साइन इन</string>
     <string name="auth_tab_register">खेत पंजीकरण</string>
     <string name="auth_switch_signup">नए किसान हैं? खाता बनाएं</string>
