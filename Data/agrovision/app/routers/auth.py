@@ -415,6 +415,12 @@ async def signup(req: SignUpRequest, db: AsyncSession = Depends(get_db)):
     await db.refresh(farmer)
     await db.refresh(farm)
 
+    try:
+        from app.services.messaging_service import messaging_service
+        await messaging_service.send_account_created_notification(db, farmer, farm)
+    except Exception as exc:
+        logger.warning(f"Account creation WhatsApp notification skipped for {farmer.id}: {exc}")
+
     return _build_auth_response(
         farmer=farmer,
         farm_obj=farm,
@@ -686,6 +692,7 @@ async def complete_onboarding(
     if not farmer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farmer account not found.")
 
+    prev_phone = farmer.phone
     farmer.name = req.name.strip() or farmer.name
     if req.phone and req.phone.strip():
         cleaned_phone = clean_phone_number(req.phone.strip())
@@ -738,6 +745,13 @@ async def complete_onboarding(
     await db.commit()
     await db.refresh(farmer)
     await db.refresh(farm_obj)
+
+    if farmer.phone and farmer.phone != prev_phone:
+        try:
+            from app.services.messaging_service import messaging_service
+            await messaging_service.send_account_created_notification(db, farmer, farm_obj)
+        except Exception as exc:
+            logger.warning(f"Onboarding WhatsApp notification skipped for {farmer.id}: {exc}")
 
     return _build_auth_response(
         farmer=farmer,

@@ -72,6 +72,25 @@ def test_phone_auth_isolation_and_verification():
         token_a = user_a["auth_token"]
         assert token_a and user_a["has_pin"] is True
 
+        # 3b. Account creation must immediately log/dispatch an automated WhatsApp notification to test_phone
+        notif_logs_res = client.get(f"/api/notifications/logs?farmer_id={farmer_id}&channel=whatsapp&limit=10")
+        assert notif_logs_res.status_code == 200, notif_logs_res.text
+        notif_logs = notif_logs_res.json()
+        assert any(
+            lg.get("phone_number") == test_phone
+            and lg.get("direction") == "outbound"
+            and "Welcome to AGROVISION" in (lg.get("message_text") or "")
+            and (lg.get("detail") or {}).get("event_type") == "account_created"
+            for lg in notif_logs
+        ), f"Expected account_created WhatsApp log for {test_phone}, got {notif_logs}"
+
+        # 3c. Hourly automation schedule endpoint returns Hourly status
+        hourly_res = client.get("/api/notifications/hourly-digest/status")
+        assert hourly_res.status_code == 200, hourly_res.text
+        hourly_json = hourly_res.json()
+        assert "hourly" in (hourly_json.get("schedule") or "").lower()
+        assert "sent_this_hour" in hourly_json
+
         # 4. Duplicate signup with same phone MUST fail (409) - cannot hijack account
         dup_otp = client.post("/api/auth/phone/send-otp", json={"phone": test_phone, "purpose": "signup"})
         assert dup_otp.status_code == 409
@@ -141,7 +160,7 @@ def test_phone_auth_isolation_and_verification():
         assert client.delete(f"/api/auth/account?farmer_id={farmer_id}", headers={"Authorization": f"Bearer {token_a}"}).status_code == 200
         assert client.delete(f"/api/auth/account?farmer_id={farmer_b_id}", headers={"Authorization": f"Bearer {token_b}"}).status_code == 200
 
-    print("[PASS] test_phone_auth_isolation_and_verification passed all 12 security assertions.")
+    print("[PASS] test_phone_auth_isolation_and_verification passed all 14 assertions.")
 
 
 if __name__ == "__main__":

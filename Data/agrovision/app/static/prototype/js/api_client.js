@@ -1411,8 +1411,12 @@ window.AgriAPI = {
   },
 
   async getDailyDigestStatus() {
+    return this.getHourlyDigestStatus();
+  },
+
+  async getHourlyDigestStatus() {
     try {
-      const res = await fetch(`${this.baseUrl}/api/notifications/daily-digest/status`);
+      const res = await fetch(`${this.baseUrl}/api/notifications/hourly-digest/status`);
       if (res.ok) return await res.json();
     } catch (e) {}
     return null;

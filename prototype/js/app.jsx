@@ -3453,12 +3453,12 @@ function App() {
   }, [currentUser, activeTab]);
 
   const navItems = [
-    { id: "dashboard", label: t("nav_dashboard", "Dashboard"), icon: "M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 12a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z" },
-    { id: "diagnosis", label: t("nav_diagnosis", "Diagnosis Lab"), icon: "M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" },
-    { id: "geospatial", label: t("nav_geospatial", "GIS Farm Map"), icon: "M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" },
-    { id: "analytics", label: t("nav_climate", "Climate Analytics"), icon: "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" },
-    { id: "advisory", label: t("nav_crops", "104 Crops Guide"), icon: "M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" },
-    { id: "assistant", label: t("nav_chat", "Kisan AI Assistant"), icon: "M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" },
+    { id: "dashboard", label: t("nav_dashboard", "Dashboard"), shortLabel: lang === "hi" ? "होम" : lang === "pa" ? "ਘਰ" : "Home", icon: "M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 12a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z" },
+    { id: "diagnosis", label: t("nav_diagnosis", "Diagnosis Lab"), shortLabel: lang === "hi" ? "जांच" : lang === "pa" ? "ਜਾਂਚ" : "Scan", icon: "M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" },
+    { id: "geospatial", label: t("nav_geospatial", "GIS Farm Map"), shortLabel: lang === "hi" ? "मानचित्र" : lang === "pa" ? "ਨਕਸ਼ਾ" : "Map", icon: "M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" },
+    { id: "analytics", label: t("nav_climate", "Climate Analytics"), shortLabel: lang === "hi" ? "मौसम" : lang === "pa" ? "ਮੌਸਮ" : "Climate", icon: "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" },
+    { id: "advisory", label: t("nav_crops", "104 Crops Guide"), shortLabel: lang === "hi" ? "फसलें" : lang === "pa" ? "ਫ਼ਸਲਾਂ" : "Crops", icon: "M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" },
+    { id: "assistant", label: t("nav_chat", "Kisan AI Assistant"), shortLabel: lang === "hi" ? "किसान AI" : lang === "pa" ? "ਕਿਸਾਨ AI" : "Kisan AI", icon: "M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" },
   ];
 
   // Real-time Server-Sent Events (SSE) subscription for WhatsApp & SMS inbound/outbound alerts
@@ -3536,20 +3536,20 @@ function App() {
     <div className="min-h-screen bg-[#F5F6E0] text-[#252525] flex flex-col font-sans">
       {/* 1. HORIZONTAL TOP NAVIGATION — INVISIBLE ON AUTHENTICATION OR ONBOARDING */}
       {!isAuthScreen && !needsOnboarding && (
-      <header className="sticky top-0 z-40 bg-white border-b border-[#DCE2D5] shadow-xs select-none">
-        <div className="w-full px-4 xl:px-5 h-16 flex items-center justify-between gap-2 2xl:gap-4">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#DCE2D5] shadow-xs select-none">
+        <div className="w-full px-3 sm:px-4 xl:px-5 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2 2xl:gap-4">
           
           {/* LEFT: BRAND TITLE WITH OFFICIAL LOGO */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="w-9 h-9 2xl:w-10 2xl:h-10 rounded-xl bg-[#14281F] flex items-center justify-center overflow-hidden shadow-xs border border-[#28402D] p-1">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 2xl:w-10 2xl:h-10 rounded-xl bg-[#14281F] flex items-center justify-center overflow-hidden shadow-xs border border-[#28402D] p-1 shrink-0">
               <img
                 src="images/agrovision_logo.jpg"
                 alt="AGROVISION Logo"
                 className="w-full h-full object-contain"
               />
             </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-lg 2xl:text-xl font-extrabold tracking-tight text-[#252525] font-sans">
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <span className="text-base sm:text-lg 2xl:text-xl font-extrabold tracking-tight text-[#252525] font-sans truncate">
                 AGROVISION
               </span>
             </div>
@@ -3575,45 +3575,48 @@ function App() {
           <AnimatedNavTabs items={navItems} activeId={activeTab} onSelect={setActiveTab} />
 
           {/* RIGHT: NOTIFICATIONS & PROFILE */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             
             {/* PROMINENT MULTILINGUAL LANGUAGE BAR [ENGLISH | हिन्दी | ਪੰਜਾਬੀ] */}
-            <div className="flex items-center bg-[#EBF2E4] p-1 rounded-xl border-2 border-[#B8CFA6]/70 shadow-xs">
+            <div className="flex items-center bg-[#EBF2E4] p-0.5 sm:p-1 rounded-xl border border-[#B8CFA6]/80 shadow-xs">
               <span className="px-1.5 text-[#5E7F47] hidden 2xl:inline-flex items-center">
                 <AgroIcon name="globe" className="w-3.5 h-3.5" />
               </span>
               <button
                 onClick={() => handleSetLang("en")}
-                className={`px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[11px] 2xl:text-xs font-bold transition ${
+                className={`px-1.5 sm:px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[10px] sm:text-[11px] 2xl:text-xs font-bold transition ${
                   lang === "en"
                     ? "bg-[#5E7F47] text-white shadow-xs font-extrabold"
                     : "text-[#3E4F47] hover:text-[#252525] hover:bg-white/70"
                 }`}
                 title="Switch interface to English"
               >
-                English
+                <span className="sm:hidden">EN</span>
+                <span className="hidden sm:inline">English</span>
               </button>
               <button
                 onClick={() => handleSetLang("hi")}
-                className={`px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[11px] 2xl:text-xs font-bold transition ${
+                className={`px-1.5 sm:px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[10px] sm:text-[11px] 2xl:text-xs font-bold transition ${
                   lang === "hi"
                     ? "bg-[#5E7F47] text-white shadow-xs font-extrabold"
                     : "text-[#3E4F47] hover:text-[#252525] hover:bg-white/70"
                 }`}
                 title="हिन्दी में बदलें (Hindi)"
               >
-                हिन्दी
+                <span className="sm:hidden">हिं</span>
+                <span className="hidden sm:inline">हिन्दी</span>
               </button>
               <button
                 onClick={() => handleSetLang("pa")}
-                className={`px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[11px] 2xl:text-xs font-bold transition ${
+                className={`px-1.5 sm:px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[10px] sm:text-[11px] 2xl:text-xs font-bold transition ${
                   lang === "pa"
                     ? "bg-[#5E7F47] text-white shadow-xs font-extrabold"
                     : "text-[#3E4F47] hover:text-[#252525] hover:bg-white/70"
                 }`}
                 title="ਪੰਜਾਬੀ ਵਿੱਚ ਬਦਲੋ (Punjabi)"
               >
-                ਪੰਜਾਬੀ
+                <span className="sm:hidden">ਪੰ</span>
+                <span className="hidden sm:inline">ਪੰਜਾਬੀ</span>
               </button>
             </div>
 
@@ -3682,7 +3685,7 @@ function App() {
 
               {/* Profile Dropdown */}
               {showProfileMenu && (
-                <div className="absolute right-0 mt-2 w-64 bg-white border border-[#DCE2D5] rounded-2xl shadow-xl z-50 p-2 overflow-hidden animate-in fade-in duration-150 text-xs">
+                <div className="fixed right-3 top-16 sm:top-auto sm:right-0 sm:absolute sm:mt-2 w-64 max-w-[calc(100vw-24px)] bg-white border border-[#DCE2D5] rounded-2xl shadow-xl z-50 p-2 overflow-hidden animate-in fade-in duration-150 text-xs">
                   <div className="p-2.5 border-b border-[#DCE2D5] bg-[#F3F5F0] rounded-xl mb-1">
                     <div className="font-extrabold text-[#252525]">{currentUser?.name || "Adhayan Dam"}</div>
                     <div className="text-[10px] text-[#646E62] truncate">
@@ -3735,8 +3738,8 @@ function App() {
           </div>
         </div>
 
-        {/* MOBILE / COMPACT HORIZONTAL NAV ROW (When screen is smaller than xl) */}
-        <div className="xl:hidden px-4 py-2 bg-[#F3F5F0] border-t border-[#DCE2D5] flex items-center gap-2 overflow-x-auto no-scrollbar">
+        {/* TABLET / COMPACT HORIZONTAL NAV ROW (md .. lg; mobile < md uses fixed bottom bar) */}
+        <div className="hidden md:flex xl:hidden px-4 py-2 bg-[#F3F5F0] border-t border-[#DCE2D5] items-center gap-2 overflow-x-auto no-scrollbar">
           {navItems.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -3759,8 +3762,8 @@ function App() {
 
       {/* TOAST NOTIFICATION CONTAINER */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-in slide-in-from-bottom duration-200">
-          <div className={`p-4 rounded-2xl shadow-xl border flex items-center gap-3 text-xs font-semibold ${
+        <div className="fixed bottom-20 md:bottom-6 left-3 right-3 sm:left-auto sm:right-6 sm:max-w-sm z-50 animate-in slide-in-from-bottom duration-200">
+          <div className={`p-3.5 sm:p-4 rounded-2xl shadow-xl border flex items-center gap-3 text-xs font-semibold ${
             toast.type === "error"
               ? "bg-[#FAF0ED] text-[#96473A] border-[#E8C4BE]"
               : toast.type === "info"
@@ -3770,13 +3773,13 @@ function App() {
             <span className="shrink-0">
               <AgroIcon name={toast.type === "error" ? "alert" : toast.type === "info" ? "info" : "check"} className="w-4 h-4" />
             </span>
-            <div>
-              <div className="font-extrabold text-[#252525]">{toast.title}</div>
-              {toast.message && <div className="text-[11px] text-[#3E4F47]">{toast.message}</div>}
+            <div className="min-w-0 flex-1">
+              <div className="font-extrabold text-[#252525] truncate">{toast.title}</div>
+              {toast.message && <div className="text-[11px] text-[#3E4F47] break-words">{toast.message}</div>}
             </div>
             <button
               onClick={() => setToast(null)}
-              className="ml-2 text-[#646E62] hover:text-[#252525] text-sm font-bold"
+              className="ml-2 text-[#646E62] hover:text-[#252525] text-sm font-bold shrink-0"
             >
               ×
             </button>
@@ -3785,7 +3788,7 @@ function App() {
       )}
 
       {/* 2. MAIN VIEWPORT AREA — FULL WIDTH, EXPANSIVE WHITESPACE */}
-      <main className={(isAuthScreen || needsOnboarding) ? "flex-1 flex flex-col w-full" : "flex-1 p-6 space-y-6 max-w-[1600px] w-full mx-auto"}>
+      <main className={(isAuthScreen || needsOnboarding) ? "flex-1 flex flex-col w-full" : "flex-1 px-3 py-4 pb-24 sm:p-6 md:pb-8 space-y-4 sm:space-y-6 max-w-[1600px] w-full mx-auto"}>
         {!isAuthScreen && needsOnboarding && (
           <OnboardingView
             lang={lang}
@@ -3911,6 +3914,45 @@ function App() {
           />
         )}
       </main>
+
+      {/* MOBILE BOTTOM NAVIGATION BAR (< md screens) */}
+      {!isAuthScreen && !needsOnboarding && (
+        <nav
+          aria-label="Mobile navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FFFDF4]/95 backdrop-blur-md border-t border-[#D5D8B3] px-1.5 py-1.5 shadow-[0_-4px_18px_rgba(37,37,37,0.07)]"
+        >
+          <div className="grid grid-cols-6 gap-0.5 max-w-md mx-auto">
+            {navItems.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition ${
+                    active
+                      ? "text-[#425C31]"
+                      : "text-[#646E62] hover:text-[#252525]"
+                  }`}
+                >
+                  <span
+                    className={`w-9 h-7 rounded-full flex items-center justify-center transition ${
+                      active ? "bg-[#EBF0D9] shadow-xs border border-[#B8CFA6]/60" : ""
+                    }`}
+                  >
+                    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={active ? "2.2" : "1.8"} d={item.icon} />
+                    </svg>
+                  </span>
+                  <span className={`text-[9.5px] leading-tight mt-0.5 truncate max-w-full ${active ? "font-extrabold" : "font-semibold"}`}>
+                    {item.shortLabel || item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
 
       {selectedReport && (
         <ReportDetailModal
@@ -4065,12 +4107,18 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
 
   // Dynamic 7-Day Trailing Nutrient Uptake series ending on Today
   const nutrientSeries = (Array.isArray(dailyPrediction?.nutrient_uptake_7d) && dailyPrediction.nutrient_uptake_7d.length > 0)
-    ? dailyPrediction.nutrient_uptake_7d.slice(-7).map((d, idx, arr) => ({
-        day: idx === arr.length - 1 ? "Today" : (d.short_day || d.date.slice(8)),
-        val: Number(d.n_uptake_kg_ha || parcel.n || 74.2),
-        date: d.day_label || d.date,
-        isToday: idx === arr.length - 1,
-      }))
+    ? dailyPrediction.nutrient_uptake_7d.slice(-7).map((d, idx, arr) => {
+        const isLast = idx === arr.length - 1;
+        const parsedDay = (d.short_day && d.short_day !== "Today")
+          ? d.short_day
+          : (d.day_label ? String(d.day_label).split(" ")[0] : String(d.date || "").slice(8));
+        return {
+          day: isLast ? "Today" : parsedDay,
+          val: Number(d.n_uptake_kg_ha || parcel.n || 74.2),
+          date: d.day_label || d.date,
+          isToday: isLast,
+        };
+      })
     : Array.from({ length: 7 }, (_, i) => {
         const dt = new Date(now.getTime() - (6 - i) * 86400000);
         const dayRatio = 0.86 + 0.14 * Math.sin(((effectivePhenPct + i * 2) / 100) * Math.PI);
@@ -4122,12 +4170,12 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
     <div className="space-y-6">
       
       {/* ACTIVE MULTI-PARCEL SELECTOR & QUICK ACTIONS BAR */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-[#DCE2D5] shadow-xs">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[11px] font-extrabold text-[#646E62] uppercase tracking-wider pl-1">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white p-3 rounded-2xl border border-[#DCE2D5] shadow-xs">
+        <div className="flex items-start sm:items-center gap-2 flex-wrap min-w-0">
+          <span className="text-[11px] font-extrabold text-[#646E62] uppercase tracking-wider pl-1 pt-1 sm:pt-0">
             {t("active_parcel", "Active Parcel")}:
           </span>
-          <div className="flex flex-wrap gap-1.5 items-center">
+          <div className="flex flex-wrap gap-1.5 items-center flex-1 min-w-0">
             {(parcels || []).map((p) => {
               const isSel = p.id === (parcel?.id || currentParcelId);
               return (
@@ -4183,25 +4231,25 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
           </div>
         </div>
 
-        <ClickSpark sparkColor="#5E7F47" sparkRadius={16} sparkSize={7} sparkCount={7}>
-          <div className="flex items-center gap-2">
+        <ClickSpark block sparkColor="#5E7F47" sparkRadius={16} sparkSize={7} sparkCount={7}>
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full lg:w-auto">
             <button
               onClick={handlePlayVoiceBriefing}
-              className="th-btn-secondary text-xs px-3.5 py-1.5 rounded-xl font-bold flex items-center gap-1.5 shadow-xs"
+              className="th-btn-secondary text-xs px-3 sm:px-3.5 py-2 sm:py-1.5 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-xs truncate"
               title="Listen to today's agronomic advisory read aloud"
             >
               <AgroIcon name="volume" />
-              <span>{t("daily_voice_briefing", "Daily Voice Briefing")}</span>
+              <span className="truncate">{t("daily_voice_briefing", "Daily Voice Briefing")}</span>
             </button>
             <Magnet padding={24} magnetStrength={8}>
               <button
                 onClick={() => onNavigate("diagnosis")}
-                className="th-btn-primary text-xs px-3.5 py-1.5 rounded-xl font-bold flex items-center gap-1.5 shadow-xs"
+                className="th-btn-primary w-full sm:w-auto text-xs px-3 sm:px-3.5 py-2 sm:py-1.5 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-xs"
               >
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
                 </svg>
-                <span>{t("scan_specimen", "Scan Specimen")}</span>
+                <span className="truncate">{t("scan_specimen", "Scan Specimen")}</span>
               </button>
             </Magnet>
           </div>
@@ -4413,35 +4461,54 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
               </span>
             </div>
 
-            {/* Thinner Sleek Bars with Earth & Botanical Olive Palette */}
-            <div className="h-28 flex items-end justify-between gap-2 px-2 pt-3">
-              {nutrientSeries.map((item, idx) => {
-                const heightPct = Math.max(22, Math.min(100, Math.round((item.val / maxNutrientBar) * 100)));
-                const isOptimal = item.val >= (parcel.idealN || 80) * 0.88;
-                const barBg = item.isToday
-                  ? "linear-gradient(180deg, #C98842 0%, #9E632B 100%)"
-                  : isOptimal
-                  ? "linear-gradient(180deg, #6E854C 0%, #526836 100%)"
-                  : "linear-gradient(180deg, #CFA679 0%, #B48453 100%)";
-                return (
-                  <div key={idx} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
-                    <span className="text-[9px] font-mono font-bold text-[#646E62] opacity-0 group-hover:opacity-100 transition-opacity tabular-nums">
-                      {item.val}
-                    </span>
-                    <div className="w-2.5 sm:w-3 h-full rounded-full bg-[#EFF1DC] flex items-end overflow-hidden border border-[#E1E4C9]/70">
-                      <div
-                        className="w-full rounded-full transition-all duration-500 group-hover:brightness-105"
-                        style={{
-                          height: `${heightPct}%`,
-                          background: barBg,
-                        }}
-                        title={`${item.date}: ${item.val} kg/ha N`}
-                      ></div>
+            {/* Refined Earth & Botanical Column Chart with Value Labels & Subtle Axis Guides */}
+            <div className="relative pt-4 pb-1 px-1">
+              <div className="pointer-events-none absolute inset-x-1 top-6 bottom-6 flex flex-col justify-between">
+                <div className="border-t border-dashed border-[#D5D8B3]/70"></div>
+                <div className="border-t border-dashed border-[#D5D8B3]/50"></div>
+                <div className="border-t border-[#D5D8B3]/80"></div>
+              </div>
+              <div className="relative z-10 h-32 flex items-end justify-between gap-1.5 sm:gap-3 px-1">
+                {nutrientSeries.map((item, idx) => {
+                  const heightPct = Math.max(18, Math.min(100, Math.round((item.val / maxNutrientBar) * 100)));
+                  const isOptimal = item.val >= (parcel.idealN || 80) * 0.88;
+                  const barBg = item.isToday
+                    ? "linear-gradient(180deg, #C98842 0%, #9E632B 100%)"
+                    : isOptimal
+                    ? "linear-gradient(180deg, #6E854C 0%, #4E6633 100%)"
+                    : "linear-gradient(180deg, #D5AA7A 0%, #B48453 100%)";
+                  return (
+                    <div key={idx} className="flex-1 flex flex-col items-center justify-end h-full gap-1 group min-w-0">
+                      <span
+                        className={`text-[9px] sm:text-[10px] font-mono font-bold tabular-nums leading-none ${
+                          item.isToday ? "text-[#9E632B]" : "text-[#646E62]"
+                        }`}
+                      >
+                        {item.val}
+                      </span>
+                      <div className="w-full flex items-end justify-center h-[84px]">
+                        <div
+                          className={`w-4 sm:w-5 rounded-t-md rounded-b-[3px] transition-all duration-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] ${
+                            item.isToday ? "ring-2 ring-[#C98842]/25" : ""
+                          }`}
+                          style={{
+                            height: `${heightPct}%`,
+                            background: barBg,
+                          }}
+                          title={`${item.date}: ${item.val} kg/ha N`}
+                        ></div>
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold leading-none pt-0.5 ${
+                          item.isToday ? "text-[#9E632B] underline decoration-[#C98842]/60 underline-offset-2" : "text-[#646E62]"
+                        }`}
+                      >
+                        {item.day}
+                      </span>
                     </div>
-                    <span className={`text-[10px] font-bold ${item.isToday ? "text-[#9E632B]" : "text-[#646E62]"}`}>{item.day}</span>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
             <div className="flex items-center gap-3 text-[10px] font-semibold text-[#646E62]">
               <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#B98456]"></span>Today (Earth)</span>
@@ -4827,67 +4894,115 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
             </button>
           </div>
         ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-[#DCE2D5] text-[#646E62] font-bold">
-                <th className="pb-2.5 pl-1">Report ID</th>
-                <th className="pb-2.5">Pathology / Specimen</th>
-                <th className="pb-2.5">Crop</th>
-                <th className="pb-2.5">Confidence</th>
-                <th className="pb-2.5">Risk Level</th>
-                <th className="pb-2.5">Recommended Action</th>
-                <th className="pb-2.5 text-right pr-1">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#DCE2D5]/50">
-              {reports.map((rawRow, i) => {
-                const row = (rawRow && rawRow.prediction && window.AgriAPI && window.AgriAPI._normalizeReportOut)
-                  ? window.AgriAPI._normalizeReportOut(rawRow)
-                  : rawRow;
-                const repId = row.id || row.report_id || `REP-${i + 1}`;
-                const cond = row.condition || "Healthy Foliage";
-                const cropLabel = row.crop || parcel.crop;
-                const confNum = row.confidence_percent != null
-                  ? Number(row.confidence_percent)
-                  : (row.confidence != null ? (row.confidence <= 1 ? row.confidence * 100 : row.confidence) : 95.0);
-                const sevText = row.severity || (row.risk_score > 60 ? "High" : row.risk_score > 30 ? "Moderate" : "Optimal");
-                const isHigh = /high|critical|severe/i.test(sevText) || (row.risk_score || 0) >= 65;
-                const isMed = !isHigh && (/mod|caution|med/i.test(sevText) || (row.risk_score || 0) >= 35);
-                const sevCls = isHigh
-                  ? "bg-[#FAF0ED] text-[#96473A] border-[#E8C4BE]"
-                  : isMed
-                  ? "bg-[#FDF4E7] text-[#9A6121] border-[#E8CCA4]"
-                  : "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6]";
-                const actionSummary = row.immediate_action || row.treatment || row.organic_treatment || "Monitor parcel hydration & foliage.";
-                return (
-                  <tr key={repId + i} className="hover:bg-[#F3F5F0] transition">
-                    <td className="py-3 pl-1 font-mono font-bold text-[#252525] tabular-nums" title={repId}>
-                      #{String(repId).slice(0, 8)}
-                    </td>
-                    <td className="py-3 font-semibold text-[#252525] capitalize">{cond}</td>
-                    <td className="py-3 text-[#646E62]">{cropLabel}</td>
-                    <td className="py-3 font-bold text-[#3E4F47] tabular-nums">{confNum.toFixed(1)}%</td>
-                    <td className="py-3">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${sevCls}`}>
-                        {sevText}
-                      </span>
-                    </td>
-                    <td className="py-3 text-[#646E62] max-w-xs truncate" title={actionSummary}>{actionSummary}</td>
-                    <td className="py-3 text-right pr-1">
-                      <button
-                        onClick={() => (onOpenReport ? onOpenReport(row) : onNavigate("diagnosis"))}
-                        className="text-xs font-bold text-[#5E7F47] hover:text-[#3E4F47] transition"
-                      >
-                        View Report →
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {/* Mobile Cards Layout (< md) */}
+          <div className="md:hidden space-y-2.5">
+            {reports.map((rawRow, i) => {
+              const row = (rawRow && rawRow.prediction && window.AgriAPI && window.AgriAPI._normalizeReportOut)
+                ? window.AgriAPI._normalizeReportOut(rawRow)
+                : rawRow;
+              const repId = row.id || row.report_id || `REP-${i + 1}`;
+              const cond = row.condition || "Healthy Foliage";
+              const cropLabel = row.crop || parcel.crop;
+              const confNum = row.confidence_percent != null
+                ? Number(row.confidence_percent)
+                : (row.confidence != null ? (row.confidence <= 1 ? row.confidence * 100 : row.confidence) : 95.0);
+              const sevText = row.severity || (row.risk_score > 60 ? "High" : row.risk_score > 30 ? "Moderate" : "Optimal");
+              const isHigh = /high|critical|severe/i.test(sevText) || (row.risk_score || 0) >= 65;
+              const isMed = !isHigh && (/mod|caution|med/i.test(sevText) || (row.risk_score || 0) >= 35);
+              const sevCls = isHigh
+                ? "bg-[#FAF0ED] text-[#96473A] border-[#E8C4BE]"
+                : isMed
+                ? "bg-[#FDF4E7] text-[#9A6121] border-[#E8CCA4]"
+                : "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6]";
+              const actionSummary = row.immediate_action || row.treatment || row.organic_treatment || "Monitor parcel hydration & foliage.";
+              return (
+                <div key={"m-" + repId + i} className="p-3.5 rounded-xl bg-[#FAFBEE] border border-[#DCE2D5] space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-[#252525] tabular-nums">#{String(repId).slice(0, 8)} · {cropLabel}</span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${sevCls}`}>
+                      {sevText}
+                    </span>
+                  </div>
+                  <div className="font-bold text-[#252525] capitalize">{cond}</div>
+                  <p className="text-[11px] text-[#646E62] line-clamp-2">{actionSummary}</p>
+                  <div className="flex items-center justify-between pt-1 border-t border-[#DCE2D5]/70">
+                    <span className="font-bold text-[#3E4F47] tabular-nums">{confNum.toFixed(1)}% Conf.</span>
+                    <button
+                      onClick={() => (onOpenReport ? onOpenReport(row) : onNavigate("diagnosis"))}
+                      className="text-xs font-extrabold text-[#5E7F47] hover:text-[#3E4F47]"
+                    >
+                      View Report →
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table Layout (md+) */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#DCE2D5] text-[#646E62] font-bold">
+                  <th className="pb-2.5 pl-1">Report ID</th>
+                  <th className="pb-2.5">Pathology / Specimen</th>
+                  <th className="pb-2.5">Crop</th>
+                  <th className="pb-2.5">Confidence</th>
+                  <th className="pb-2.5">Risk Level</th>
+                  <th className="pb-2.5">Recommended Action</th>
+                  <th className="pb-2.5 text-right pr-1">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DCE2D5]/50">
+                {reports.map((rawRow, i) => {
+                  const row = (rawRow && rawRow.prediction && window.AgriAPI && window.AgriAPI._normalizeReportOut)
+                    ? window.AgriAPI._normalizeReportOut(rawRow)
+                    : rawRow;
+                  const repId = row.id || row.report_id || `REP-${i + 1}`;
+                  const cond = row.condition || "Healthy Foliage";
+                  const cropLabel = row.crop || parcel.crop;
+                  const confNum = row.confidence_percent != null
+                    ? Number(row.confidence_percent)
+                    : (row.confidence != null ? (row.confidence <= 1 ? row.confidence * 100 : row.confidence) : 95.0);
+                  const sevText = row.severity || (row.risk_score > 60 ? "High" : row.risk_score > 30 ? "Moderate" : "Optimal");
+                  const isHigh = /high|critical|severe/i.test(sevText) || (row.risk_score || 0) >= 65;
+                  const isMed = !isHigh && (/mod|caution|med/i.test(sevText) || (row.risk_score || 0) >= 35);
+                  const sevCls = isHigh
+                    ? "bg-[#FAF0ED] text-[#96473A] border-[#E8C4BE]"
+                    : isMed
+                    ? "bg-[#FDF4E7] text-[#9A6121] border-[#E8CCA4]"
+                    : "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6]";
+                  const actionSummary = row.immediate_action || row.treatment || row.organic_treatment || "Monitor parcel hydration & foliage.";
+                  return (
+                    <tr key={repId + i} className="hover:bg-[#F3F5F0] transition">
+                      <td className="py-3 pl-1 font-mono font-bold text-[#252525] tabular-nums" title={repId}>
+                        #{String(repId).slice(0, 8)}
+                      </td>
+                      <td className="py-3 font-semibold text-[#252525] capitalize">{cond}</td>
+                      <td className="py-3 text-[#646E62]">{cropLabel}</td>
+                      <td className="py-3 font-bold text-[#3E4F47] tabular-nums">{confNum.toFixed(1)}%</td>
+                      <td className="py-3">
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${sevCls}`}>
+                          {sevText}
+                        </span>
+                      </td>
+                      <td className="py-3 text-[#646E62] max-w-xs truncate" title={actionSummary}>{actionSummary}</td>
+                      <td className="py-3 text-right pr-1">
+                        <button
+                          onClick={() => (onOpenReport ? onOpenReport(row) : onNavigate("diagnosis"))}
+                          className="text-xs font-bold text-[#5E7F47] hover:text-[#3E4F47] transition"
+                        >
+                          View Report →
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
         )}
       </div>
     </div>
@@ -5559,72 +5674,29 @@ function DiagnosisView({ parcel, currentUser, onNavigate, onToast, onNewReport, 
               )}
             </div>
 
-            {/* SMS & WhatsApp Advisory Dispatch */}
-            <div className="bg-white p-4 rounded-xl border border-[#DCE2D5] space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold text-[#252525]">{t("diag_sms_title", "Dispatch Advisory via WhatsApp & SMS")}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSmsPhone("9382657200");
-                    if (onChangeNotifTargetPhone) onChangeNotifTargetPhone("9382657200");
-                  }}
-                  className="text-[10px] font-bold text-[#5E7F47] hover:underline"
-                >
-                  Use Test: 9382657200
-                </button>
-              </div>
-              <p className="text-xs text-[#646E62]">
-                {t("diag_sms_sub", "Dispatches instant regional prescription directly to your active notification number via WhatsApp or SMS.")}
-              </p>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <div className="relative flex-1 min-w-[160px]">
-                  <span className="absolute left-2.5 top-2 text-[10px] font-bold text-[#646E62] border-r border-[#DCE2D5] pr-1.5">
-                    +91
+            {/* Automated Hourly WhatsApp Briefings Active */}
+            <div className="bg-[#F9FAF0] p-4 rounded-xl border border-[#DCE2D5] flex flex-col justify-between gap-2.5">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[#252525] inline-flex items-center gap-1.5">
+                    <AgroIcon name="message" className="w-3.5 h-3.5 text-[#5E7F47]" />
+                    <span>{t("diag_auto_notif_title", "Automated WhatsApp Alerts")}</span>
                   </span>
-                  <input
-                    type="tel"
-                    maxLength="10"
-                    value={smsPhone}
-                    onChange={(e) => {
-                      const d = e.target.value.replace(/\D/g, "").slice(0, 10);
-                      setSmsPhone(d);
-                      if (onChangeNotifTargetPhone) onChangeNotifTargetPhone(d);
-                    }}
-                    placeholder="9382657200"
-                    className="w-full pl-11 pr-2.5 py-1.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-lg text-xs font-mono text-[#252525] focus:ring-2 focus:ring-[#88A76E]"
-                  />
+                  <span className="text-[10px] bg-[#EBF2E4] text-[#425C31] border border-[#B8CFA6] px-2 py-0.5 rounded-full font-bold">
+                    1x / Hour
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleSendSMS}
-                  disabled={smsLoading || !smsPhone}
-                  className="th-btn-primary px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 disabled:opacity-50 inline-flex items-center gap-1.5"
-                >
-                  <AgroIcon name="mail" />
-                  <span>{smsLoading ? "Sending..." : "Send SMS"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSendWhatsApp}
-                  disabled={waLoading}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#25D366] hover:bg-[#1EB954] text-white shrink-0 disabled:opacity-50 transition inline-flex items-center gap-1.5"
-                >
-                  <AgroIcon name="message" />
-                  <span>{waLoading ? "Sending..." : "WhatsApp"}</span>
-                </button>
+                <p className="text-xs text-[#646E62] leading-relaxed">
+                  {t(
+                    "diag_auto_notif_sub",
+                    "This diagnosis is saved to your parcel record and automatically included in hourly WhatsApp briefings for your registered mobile."
+                  )}
+                </p>
               </div>
-              {smsSent && (
-                <div className="p-2 bg-[#EBF2E4] border border-[#B8CFA6] rounded-lg text-xs font-bold text-[#425C31] flex items-center gap-2">
-                  <span>✓</span> Alert logged & queued for +91 {smsPhone}!
-                </div>
-              )}
-              {waSent && (
-                <div className={`p-2 rounded-lg text-xs font-bold flex items-center gap-2 border ${waSent.status === "FAILED" ? "bg-[#FAF0ED] border-[#E8C4BE] text-[#96473A]" : "bg-[#E9F9EF] border-[#9DE0B6] text-[#146B34]"}`}>
-                  <span>{waSent.status === "FAILED" ? "!" : "✓"}</span>
-                  WhatsApp {waSent.status === "FAILED" ? "dispatch failed" : "dispatched"} to +91 {waSent.phone} ({waSent.status})!
-                </div>
-              )}
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[#3E4F47] bg-white px-3 py-2 rounded-lg border border-[#DCE2D5]">
+                <span className="font-semibold">Registered Mobile</span>
+                <span className="font-mono font-bold text-[#252525]">+91 {currentUser?.phone || notifTargetPhone || "9382657200"}</span>
+              </div>
             </div>
 
           </div>
@@ -6397,7 +6469,8 @@ function AnalyticsView({ parcel, liveForecast: parentLiveForecast, dailyPredicti
                 <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-[#C98842]"></span> Forward Forecast</span>
               </div>
             </div>
-            <div className="grid grid-cols-5 sm:grid-cols-11 gap-2 items-end h-28 pt-2">
+            <div className="overflow-x-auto pb-1">
+              <div className="grid grid-cols-11 gap-1.5 sm:gap-2 items-end h-28 pt-2 min-w-[420px] sm:min-w-0">
               {combinedSeries.map((pt, i) => {
                 const barPct = Math.max(12, Math.min(100, Math.round((pt.sgi / 10.0) * 100)));
                 const barColor =
@@ -6418,13 +6491,14 @@ function AnalyticsView({ parcel, liveForecast: parentLiveForecast, dailyPredicti
                   </div>
                 );
               })}
+              </div>
             </div>
           </div>
         )}
       </div>
 
       {/* 7-DAY MICROCLIMATE TREND CARDS */}
-      <div className="th-card p-6 space-y-4">
+      <div className="th-card p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE2D5] pb-3">
           <div>
             <h3 className="text-sm font-extrabold text-[#252525]">{t("climate_7day_title", "7-Day Microclimate Forecast & Spray Windows")}</h3>
@@ -6447,7 +6521,7 @@ function AnalyticsView({ parcel, liveForecast: parentLiveForecast, dailyPredicti
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-7 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3">
           {(weatherTimeline.length > 0 ? weatherTimeline : Array.from({ length: 7 }, (_, dIdx) => {
             const dt = new Date(Date.now() + dIdx * 86400000);
             const doy = Math.floor((dt - new Date(dt.getFullYear(), 0, 0)) / 86400000);
@@ -7200,7 +7274,7 @@ function AssistantView({ parcel, currentUser, lang }) {
   const hasUserMessages = messages.some((m) => m.sender === "user");
 
   return (
-    <div className="th-card p-6 space-y-4 max-w-3xl mx-auto flex flex-col h-[580px]">
+    <div className="th-card p-4 sm:p-6 space-y-3 sm:space-y-4 max-w-3xl mx-auto flex flex-col h-[calc(100vh-13rem)] min-h-[420px] max-h-[620px]">
       
       {/* Header */}
       <div className="flex items-center justify-between border-b border-[#DCE2D5] pb-3 shrink-0">
@@ -8947,42 +9021,10 @@ function ReportDetailModal({ report, parcel, currentUser, lang, onClose, onNewSc
               <AgroIcon name="volume" />
               <span>{t("rep_listen_audio", "Listen in Selected Language")}</span>
             </button>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <input
-                type="tel"
-                value={smsPhone}
-                onChange={(e) => {
-                  const d = e.target.value.replace(/[^\d]/g, "").slice(0, 10);
-                  setSmsPhone(d);
-                  if (onChangeNotifTargetPhone) onChangeNotifTargetPhone(d);
-                }}
-                placeholder="9382657200"
-                className="w-28 p-2 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-xs font-mono"
-              />
-              <button
-                type="button"
-                disabled={smsSending}
-                onClick={handleSendSmsReport}
-                className="px-3 py-2 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white text-xs font-bold disabled:opacity-50 inline-flex items-center gap-1.5"
-              >
-                <AgroIcon name="mail" />
-                <span>{t("rep_send_sms", "Send SMS")}</span>
-              </button>
-              <button
-                type="button"
-                disabled={waSending}
-                onClick={handleSendWhatsAppReport}
-                className="px-3 py-2 rounded-xl bg-[#25D366] hover:bg-[#1EB954] text-white text-xs font-bold disabled:opacity-50 transition inline-flex items-center gap-1.5"
-              >
-                <AgroIcon name="message" />
-                <span>{waSending ? "Sending..." : "WhatsApp"}</span>
-              </button>
-              {waStatusNote && (
-                <span className="text-[11px] font-bold text-[#146B34] bg-[#E9F9EF] border border-[#9DE0B6] px-2 py-1 rounded-lg">
-                  ✓ {waStatusNote}
-                </span>
-              )}
-            </div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold bg-[#EBF2E4] text-[#425C31] border border-[#B8CFA6] px-2.5 py-1.5 rounded-xl">
+              <span>🤖</span>
+              <span>Hourly Auto-Briefings Active</span>
+            </span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -9415,11 +9457,11 @@ function NotificationBellPopover({
   };
 
   return (
-    <div className="absolute right-0 mt-2 w-[360px] sm:w-[440px] max-h-[84vh] overflow-y-auto bg-white border border-[#DCE2D5] rounded-2xl shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 w-auto sm:w-[400px] max-h-[82vh] overflow-y-auto bg-white border border-[#DCE2D5] rounded-2xl shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-150">
       {/* Header */}
       <div className="p-3 bg-[#F3F5F0] border-b border-[#DCE2D5] flex items-center justify-between sticky top-0 z-10">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-extrabold text-[#252525] uppercase tracking-wider">Alerts & Dispatch</span>
+          <span className="text-xs font-extrabold text-[#252525] uppercase tracking-wider">Automated Alerts</span>
           {unreadCount > 0 && (
             <span className="text-[10px] bg-[#5E7F47] text-white px-2 py-0.2 rounded-full font-bold">
               {unreadCount} new
@@ -9437,7 +9479,7 @@ function NotificationBellPopover({
               className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-white border border-[#DCE2D5] text-[#3E4F47] inline-flex items-center gap-1"
             >
               <AgroIcon name="bell" className="w-3 h-3" />
-              <span>Enable Desktop</span>
+              <span className="hidden sm:inline">Enable Desktop</span>
             </button>
           )}
           {unreadCount > 0 && (
@@ -9448,77 +9490,17 @@ function NotificationBellPopover({
         </div>
       </div>
 
-      {/* Send WhatsApp Notification Section (Clean Bell Dispatch) */}
-      <div className="p-3 bg-[#F3F5F0]/60 border-b border-[#DCE2D5] space-y-2.5">
-        {/* Target Recipient Input with 9382657200 Default + Placeholder */}
-        <div className="flex items-center gap-1.5">
-          <div className="relative flex-1">
-            <span className="absolute left-2.5 top-2 text-[10px] font-bold text-[#646E62]">To +91</span>
-            <input
-              type="tel"
-              maxLength="10"
-              value={targetPhone}
-              onChange={(e) => {
-                const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
-                setTargetPhone(digits);
-                if (onChangeTargetPhone) onChangeTargetPhone(digits);
-              }}
-              placeholder="9382657200"
-              aria-label="Recipient phone number"
-              className="w-full pl-14 pr-2.5 py-1.5 bg-white border border-[#DCE2D5] rounded-xl text-xs font-mono font-bold text-[#252525] focus:ring-2 focus:ring-[#88A76E]"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setTargetPhone(DEFAULT_RECIPIENT);
-              if (onChangeTargetPhone) onChangeTargetPhone(DEFAULT_RECIPIENT);
-            }}
-            className="px-2 py-1.5 rounded-xl bg-white border border-[#DCE2D5] text-[10px] font-bold text-[#3E4F47] hover:border-[#88A76E]"
-            title="Use default recipient 9382657200"
-          >
-            9382657200
-          </button>
-          <button
-            type="button"
-            onClick={() => setCustomMessage(`🌾 AGROVISION Update (${parcel?.crop || "Wheat"}): Scout lower leaves and spray before 09:30 AM.`)}
-            className="px-2 py-1.5 rounded-xl bg-white border border-[#DCE2D5] text-[10px] font-bold text-[#3E4F47] hover:border-[#88A76E]"
-            title="Auto-fill parcel alert"
-          >
-            Auto-Fill
-          </button>
-        </div>
-
-        <textarea
-          rows="2"
-          value={customMessage}
-          onChange={(e) => setCustomMessage(e.target.value)}
-          placeholder={`Message to +91 ${cleanRecipient10} (leave blank for live weather & crop spray alert)`}
-          className="w-full p-2 bg-white border border-[#DCE2D5] rounded-xl text-[11px] text-[#252525]"
-        />
-
-        <div className="flex items-center">
-          <button
-            type="button"
-            disabled={sending}
-            onClick={() => handleSendNotification("whatsapp")}
-            className="w-full py-2 px-3 rounded-xl bg-[#25D366] hover:bg-[#1EB954] text-white text-xs font-extrabold disabled:opacity-50 transition inline-flex items-center justify-center gap-1.5"
-          >
-            <AgroIcon name="message" />
-            <span>{sending ? "Sending WhatsApp..." : "Send WhatsApp"}</span>
-          </button>
-        </div>
-
-        {/* Automated Once-a-Day Recurring Briefing Status & Toggle */}
-        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#FFFDF4] rounded-xl border border-[#D8DDBF] text-[10px]">
+      {/* Automated Hourly Recurring WhatsApp Briefing Status & Toggle (Manual Sending Removed) */}
+      <div className="p-3 bg-[#F9FAF0] border-b border-[#DCE2D5] space-y-2">
+        <div className="flex items-center justify-between gap-2 px-2.5 py-2 bg-[#FFFDF4] rounded-xl border border-[#D8DDBF] text-[10px]">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className={`w-2 h-2 rounded-full shrink-0 ${config.notify_on_weather_alert !== false ? "bg-[#5E7F47]" : "bg-[#B98456]"}`}></span>
             <span className="font-bold text-[#3E4F47] truncate">
-              Daily Auto-Alert (1x/day):{" "}
-              {dailyStatus?.sent_today
-                ? `Sent today (${dailyStatus.today_ist})`
+              Hourly Auto-Alert (1x/hr):{" "}
+              {dailyStatus?.sent_this_hour
+                ? `Sent (${dailyStatus.current_hour_ist?.slice(11) || "now"}:00 IST)`
                 : config.notify_on_weather_alert !== false
-                ? "Scheduled automatically"
+                ? "Running automatically"
                 : "Paused"}
             </span>
           </div>
@@ -9532,7 +9514,7 @@ function NotificationBellPopover({
               setSavingCfg(true);
               try {
                 await window.AgriAPI.saveNotificationConfig({ ...nextCfg, farmer_id: farmerId, test_phone: cleanRecipient10 });
-                if (onToast) onToast("Daily Schedule Updated", nextEnabled ? "Automated 1x/day WhatsApp briefing enabled." : "Automated daily briefing paused.", "info");
+                if (onToast) onToast("Hourly Schedule Updated", nextEnabled ? "Automated 1x/hour WhatsApp updates enabled." : "Automated hourly updates paused.", "info");
               } catch (err) {}
               setSavingCfg(false);
             }}
@@ -9545,19 +9527,10 @@ function NotificationBellPopover({
             {config.notify_on_weather_alert !== false ? "Active" : "Paused"}
           </button>
         </div>
-
-        {lastResult?.sent && (
-          <div className="p-2 bg-white rounded-xl border border-[#DCE2D5] text-[10px] space-y-0.5">
-            {lastResult.sent.map((item, idx) => (
-              <div key={idx} className="flex items-center justify-between gap-2">
-                <span className="font-bold uppercase text-[#3E4F47]">{item.channel} → +91 {item.phone_number}:</span>
-                <span className={`font-extrabold ${item.status === "DELIVERED" ? "text-[#3E4F47]" : item.status === "FAILED" ? "text-[#96473A]" : "text-[#646E62]"}`}>
-                  {item.status}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+        <div className="flex items-center justify-between gap-2 px-1 text-[10px] text-[#646E62]">
+          <span className="truncate">Registered WhatsApp: <b className="font-mono text-[#252525]">+91 {cleanRecipient10}</b></span>
+          <span className="shrink-0 font-semibold text-[#5E7F47]">Auto-sent on signup & hourly</span>
+        </div>
       </div>
 
       {/* Filter Pills */}

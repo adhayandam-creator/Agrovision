@@ -157,67 +157,28 @@ fun NotificationBellBottomSheet(
                 }
             }
 
-            AgroCard(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    value = state.testPhoneInput,
-                    onValueChange = viewModel::onTestPhoneChange,
-                    label = { Text("WhatsApp Recipient") },
-                    placeholder = { Text("9382657200") },
-                    prefix = { Text("+91 ") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = state.customMessageInput,
-                    onValueChange = viewModel::onCustomMessageChange,
-                    label = { Text("Alert Message (optional)") },
-                    placeholder = { Text("Leave blank for live parcel spray alert") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(modifier = Modifier.height(10.dp))
+            AgroCard(modifier = Modifier.fillMaxWidth(), warmBackground = true) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Button(
-                        onClick = { viewModel.sendTestAlert("whatsapp") },
-                        enabled = !state.isBusy,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    ) {
-                        Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Send Alert")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            val digits = state.testPhoneInput.filter { it.isDigit() }.takeLast(10)
-                                .ifBlank { "9382657200" }
-                            val msg = state.customMessageInput.ifBlank {
-                                "AGROVISION Crop & Spray Alert update"
-                            }
-                            val encoded = URLEncoder.encode(msg, StandardCharsets.UTF_8.name())
-                            val waUri = "https://wa.me/91$digits?text=$encoded".toUri()
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, waUri)) }
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = null,
-                            tint = WhatsAppGreen,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("WhatsApp", color = WhatsAppGreen)
-                    }
+                    Text(
+                        text = "Automated Hourly Alerts (1x / Hour)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary,
+                    )
+                    AgroStatusBadge(
+                        text = if (state.config?.notifyOnWeatherAlert != false) "Active" else "Paused",
+                        level = if (state.config?.notifyOnWeatherAlert != false) "Optimal" else "Moderate",
+                    )
                 }
-                state.statusMessage?.let { msg ->
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(text = msg, style = MaterialTheme.typography.bodySmall, color = colors.oliveDeep)
-                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Open-Meteo weather, spray window, and SGI sporulation briefings are sent automatically every hour and upon account creation to your registered WhatsApp number.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
             }
 
             state.errorMessage?.let { err ->

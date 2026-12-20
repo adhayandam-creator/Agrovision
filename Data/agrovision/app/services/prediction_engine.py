@@ -563,7 +563,7 @@ class DailyPredictionEngine:
 
 
 async def daily_prediction_scheduler_loop() -> None:
-    """Background daemon keeping daily_predictions.json & once-a-day notifications synced each day."""
+    """Background daemon keeping daily_predictions.json & hourly notifications synced each hour."""
     await asyncio.sleep(2.0)
     while True:
         try:
@@ -572,14 +572,14 @@ async def daily_prediction_scheduler_loop() -> None:
             logger.warning(f"Background daily prediction loop error: {exc}")
         try:
             from app.services.messaging_service import messaging_service
-            await messaging_service.run_daily_automated_notifications(force=False)
+            await messaging_service.run_hourly_automated_notifications(force=False)
         except Exception as exc:
-            logger.warning(f"Daily automated notification loop error: {exc}")
-        # Wake up every 3 hours or shortly after local midnight to catch date rollover promptly
+            logger.warning(f"Hourly automated notification loop error: {exc}")
+        # Wake up at the top of the next hour (+15s) to trigger hourly automated WhatsApp updates
         now = datetime.now()
-        next_midnight = datetime.combine(now.date() + timedelta(days=1), datetime.min.time()) + timedelta(seconds=15)
-        sec_to_midnight = max(60.0, (next_midnight - now).total_seconds())
-        await asyncio.sleep(min(10800.0, sec_to_midnight))
+        next_hour = (now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)) + timedelta(seconds=15)
+        sec_to_next_hour = max(60.0, (next_hour - now).total_seconds())
+        await asyncio.sleep(min(3600.0, sec_to_next_hour))
 
 
 prediction_engine = DailyPredictionEngine()

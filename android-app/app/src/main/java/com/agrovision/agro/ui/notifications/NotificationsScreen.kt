@@ -136,57 +136,27 @@ fun NotificationsScreen(
 
         item {
             AgroCard(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    value = state.testPhoneInput,
-                    onValueChange = viewModel::onTestPhoneChange,
-                    label = { Text("Recipient Mobile (WhatsApp / SMS)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = state.customMessageInput,
-                    onValueChange = viewModel::onCustomMessageChange,
-                    label = { Text("Custom Message (leave blank for live telemetry alert)") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Button(
-                    onClick = { viewModel.sendTestAlert("both") },
-                    enabled = !state.isBusy,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                ) {
-                    Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.notif_send_test))
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedTextField(
-                        value = state.simulateInboundInput,
-                        onValueChange = viewModel::onSimulateInputChange,
-                        label = { Text("Inbound Reply Text") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
+                    Text(
+                        text = "Automated Hourly Alerts (1x / Hour)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary,
                     )
-                    OutlinedButton(
-                        onClick = viewModel::simulateInboundReply,
-                        enabled = !state.isBusy,
-                    ) {
-                        Text(stringResource(R.string.notif_simulate_inbound))
-                    }
+                    AgroStatusBadge(
+                        text = if (state.config?.notifyOnWeatherAlert != false) "Active" else "Paused",
+                        level = if (state.config?.notifyOnWeatherAlert != false) "Optimal" else "Moderate",
+                    )
                 }
-
-                state.statusMessage?.let { msg ->
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = msg, style = MaterialTheme.typography.bodySmall, color = colors.oliveDeep)
-                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Open-Meteo weather, spray window, and SGI sporulation briefings are automatically delivered every hour and upon account creation to your registered WhatsApp number.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
             }
         }
 
