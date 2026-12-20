@@ -241,11 +241,6 @@ fun DashboardScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = AgroSage,
                         )
-                        Text(
-                            text = "GDD ${phenology.gddCumulative}/${phenology.gddTarget}",
-                            style = AgroMonoMetricStyle,
-                            color = AgroSage,
-                        )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     val animatedSeasonPct by animateFloatAsState(
