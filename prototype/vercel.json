@@ -2,11 +2,11 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://YOUR-HF-SPACE.hf.space/api/:path*"
+      "destination": "https://laptop-idq4639e.tail356370.ts.net/api/:path*"
     },
     {
       "source": "/uploads/:path*",
-      "destination": "https://YOUR-HF-SPACE.hf.space/uploads/:path*"
+      "destination": "https://laptop-idq4639e.tail356370.ts.net/uploads/:path*"
     }
   ]
 }

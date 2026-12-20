@@ -72,10 +72,12 @@ class BaseUrlProvider {
                 add(USB_REVERSE_URL)
                 add(LOCALHOST_URL)
                 addAll(lanCandidates)
+                add(PUBLIC_TUNNEL_URL)
             } else {
                 add(USB_REVERSE_URL)
                 add(LOCALHOST_URL)
                 addAll(lanCandidates)
+                add(PUBLIC_TUNNEL_URL)
                 add(BuildConfig.BASE_URL)
             }
         }
@@ -287,6 +289,7 @@ class BaseUrlProvider {
     companion object {
         const val USB_REVERSE_URL = "http://127.0.0.1:8000/"
         const val LOCALHOST_URL = "http://localhost:8000/"
+        const val PUBLIC_TUNNEL_URL = "https://laptop-idq4639e.tail356370.ts.net/"
 
         private inline fun safeLower(getter: () -> String?): String =
             runCatching { getter()?.lowercase().orEmpty() }.getOrDefault("")

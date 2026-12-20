@@ -135,11 +135,11 @@ If you want both the **web app** and **Android app** to work on mobile data even
    - Create a **Docker (Blank)** Space on [huggingface.co/spaces](https://huggingface.co/spaces) (`port 7860`, root `Dockerfile` + `docker-start.sh`).
    - Add Space **Secrets** / **Variables**: `DATABASE_URL` (Neon URL), `AGROVISION_AUTH_SECRET` (random hex string), `FIXED_SENDER_PHONE=9046249846`, `DEFAULT_TEST_PHONE=9382657200`.
 3. **Web Frontend (Vercel Free Tier)**:
-   - Update `YOUR-HF-SPACE.hf.space` inside `prototype/vercel.json` to your Space URL (`https://<user>-<space>.hf.space`).
+   - `prototype/vercel.json` proxies `/api/*` and `/uploads/*` to `https://laptop-idq4639e.tail356370.ts.net` (Tailscale Funnel to local port `8000`) or your cloud backend URL.
    - In Vercel, import `adhayandam-creator/Agrovision` with **Root Directory** = `prototype`, **Framework Preset** = `Other`, **Build Command** = None.
    - Add your `<project>.vercel.app` domain in **Firebase Console (`agrovision-agritech-26180`) → Authentication → Settings → Authorized domains**.
 4. **Native Android App (`android-app/`)**:
-   - Enter your `https://<user>-<space>.hf.space/` URL in the in-app **Server Connection** card (or set `BASE_URL` in `android-app/app/build.gradle.kts`).
+   - `BaseUrlProvider` automatically tries local USB/LAN URLs first and falls back to `https://laptop-idq4639e.tail356370.ts.net/` on mobile data (or enter a custom URL in **Server Connection**).
 
 ---
 
