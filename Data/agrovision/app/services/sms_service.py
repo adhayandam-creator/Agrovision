@@ -95,7 +95,7 @@ class SMSService:
         """
         Persists the SMS dispatch to the database and attempts cellular delivery if gateway configured.
         """
-        clean_phone = phone_number.strip() if phone_number else "9876543210"
+        clean_phone = phone_number.strip() if phone_number else "9382657200"
         # Sanitize 10-digit Indian phone
         if clean_phone.startswith("+91"):
             clean_phone = clean_phone[3:]

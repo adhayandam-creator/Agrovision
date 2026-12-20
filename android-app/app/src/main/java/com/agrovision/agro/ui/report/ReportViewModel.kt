@@ -56,7 +56,7 @@ class ReportViewModel @Inject constructor(
                 it.copy(
                     isLoading = true,
                     errorMessage = null,
-                    phoneForSms = session.phone.ifBlank { "9876543210" },
+                    phoneForSms = session.phone.ifBlank { "9382657200" },
                 )
             }
             when (val res = diagnosisRepository.getReportDetail(reportId)) {
@@ -101,7 +101,7 @@ class ReportViewModel @Inject constructor(
 
     fun resendSms() {
         val rep = _uiState.value.report ?: return
-        val phone = _uiState.value.phoneForSms.trim().ifBlank { "9876543210" }
+        val phone = _uiState.value.phoneForSms.trim().ifBlank { "9382657200" }
         viewModelScope.launch {
             when (val res = diagnosisRepository.resendSms(rep.reportId, phone)) {
                 is ApiResult.Success -> _uiState.update {

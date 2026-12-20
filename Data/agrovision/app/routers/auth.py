@@ -144,7 +144,7 @@ class LoginRequest(BaseModel):
     otp: Optional[str] = Field(None, description="6-digit WhatsApp OTP")
     challenge_id: Optional[str] = Field(None, description="OTP challenge ID")
     new_pin: Optional[str] = Field(None, description="Optional new PIN set during OTP verification")
-    demo_login: bool = Field(False, description="Explicit 1-Click Demo shortcut (9876543210 only)")
+    demo_login: bool = Field(False, description="Explicit 1-Click Demo shortcut (9382657200 only)")
 
 
 class GoogleAuthRequest(BaseModel):
@@ -428,18 +428,18 @@ async def signup(req: SignUpRequest, db: AsyncSession = Depends(get_db)):
 async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
     phone = clean_phone_number(req.phone)
 
-    # Explicit 1-Click Demo Credentials shortcut (strictly restricted to demo number 9876543210)
+    # Explicit 1-Click Demo Credentials shortcut (strictly restricted to demo number 9382657200 - Adhayan Dam)
     if req.demo_login:
-        if phone != "9876543210":
+        if phone != "9382657200":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Instant demo login is restricted exclusively to the sandbox demo account.",
+                detail="Instant demo login is restricted exclusively to the demo account (9382657200).",
             )
-        farmer = (await db.execute(select(Farmer).where(Farmer.phone == "9876543210"))).scalar_one_or_none()
+        farmer = (await db.execute(select(Farmer).where(Farmer.phone == "9382657200"))).scalar_one_or_none()
         if not farmer:
             farmer = Farmer(
-                name="Ramesh Patel (Demo)",
-                phone="9876543210",
+                name="Adhayan Dam",
+                phone="9382657200",
                 auth_provider="phone",
                 pin_hash=_hash_pin("1234"),
                 preferred_language="en",
@@ -464,12 +464,40 @@ async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
             )
             await db.commit()
             await db.refresh(farmer)
-        elif not farmer.onboarded:
-            farmer.onboarded = True
-            await db.commit()
-            await db.refresh(farmer)
+        else:
+            changed = False
+            if not farmer.name or farmer.name in {"Farmer", "Kisan Mitra", "Ramesh Patel (Demo)", "AGROVISION Farmer"}:
+                farmer.name = "Adhayan Dam"
+                changed = True
+            if not farmer.pin_hash:
+                farmer.pin_hash = _hash_pin("1234")
+                changed = True
+            if not farmer.onboarded:
+                farmer.onboarded = True
+                changed = True
+            existing_farm = (await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).limit(1))).scalar_one_or_none()
+            if not existing_farm:
+                db.add(
+                    Farm(
+                        farmer_id=farmer.id,
+                        farm_name="Bardhaman North Farm",
+                        region="Bardhaman, West Bengal",
+                        state="West Bengal",
+                        district="Bardhaman",
+                        latitude=23.2324,
+                        longitude=87.8615,
+                        acreage=4.5,
+                        current_crop="Wheat",
+                        crop_stage="Vegetative",
+                        soil_type="Alluvial Clay Loam",
+                    )
+                )
+                changed = True
+            if changed:
+                await db.commit()
+                await db.refresh(farmer)
         farm_obj = (await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).limit(1))).scalar_one_or_none()
-        return _build_auth_response(farmer, farm_obj, "Demo session ready.")
+        return _build_auth_response(farmer, farm_obj, "Demo session ready (Adhayan Dam).")
 
     farmer = (await db.execute(select(Farmer).where(Farmer.phone == phone))).scalar_one_or_none()
     if not farmer:

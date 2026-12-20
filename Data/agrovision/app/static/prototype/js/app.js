@@ -1395,7 +1395,7 @@ const RB_AL_THEMES = {
     "--al-frame-edge": "rgba(62, 79, 71, 0.12)",
     "--al-frame-highlight": "rgba(255, 255, 255, 0.95)",
     "--al-frame-shadow": "0 18px 36px -22px rgba(37, 37, 37, 0.18), 0 4px 12px -8px rgba(37, 37, 37, 0.12)",
-    "--al-tile": "linear-gradient(180deg, #ffffff 0%, #f8f7f5 100%)",
+    "--al-tile": "linear-gradient(180deg, #ffffff 0%, #f5f6e0 100%)",
     "--al-tile-edge": "#DCE2D5",
     "--al-tile-highlight": "rgba(255, 255, 255, 1)",
     "--al-tile-shadow": "0 2px 6px -3px rgba(37, 37, 37, 0.08)",
@@ -2470,7 +2470,7 @@ const RB_ST_THEMES = {
     "--stepper-frame-edge": "#DCE2D5",
     "--stepper-frame-highlight": "rgba(255, 255, 255, 0.95)",
     "--stepper-frame-shadow": "0 22px 44px -22px rgba(24, 24, 27, 0.22), 0 6px 16px -10px rgba(24, 24, 27, 0.12)",
-    "--stepper-tile": "linear-gradient(180deg, #ffffff 0%, #f8f7f5 100%)",
+    "--stepper-tile": "linear-gradient(180deg, #ffffff 0%, #f5f6e0 100%)",
     "--stepper-tile-edge": "#DCE2D5",
     "--stepper-tile-highlight": "rgba(255, 255, 255, 1)",
     "--stepper-tile-shadow": "0 2px 6px -2px rgba(37, 37, 37, 0.14)",
@@ -3521,7 +3521,7 @@ function App() {
       const mapped = remoteFarms.map(buildParcelFromRemote);
       setParcels(mapped);
       setCurrentParcelId(prev => mapped.some(p => p.id === prev) ? prev : mapped[0].id);
-    } else if (userObj.phone === "9876543210") {
+    } else if (userObj.phone === "9382657200") {
       let hidden = [];
       try {
         hidden = JSON.parse(localStorage.getItem(`agro_hidden_defaults_${userObj.farmer_id}`) || "[]");
@@ -3829,7 +3829,7 @@ function App() {
     return true;
   });
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen bg-[#F8F7F5] text-[#252525] flex flex-col font-sans"
+    className: "min-h-screen bg-[#F5F6E0] text-[#252525] flex flex-col font-sans"
   }, !isAuthScreen && !needsOnboarding && /*#__PURE__*/React.createElement("header", {
     className: "sticky top-0 z-40 bg-white border-b border-[#DCE2D5] shadow-xs select-none"
   }, /*#__PURE__*/React.createElement("div", {
@@ -3940,7 +3940,7 @@ function App() {
     className: "text-left hidden sm:block"
   }, /*#__PURE__*/React.createElement("div", {
     className: "text-[11px] font-bold text-[#252525] leading-tight"
-  }, currentUser?.name || "Ramesh Patel"), /*#__PURE__*/React.createElement("div", {
+  }, currentUser?.name || "Adhayan Dam"), /*#__PURE__*/React.createElement("div", {
     className: "text-[9px] font-semibold text-[#646E62]"
   }, currentParcel.shortName)), /*#__PURE__*/React.createElement("div", {
     className: "w-7 h-7 rounded-lg bg-[#5E7F47] text-white flex items-center justify-center text-xs font-extrabold shadow-xs overflow-hidden"
@@ -3955,9 +3955,9 @@ function App() {
     className: "p-2.5 border-b border-[#DCE2D5] bg-[#F3F5F0] rounded-xl mb-1"
   }, /*#__PURE__*/React.createElement("div", {
     className: "font-extrabold text-[#252525]"
-  }, currentUser?.name || "Ramesh Kumar Patel"), /*#__PURE__*/React.createElement("div", {
+  }, currentUser?.name || "Adhayan Dam"), /*#__PURE__*/React.createElement("div", {
     className: "text-[10px] text-[#646E62] truncate"
-  }, currentUser?.email ? currentUser.email : currentUser?.phone ? `+91 ${currentUser.phone}` : "+91 9876543210"), /*#__PURE__*/React.createElement("span", {
+  }, currentUser?.email ? currentUser.email : currentUser?.phone ? `+91 ${currentUser.phone}` : "+91 9382657200"), /*#__PURE__*/React.createElement("span", {
     className: "inline-block mt-1 text-[9px] font-bold bg-[#5E7F47] text-white px-2 py-0.5 rounded-full"
   }, currentUser?.auth_provider === "google" ? t("auth_google_verified", "Google Verified") : currentUser?.role || "Lead Agronomist")), /*#__PURE__*/React.createElement("div", {
     className: "py-1 space-y-0.5"
@@ -4182,6 +4182,7 @@ function DashboardView({
 }) {
   const t = (k, d) => window.t ? window.t(k, d) : d || k;
   const [curveMode, setCurveMode] = useState("diurnal");
+  const [activeCurveIdx, setActiveCurveIdx] = useState(null);
   const now = new Date();
   const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const livePhen = dailyPrediction?.phenology || calcPhenologyProgress(parcel.rawSowingDate || parcel.sowingDate, parcel.crop);
@@ -4231,19 +4232,63 @@ function DashboardView({
     sgi: Number(h.sgi || 0)
   })) : rawDiurnal;
   const diurnalPoints = curveMode === "7day" ? trackedHistoryPts : rawDiurnal;
-  const peakPhoto = Math.max(...diurnalPoints.map(pt => Number(pt.transpiration_pct || 80))).toFixed(1);
+  const numericVals = diurnalPoints.map(pt => Number(pt.transpiration_pct || 75));
+  const rawMaxVal = Math.max(...numericVals, 85);
+  const rawMinVal = Math.min(...numericVals, 65);
+  const axisMax = Math.min(100, Math.ceil(rawMaxVal + 2));
+  const axisMin = Math.max(30, Math.floor(rawMinVal - 4));
+  const axisMid = Math.round((axisMax + axisMin) / 2);
+  const axisSpan = Math.max(8, axisMax - axisMin);
+  const peakIdx = numericVals.indexOf(Math.max(...numericVals));
+  const focusedIdx = activeCurveIdx != null && activeCurveIdx >= 0 && activeCurveIdx < diurnalPoints.length ? activeCurveIdx : peakIdx >= 0 ? peakIdx : Math.floor(diurnalPoints.length / 2);
+  const focusedPoint = diurnalPoints[focusedIdx] || diurnalPoints[0];
+  const peakPhoto = Math.max(...numericVals).toFixed(1);
   const svgCoords = diurnalPoints.map((pt, idx) => {
-    const x = idx * (400 / Math.max(1, diurnalPoints.length - 1));
-    const y = Math.max(12, Math.min(88, 100 - Number(pt.transpiration_pct || 75) * 0.85));
+    const x = 14 + idx * (372 / Math.max(1, diurnalPoints.length - 1));
+    const valNum = Number(pt.transpiration_pct || 75);
+    const norm = Math.max(0, Math.min(1, (valNum - axisMin) / axisSpan));
+    const y = 84 - norm * 68;
+    const rawLbl = String(pt.label || "");
+    const shortSlot = rawLbl.includes(":") ? `${rawLbl.slice(0, 2)}h` : rawLbl.slice(0, 6);
     return {
       x,
       y,
-      label: pt.label,
-      val: pt.transpiration_pct
+      label: rawLbl,
+      shortSlot,
+      val: valNum,
+      temp: pt.temp_c != null ? Number(pt.temp_c).toFixed(1) : (parseFloat(tempStr) || 24.0).toFixed(1)
     };
   });
-  const linePath = svgCoords.map((c, idx) => `${idx === 0 ? "M" : "L"}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
-  const areaPath = `${linePath} L400,100 L0,100 Z`;
+
+  // Smooth Catmull-Rom cubic Bezier SVG path matching the mobile curve styling
+  const buildSmoothLine = pts => {
+    if (!pts || pts.length === 0) return "";
+    if (pts.length === 1) return `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+    let d = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      const cp1y = Math.max(6, Math.min(92, p1.y + (p2.y - p0.y) / 6));
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      const cp2y = Math.max(6, Math.min(92, p2.y - (p3.y - p1.y) / 6));
+      d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+    }
+    return d;
+  };
+  const linePath = buildSmoothLine(svgCoords);
+  const lastCoord = svgCoords[svgCoords.length - 1] || {
+    x: 386,
+    y: 80
+  };
+  const firstCoord = svgCoords[0] || {
+    x: 14,
+    y: 80
+  };
+  const areaPath = svgCoords.length ? `${linePath} L${lastCoord.x.toFixed(1)},94 L${firstCoord.x.toFixed(1)},94 Z` : "";
+  const activeCoord = svgCoords[focusedIdx] || svgCoords[0];
 
   // Dynamic 7-Day Trailing Nutrient Uptake series ending on Today
   const nutrientSeries = Array.isArray(dailyPrediction?.nutrient_uptake_7d) && dailyPrediction.nutrient_uptake_7d.length > 0 ? dailyPrediction.nutrient_uptake_7d.slice(-7).map((d, idx, arr) => ({
@@ -4613,24 +4658,43 @@ function DashboardView({
   }))), /*#__PURE__*/React.createElement("span", {
     className: "text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EBF2E4] text-[#425C31] border border-[#B8CFA6]"
   }, t("this_week", "This Week"))), /*#__PURE__*/React.createElement("div", {
-    className: "h-28 flex items-end justify-between gap-2 px-1 pt-2"
+    className: "h-28 flex items-end justify-between gap-2 px-2 pt-3"
   }, nutrientSeries.map((item, idx) => {
-    const heightPct = Math.max(24, Math.min(100, Math.round(item.val / maxNutrientBar * 100)));
-    const barColor = item.isToday ? "#5E7F47" : item.val >= (parcel.idealN || 80) * 0.88 ? "#88A76E" : "#B8CFA6";
+    const heightPct = Math.max(22, Math.min(100, Math.round(item.val / maxNutrientBar * 100)));
+    const isOptimal = item.val >= (parcel.idealN || 80) * 0.88;
+    const barBg = item.isToday ? "linear-gradient(180deg, #C98842 0%, #9E632B 100%)" : isOptimal ? "linear-gradient(180deg, #6E854C 0%, #526836 100%)" : "linear-gradient(180deg, #CFA679 0%, #B48453 100%)";
     return /*#__PURE__*/React.createElement("div", {
       key: idx,
-      className: "flex-1 flex flex-col items-center gap-1.5 h-full justify-end"
+      className: "flex-1 flex flex-col items-center gap-1.5 h-full justify-end group"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "text-[9px] font-mono font-bold text-[#646E62] opacity-0 group-hover:opacity-100 transition-opacity tabular-nums"
+    }, item.val), /*#__PURE__*/React.createElement("div", {
+      className: "w-2.5 sm:w-3 h-full rounded-full bg-[#EFF1DC] flex items-end overflow-hidden border border-[#E1E4C9]/70"
     }, /*#__PURE__*/React.createElement("div", {
-      className: "w-full rounded-t-lg transition-all duration-500 hover:opacity-80",
+      className: "w-full rounded-full transition-all duration-500 group-hover:brightness-105",
       style: {
         height: `${heightPct}%`,
-        backgroundColor: barColor
+        background: barBg
       },
       title: `${item.date}: ${item.val} kg/ha N`
-    }), /*#__PURE__*/React.createElement("span", {
-      className: `text-[10px] font-bold ${item.isToday ? "text-[#425C31]" : "text-[#646E62]"}`
+    })), /*#__PURE__*/React.createElement("span", {
+      className: `text-[10px] font-bold ${item.isToday ? "text-[#9E632B]" : "text-[#646E62]"}`
     }, item.day));
   })), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3 text-[10px] font-semibold text-[#646E62]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "inline-flex items-center gap-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-2 h-2 rounded-full bg-[#B98456]"
+  }), "Today (Earth)"), /*#__PURE__*/React.createElement("span", {
+    className: "inline-flex items-center gap-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-2 h-2 rounded-full bg-[#5E7F47]"
+  }), "Optimal"), /*#__PURE__*/React.createElement("span", {
+    className: "inline-flex items-center gap-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-2 h-2 rounded-full bg-[#CFA679]"
+  }), "Moderate")), /*#__PURE__*/React.createElement("div", {
     className: "pt-2 border-t border-[#DCE2D5] flex items-center justify-between text-xs text-[#3E4F47]"
   }, /*#__PURE__*/React.createElement("span", null, "Ideal N-P-K: ", /*#__PURE__*/React.createElement("b", null, parcel.idealN, "-", parcel.idealP, "-", parcel.idealK)), /*#__PURE__*/React.createElement("span", null, "Soil pH: ", /*#__PURE__*/React.createElement("b", null, parcel.ph)))), /*#__PURE__*/React.createElement("div", {
     className: "th-card p-5 space-y-3"
@@ -4676,13 +4740,19 @@ function DashboardView({
   }, /*#__PURE__*/React.createElement("span", {
     className: "w-1.5 h-1.5 rounded-full bg-[#88A76E]"
   }), weatherSourceBadge))), /*#__PURE__*/React.createElement("div", {
-    className: "relative w-full h-44 rounded-xl bg-[#F3F5F0] border border-[#DCE2D5] p-3 flex flex-col justify-between overflow-hidden"
+    className: "relative w-full rounded-2xl bg-[#FFFDF4] border border-[#DCE0C2] p-3.5 flex flex-col gap-3 overflow-hidden"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-between items-center text-[10px] text-[#646E62] font-semibold"
-  }, /*#__PURE__*/React.createElement("span", null, curveMode === "7day" ? "Peak Canopy Index" : "Peak Transpiration", ": ", /*#__PURE__*/React.createElement("b", null, peakPhoto, "%")), /*#__PURE__*/React.createElement("span", {
-    className: "text-[#5E7F47] font-bold"
-  }, canSpray ? "Favorable Foliar Transpiration" : "Elevated Leaf Moisture")), /*#__PURE__*/React.createElement("div", {
-    className: "w-full h-24 my-auto relative"
+    className: "flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#EFF1DC] border border-[#D8DDBF] text-xs"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "font-bold text-[#3E4F47]"
+  }, activeCoord?.label || (curveMode === "7day" ? "Peak Canopy Index" : "12:00 (Solar Peak)")), /*#__PURE__*/React.createElement("span", {
+    className: "font-mono font-extrabold text-[#252525] tabular-nums"
+  }, Number(activeCoord?.val ?? peakPhoto).toFixed(1), "% • ", activeCoord?.temp || parseFloat(tempStr) || 24.0, "°C • ", humStr, " RH")), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-stretch gap-2 h-32"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-col justify-between text-[10px] font-mono font-semibold text-[#646E62] py-1 pr-1 select-none shrink-0"
+  }, /*#__PURE__*/React.createElement("span", null, axisMax, "%"), /*#__PURE__*/React.createElement("span", null, axisMid, "%"), /*#__PURE__*/React.createElement("span", null, axisMin, "%")), /*#__PURE__*/React.createElement("div", {
+    className: "flex-1 relative"
   }, /*#__PURE__*/React.createElement("svg", {
     viewBox: "0 0 400 100",
     className: "w-full h-full overflow-visible",
@@ -4695,60 +4765,91 @@ function DashboardView({
     y2: "1"
   }, /*#__PURE__*/React.createElement("stop", {
     offset: "0%",
-    stopColor: "#5E7F47",
-    stopOpacity: "0.35"
+    stopColor: "#6A7E4B",
+    stopOpacity: "0.24"
   }), /*#__PURE__*/React.createElement("stop", {
     offset: "100%",
-    stopColor: "#88A76E",
-    stopOpacity: "0.0"
+    stopColor: "#A6B37D",
+    stopOpacity: "0.01"
   }))), /*#__PURE__*/React.createElement("line", {
     x1: "0",
-    y1: "25",
+    y1: "14",
     x2: "400",
-    y2: "25",
-    stroke: "#DCE2D5",
-    strokeDasharray: "3,3",
+    y2: "14",
+    stroke: "#DCE0C2",
+    strokeDasharray: "3,4",
     strokeWidth: "1"
   }), /*#__PURE__*/React.createElement("line", {
     x1: "0",
     y1: "50",
     x2: "400",
     y2: "50",
-    stroke: "#DCE2D5",
-    strokeDasharray: "3,3",
+    stroke: "#DCE0C2",
+    strokeDasharray: "3,4",
     strokeWidth: "1"
   }), /*#__PURE__*/React.createElement("line", {
     x1: "0",
-    y1: "75",
+    y1: "86",
     x2: "400",
-    y2: "75",
-    stroke: "#DCE2D5",
-    strokeDasharray: "3,3",
+    y2: "86",
+    stroke: "#DCE0C2",
+    strokeDasharray: "3,4",
     strokeWidth: "1"
+  }), activeCoord && /*#__PURE__*/React.createElement("line", {
+    x1: activeCoord.x,
+    y1: "8",
+    x2: activeCoord.x,
+    y2: "92",
+    stroke: "#C69C72",
+    strokeDasharray: "4,4",
+    strokeWidth: "1.5"
   }), /*#__PURE__*/React.createElement("path", {
     d: areaPath,
     fill: "url(#canopyCurveGrad)"
   }), /*#__PURE__*/React.createElement("path", {
     d: linePath,
     fill: "none",
-    stroke: "#5E7F47",
-    strokeWidth: "2.5",
+    stroke: "#6A7E4B",
+    strokeWidth: "2.8",
     strokeLinecap: "round",
     strokeLinejoin: "round"
-  }), svgCoords.map((pt, i) => /*#__PURE__*/React.createElement("circle", {
-    key: i,
-    cx: pt.x,
-    cy: pt.y,
-    r: i === svgCoords.length - 1 || i === Math.floor(svgCoords.length / 2) ? "4" : "3",
-    fill: i === svgCoords.length - 1 ? "#5E7F47" : "#ffffff",
-    stroke: i === svgCoords.length - 1 ? "#ffffff" : "#5E7F47",
-    strokeWidth: "2"
-  }, /*#__PURE__*/React.createElement("title", null, `${pt.label}: ${pt.val}%`))))), /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-between text-[10px] text-[#646E62] font-semibold pt-1 border-t border-[#DCE2D5]/50"
-  }, diurnalPoints.map((pt, idx) => /*#__PURE__*/React.createElement("span", {
-    key: idx,
-    className: "truncate"
-  }, pt.label)))), /*#__PURE__*/React.createElement("div", {
+  }), svgCoords.map((pt, i) => {
+    const isActive = i === focusedIdx;
+    return /*#__PURE__*/React.createElement("g", {
+      key: i,
+      className: "cursor-pointer",
+      onMouseEnter: () => setActiveCurveIdx(i),
+      onClick: () => setActiveCurveIdx(i)
+    }, isActive && /*#__PURE__*/React.createElement("circle", {
+      cx: pt.x,
+      cy: pt.y,
+      r: "10",
+      fill: "#B98456",
+      fillOpacity: "0.24"
+    }), /*#__PURE__*/React.createElement("circle", {
+      cx: pt.x,
+      cy: pt.y,
+      r: isActive ? "4.5" : "3.2",
+      fill: isActive ? "#B98456" : "#6A7E4B",
+      stroke: "#FFFDF4",
+      strokeWidth: "2"
+    }, /*#__PURE__*/React.createElement("title", null, `${pt.label}: ${pt.val}%`)));
+  })))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-5 sm:grid-cols-5 md:flex md:justify-between gap-1.5 pt-1"
+  }, svgCoords.map((pt, idx) => {
+    const isActive = idx === focusedIdx;
+    return /*#__PURE__*/React.createElement("button", {
+      key: idx,
+      type: "button",
+      onMouseEnter: () => setActiveCurveIdx(idx),
+      onClick: () => setActiveCurveIdx(idx),
+      className: `flex-1 py-1.5 px-1.5 rounded-lg text-center transition border ${isActive ? "bg-[#E6E8C8] border-[#C6C9A2] text-[#282D18]" : "bg-transparent border-transparent hover:bg-[#EFF1DC] text-[#646E62]"}`
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "text-[11px] font-bold leading-tight truncate"
+    }, pt.shortSlot), /*#__PURE__*/React.createElement("div", {
+      className: `text-[10px] font-mono tabular-nums ${isActive ? "text-[#835A32] font-bold" : "text-[#646E62]"}`
+    }, Math.round(pt.val), "%"));
+  }))), /*#__PURE__*/React.createElement("div", {
     className: "p-3.5 bg-white rounded-xl border border-[#DCE2D5] space-y-2"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex justify-between items-center gap-2 text-xs"
@@ -5439,7 +5540,7 @@ function DiagnosisView({
     strokeWidth: "2",
     d: "M13 10V3L4 14h7v7l9-11h-7z"
   })), /*#__PURE__*/React.createElement("span", null, t("diag_execute_btn", "Execute Pre-Symptomatic Diagnosis"))))))))), result && /*#__PURE__*/React.createElement("div", {
-    className: "th-card p-6 space-y-5 border-2 border-[#88A76E]/50 bg-[#F8F7F5] shadow-sm animate-in fade-in zoom-in-95 duration-200"
+    className: "th-card p-6 space-y-5 border-2 border-[#88A76E]/50 bg-[#F5F6E0] shadow-sm animate-in fade-in zoom-in-95 duration-200"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2D5] pb-3"
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
@@ -5506,7 +5607,7 @@ function DiagnosisView({
     const isTop = cls === result.condition_code || prob === Math.max(...Object.values(result.all_probabilities));
     return /*#__PURE__*/React.createElement("div", {
       key: cls,
-      className: `p-2 rounded-lg border transition ${isTop ? "bg-[#EBF2E4] border-[#B8CFA6]" : "bg-[#F8F7F5] border-[#DCE2D5]"}`
+      className: `p-2 rounded-lg border transition ${isTop ? "bg-[#EBF2E4] border-[#B8CFA6]" : "bg-[#F5F6E0] border-[#DCE2D5]"}`
     }, /*#__PURE__*/React.createElement("div", {
       className: "flex items-center justify-between text-[11px] font-bold"
     }, /*#__PURE__*/React.createElement("span", {
@@ -6808,7 +6909,7 @@ function AdvisoryView({
         setSelectedCropName(c.crop_name);
         setViewMode("handbook");
       },
-      className: `cursor-pointer transition ${isCur ? "bg-[#EBF2E4]/70" : "hover:bg-[#F8F7F5]"}`
+      className: `cursor-pointer transition ${isCur ? "bg-[#EBF2E4]/70" : "hover:bg-[#F5F6E0]"}`
     }, /*#__PURE__*/React.createElement("td", {
       className: "py-2.5 px-3 font-extrabold text-[#252525]"
     }, c.display_name || c.crop_name), /*#__PURE__*/React.createElement("td", {
@@ -7601,7 +7702,7 @@ function AuthView({
   };
   const handleLogin = async (e, demoShortcut = false) => {
     if (e && e.preventDefault) e.preventDefault();
-    const targetPhone = demoShortcut ? "9876543210" : phone;
+    const targetPhone = demoShortcut ? "9382657200" : phone;
     if (!targetPhone || targetPhone.length < 10) {
       setError(lang === "hi" ? "कृपया 10 अंकों का वैध मोबाइल नंबर दर्ज करें।" : lang === "pa" ? "ਕਿਰਪਾ ਕਰਕੇ 10 ਅੰਕਾਂ ਦਾ ਵੈਧ ਮੋਬਾਈਲ ਨੰਬਰ ਦਰਜ ਕਰੋ।" : "Please provide a valid 10-digit mobile number.");
       return;
@@ -7609,7 +7710,7 @@ function AuthView({
     let payload;
     if (demoShortcut) {
       payload = {
-        phone: "9876543210",
+        phone: "9382657200",
         demo_login: true
       };
     } else if (loginMethod === "otp") {
@@ -7645,11 +7746,11 @@ function AuthView({
     setLoading(true);
     try {
       const res = await window.AgriAPI.login(payload);
-      const isDemo = res.phone === "9876543210";
+      const isDemo = res.phone === "9382657200";
       const loggedUser = {
         farmer_id: res.farmer_id,
         auth_token: res.auth_token || null,
-        name: res.name || (isDemo ? "Ramesh Kumar Patel" : "AGROVISION Farmer"),
+        name: res.name || (isDemo ? "Adhayan Dam" : "AGROVISION Farmer"),
         phone: res.phone || targetPhone,
         auth_provider: res.auth_provider || "phone",
         has_pin: Boolean(res.has_pin),
@@ -7731,7 +7832,7 @@ function AuthView({
     }
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen bg-[#F8F7F5] flex flex-col font-sans select-none"
+    className: "min-h-screen bg-[#F5F6E0] flex flex-col font-sans select-none"
   }, /*#__PURE__*/React.createElement("header", {
     className: "w-full bg-white/90 backdrop-blur-md border-b border-[#DCE2D5] px-6 py-3 flex items-center justify-between shadow-xs sticky top-0 z-50"
   }, /*#__PURE__*/React.createElement("div", {
@@ -7978,7 +8079,7 @@ function AuthView({
   }, /*#__PURE__*/React.createElement(AgroIcon, {
     name: "leaf",
     className: "w-3.5 h-3.5 text-[#5E7F47]"
-  }), /*#__PURE__*/React.createElement("span", null, lang === "hi" ? "1-क्लिक डेमो क्रेडेंशियल (रमेश पटेल)" : lang === "pa" ? "1-ਕਲਿੱਕ ਡੈਮੋ ਖਾਤਾ (ਰਮੇਸ਼ ਪਟੇਲ)" : "1-Click Demo Credentials (Ramesh Patel)"))) : /*#__PURE__*/React.createElement("form", {
+  }), /*#__PURE__*/React.createElement("span", null, lang === "hi" ? "1-क्लिक डेमो क्रेडेंशियल (अध्ययन दाम)" : lang === "pa" ? "1-ਕਲਿੱਕ ਡੈਮੋ ਖਾਤਾ (ਅਧਯਨ ਦਾਮ)" : "1-Click Demo Credentials (Adhayan Dam)"))) : /*#__PURE__*/React.createElement("form", {
     onSubmit: handleSignup,
     className: "space-y-3.5"
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
@@ -7987,7 +8088,7 @@ function AuthView({
     type: "text",
     value: name,
     onChange: e => setName(e.target.value),
-    placeholder: "Ramesh Patel",
+    placeholder: "Adhayan Dam",
     className: "w-full p-2.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none",
     required: true
   })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
@@ -8248,7 +8349,7 @@ function OnboardingView({
     }
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen bg-[#F8F7F5] flex flex-col font-sans"
+    className: "min-h-screen bg-[#F5F6E0] flex flex-col font-sans"
   }, /*#__PURE__*/React.createElement("header", {
     className: "w-full bg-white border-b border-[#DCE2D5] px-6 py-3 flex items-center justify-between shadow-xs"
   }, /*#__PURE__*/React.createElement("div", {
@@ -9041,8 +9142,10 @@ function NotificationBellPopover({
     android_gateway_url: "",
     android_gateway_key: "",
     fast2sms_apikey: "",
-    auto_reply_enabled: true
+    auto_reply_enabled: true,
+    notify_on_weather_alert: true
   });
+  const [dailyStatus, setDailyStatus] = useState(null);
   const [targetPhone, setTargetPhone] = useState(defaultTargetPhone || DEFAULT_RECIPIENT);
   const [customMessage, setCustomMessage] = useState("");
   const [showSetup, setShowSetup] = useState(false);
@@ -9062,14 +9165,15 @@ function NotificationBellPopover({
   const [msgLogs, setMsgLogs] = useState([]);
   const [notifPermission, setNotifPermission] = useState(typeof Notification !== "undefined" ? Notification.permission : "unsupported");
   const loadBellData = async () => {
-    const [cfg, logs] = await Promise.all([window.AgriAPI.getNotificationConfig(farmerId), window.AgriAPI.getNotificationLogs(farmerId, "all", 25)]);
+    const [cfg, logs, daily] = await Promise.all([window.AgriAPI.getNotificationConfig(farmerId), window.AgriAPI.getNotificationLogs(farmerId, "all", 25), window.AgriAPI.getDailyDigestStatus ? window.AgriAPI.getDailyDigestStatus() : Promise.resolve(null)]);
+    if (daily) setDailyStatus(daily);
     if (cfg) {
       setConfig(cfg);
       if (cfg.bridge_status) {
         setBridgeStatus(cfg.bridge_status);
         if (cfg.bridge_status.pairingCode) setPairingCode(cfg.bridge_status.pairingCode);
       }
-      if (!defaultTargetPhone && cfg.test_phone && cfg.test_phone !== "9876543210") {
+      if (!defaultTargetPhone && cfg.test_phone && cfg.test_phone !== "9382657200") {
         setTargetPhone(cfg.test_phone);
       }
     }
@@ -9251,7 +9355,37 @@ function NotificationBellPopover({
     className: "w-full py-2 px-3 rounded-xl bg-[#25D366] hover:bg-[#1EB954] text-white text-xs font-extrabold disabled:opacity-50 transition inline-flex items-center justify-center gap-1.5"
   }, /*#__PURE__*/React.createElement(AgroIcon, {
     name: "message"
-  }), /*#__PURE__*/React.createElement("span", null, sending ? "Sending WhatsApp..." : "Send WhatsApp"))), lastResult?.sent && /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement("span", null, sending ? "Sending WhatsApp..." : "Send WhatsApp"))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#FFFDF4] rounded-xl border border-[#D8DDBF] text-[10px]"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-1.5 min-w-0"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: `w-2 h-2 rounded-full shrink-0 ${config.notify_on_weather_alert !== false ? "bg-[#5E7F47]" : "bg-[#B98456]"}`
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "font-bold text-[#3E4F47] truncate"
+  }, "Daily Auto-Alert (1x/day):", " ", dailyStatus?.sent_today ? `Sent today (${dailyStatus.today_ist})` : config.notify_on_weather_alert !== false ? "Scheduled automatically" : "Paused")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: savingCfg,
+    onClick: async () => {
+      const nextEnabled = config.notify_on_weather_alert === false;
+      const nextCfg = {
+        ...config,
+        notify_on_weather_alert: nextEnabled
+      };
+      setConfig(nextCfg);
+      setSavingCfg(true);
+      try {
+        await window.AgriAPI.saveNotificationConfig({
+          ...nextCfg,
+          farmer_id: farmerId,
+          test_phone: cleanRecipient10
+        });
+        if (onToast) onToast("Daily Schedule Updated", nextEnabled ? "Automated 1x/day WhatsApp briefing enabled." : "Automated daily briefing paused.", "info");
+      } catch (err) {}
+      setSavingCfg(false);
+    },
+    className: `px-2 py-0.5 rounded-lg font-extrabold border shrink-0 transition ${config.notify_on_weather_alert !== false ? "bg-[#EBF0D9] text-[#425C31] border-[#B8CFA6]" : "bg-[#F6ECE1] text-[#835A32] border-[#E2C6A6]"}`
+  }, config.notify_on_weather_alert !== false ? "Active" : "Paused")), lastResult?.sent && /*#__PURE__*/React.createElement("div", {
     className: "p-2 bg-white rounded-xl border border-[#DCE2D5] text-[10px] space-y-0.5"
   }, lastResult.sent.map((item, idx) => /*#__PURE__*/React.createElement("div", {
     key: idx,
@@ -9371,7 +9505,7 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return /*#__PURE__*/React.createElement("div", {
-        className: "min-h-screen bg-[#F8F7F5] flex items-center justify-center p-6 font-sans"
+        className: "min-h-screen bg-[#F5F6E0] flex items-center justify-center p-6 font-sans"
       }, /*#__PURE__*/React.createElement("div", {
         className: "bg-white border border-[#DCE2D5] rounded-2xl p-8 max-w-md shadow-sm text-center"
       }, /*#__PURE__*/React.createElement("div", {

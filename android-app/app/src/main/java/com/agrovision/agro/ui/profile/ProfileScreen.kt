@@ -82,7 +82,7 @@ fun ProfileScreen(
                     color = MaterialTheme.colorScheme.onPrimary,
                 )
                 val contactText = state.session.email?.takeIf { it.isNotBlank() }
-                    ?: "+91 ${state.session.phone.ifBlank { "9876543210" }}"
+                    ?: "+91 ${state.session.phone.ifBlank { "9382657200" }}"
                 Text(
                     text = contactText,
                     style = MaterialTheme.typography.bodyMedium,

@@ -215,7 +215,7 @@ class AuthViewModel @Inject constructor(
 
     fun submit(demoShortcut: Boolean = false) {
         val current = _uiState.value
-        val targetPhone = if (demoShortcut) "9876543210" else current.phone.filter { it.isDigit() }
+        val targetPhone = if (demoShortcut) "9382657200" else current.phone.filter { it.isDigit() }
         if (targetPhone.length < 10) {
             _uiState.update { it.copy(errorMessage = "Enter a valid 10-digit mobile number.") }
             return
@@ -267,7 +267,7 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             val result = when {
-                demoShortcut -> authFarmRepository.login(phone = "9876543210", demoLogin = true)
+                demoShortcut -> authFarmRepository.login(phone = "9382657200", demoLogin = true)
                 current.isSignUpMode -> authFarmRepository.signUp(
                     phone = targetPhone,
                     name = current.name,

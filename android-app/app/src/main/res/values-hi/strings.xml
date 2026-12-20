@@ -24,14 +24,14 @@
     <string name="auth_welcome_title">एग्रोविज़न में लॉगिन करें</string>
     <string name="auth_welcome_sub">एआई पत्ती जांच, लाइव मौसम जोखिम और बहुभाषी किसान सहायता</string>
     <string name="auth_phone_label">10 अंकों का मोबाइल नंबर</string>
-    <string name="auth_phone_hint">जैसे 9876543210</string>
+    <string name="auth_phone_hint">जैसे 9382657200</string>
     <string name="auth_name_label">किसान का पूरा नाम</string>
     <string name="auth_farm_name_label">मुख्य खेत का नाम</string>
     <string name="auth_state_label">राज्य</string>
     <string name="auth_district_label">जिला</string>
     <string name="auth_login_btn">लॉगिन करें</string>
     <string name="auth_signup_btn">खाता बनाएं</string>
-    <string name="auth_demo_btn">डेमो लॉगिन (9876543210)</string>
+    <string name="auth_demo_btn">डेमो लॉगिन (अध्ययन दाम · 9382657200)</string>
     <string name="auth_tab_signin">साइन इन</string>
     <string name="auth_tab_register">खेत पंजीकरण</string>
     <string name="auth_switch_signup">नए किसान हैं? खाता बनाएं</string>

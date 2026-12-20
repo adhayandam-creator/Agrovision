@@ -240,7 +240,7 @@ async def analyze_crop(
 
     # 8. Look up farmer for SMS
     farmer_name = "Kisan Mitra"
-    farmer_phone = "9876543210"
+    farmer_phone = "9382657200"
     if farmer_id:
         f_res = await db.execute(select(Farmer).where(Farmer.id == farmer_id))
         farmer_obj = f_res.scalar_one_or_none()

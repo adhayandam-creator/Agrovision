@@ -4,7 +4,7 @@ import logging
 import os
 import re
 import socket
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
@@ -12,7 +12,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import WA_BRIDGE_URL, FIXED_SENDER_PHONE, DEFAULT_RECIPIENT_PHONE
+from app.config import PREDICTIONS_DIR, WA_BRIDGE_URL, FIXED_SENDER_PHONE, DEFAULT_RECIPIENT_PHONE
 from app.models.farmer import Farm, Farmer
 from app.models.notification import NotificationChannelConfig, NotificationLog
 from app.services.voice_chat_service import voice_chat_service
@@ -521,6 +521,190 @@ class MessagingService:
             "inbound": self._serialize_log(inbound_log),
             "reply": self._serialize_log(reply_log) if reply_log else None,
         }
+
+    def _daily_state_path(self):
+        return PREDICTIONS_DIR / "daily_notifications_state.json"
+
+    def _today_ist(self) -> Tuple[str, datetime]:
+        now_utc = datetime.now(timezone.utc)
+        now_ist = now_utc + timedelta(hours=5, minutes=30)
+        today_ist_str = now_ist.date().isoformat()
+        ist_midnight = datetime(now_ist.year, now_ist.month, now_ist.day, 0, 0, 0)
+        ist_midnight_utc = (ist_midnight - timedelta(hours=5, minutes=30)).replace(tzinfo=timezone.utc)
+        return today_ist_str, ist_midnight_utc
+
+    def get_daily_digest_status(self) -> Dict[str, Any]:
+        today_ist, _ = self._today_ist()
+        state_path = self._daily_state_path()
+        state: Dict[str, Any] = {}
+        if state_path.exists():
+            try:
+                state = json.loads(state_path.read_text(encoding="utf-8"))
+            except Exception:
+                state = {}
+        return {
+            "today_ist": today_ist,
+            "last_sent_date": state.get("last_sent_date"),
+            "sent_today": state.get("last_sent_date") == today_ist,
+            "last_sent_at": state.get("last_sent_at"),
+            "recipients_count": state.get("recipients_count", 0),
+            "delivered_count": state.get("delivered_count", 0),
+            "schedule": "Once daily (auto-synced with Open-Meteo & SGI models)",
+        }
+
+    async def run_daily_automated_notifications(self, force: bool = False) -> Dict[str, Any]:
+        """
+        Automatically sends a once-a-day agronomic alert briefing via WhatsApp
+        to active farmers with weather/daily alerts enabled (never repeats same IST day).
+        """
+        if os.getenv("AGROVISION_DRY_RUN_NOTIFS") == "1" and not force:
+            return {"ran": False, "reason": "dry_run"}
+
+        today_ist, ist_midnight_utc = self._today_ist()
+        state_path = self._daily_state_path()
+        state: Dict[str, Any] = {}
+        if state_path.exists():
+            try:
+                state = json.loads(state_path.read_text(encoding="utf-8"))
+            except Exception:
+                state = {}
+
+        if not force and state.get("last_sent_date") == today_ist:
+            return {"ran": False, "reason": "already_sent_today", "date": today_ist}
+
+        from app.database import AsyncSessionLocal
+        from app.services.prediction_engine import prediction_engine
+
+        async with AsyncSessionLocal() as db:
+            global_cfg = await self.get_or_create_config(db, "global")
+            if not force and not bool(global_cfg.notify_on_weather_alert):
+                return {"ran": False, "reason": "paused_by_config", "date": today_ist}
+
+            # Cross-check DB logs so cloud Postgres containers never double-send after rebuilds
+            if not force:
+                recent_logs = (
+                    await db.execute(
+                        select(NotificationLog)
+                        .where(
+                            NotificationLog.direction == "outbound",
+                            NotificationLog.created_at >= ist_midnight_utc,
+                        )
+                        .limit(50)
+                    )
+                ).scalars().all()
+                for lg in recent_logs:
+                    if lg.provider_detail and "daily_automated_digest" in lg.provider_detail:
+                        return {"ran": False, "reason": "already_logged_today", "date": today_ist}
+
+            # Collect active recipients (farmer accounts + default demo recipient 9382657200)
+            farmers = (await db.execute(select(Farmer))).scalars().all()
+            targets_by_phone: Dict[str, Dict[str, Any]] = {}
+            for fm in farmers:
+                digits = re.sub(r"[^\d]", "", str(fm.phone or ""))
+                if len(digits) < 10:
+                    continue
+                phone10 = digits[-10:]
+                if phone10 in targets_by_phone:
+                    continue
+                fcfg = await self.get_or_create_config(db, fm.id)
+                if not force and not bool(fcfg.notify_on_weather_alert):
+                    continue
+                farm_obj = (
+                    await db.execute(
+                        select(Farm).where(Farm.farmer_id == fm.id).order_by(Farm.created_at.desc()).limit(1)
+                    )
+                ).scalar_one_or_none()
+                targets_by_phone[phone10] = {
+                    "farmer_id": fm.id,
+                    "farmer_name": fm.name or "Farmer",
+                    "phone10": phone10,
+                    "cfg": fcfg,
+                    "farm": farm_obj,
+                }
+
+            fallback_phone = normalize_indian_phone(global_cfg.test_phone or DEFAULT_RECIPIENT_PHONE)[0]
+            if fallback_phone not in targets_by_phone:
+                targets_by_phone[fallback_phone] = {
+                    "farmer_id": "global",
+                    "farmer_name": "Adhayan Dam",
+                    "phone10": fallback_phone,
+                    "cfg": global_cfg,
+                    "farm": None,
+                }
+
+            delivered = 0
+            sent_logs: List[Dict[str, Any]] = []
+            for phone10, target in targets_by_phone.items():
+                farm_obj = target["farm"]
+                crop = farm_obj.current_crop if farm_obj and farm_obj.current_crop else "Wheat"
+                parcel_name = farm_obj.farm_name if farm_obj and farm_obj.farm_name else "Bardhaman North Farm"
+                location = farm_obj.region if farm_obj and farm_obj.region else "Bardhaman, West Bengal"
+                lat = farm_obj.latitude if farm_obj and farm_obj.latitude is not None else 23.2324
+                lon = farm_obj.longitude if farm_obj and farm_obj.longitude is not None else 87.8615
+                fid_for_pred = farm_obj.id if farm_obj else "farm_wb_01"
+
+                pred = await asyncio.to_thread(
+                    prediction_engine.compute_or_update_parcel,
+                    fid_for_pred,
+                    lat,
+                    lon,
+                    crop,
+                    farm_obj.sowing_date if farm_obj else None,
+                    farm_obj.state if farm_obj else None,
+                    farm_obj.district if farm_obj else None,
+                    False,
+                )
+                cur = pred.get("current_prediction", {})
+                phen = pred.get("phenology", {})
+                fc = weather_service.get_live_forecast_and_diurnal(lat=lat, lon=lon, region=location)
+                temp_c = cur.get("ambient_temp_c", fc.get("temperature", 24.5))
+                rh_pct = cur.get("relative_humidity_pct", fc.get("humidity", 72))
+                sgi_val = cur.get("sporulation_index", fc.get("sgi", 2.0))
+                spray_win = cur.get("spray_window", fc.get("spray_window", "Favorable"))
+                day_num = phen.get("days_elapsed", 42)
+                stage_lbl = phen.get("stage_display", "Vegetative")
+
+                digest_msg = (
+                    f"AGROVISION Daily Field Briefing ({today_ist})\n"
+                    f"Farmer: {target['farmer_name']} | Parcel: {parcel_name} ({crop})\n"
+                    f"Stage: {stage_lbl} (Day {day_num}) | Temp: {temp_c}°C | RH: {rh_pct}%\n"
+                    f"Sporulation Risk: {sgi_val} SGI | Spray Window: {spray_win}\n"
+                    f"Directive: Keep routine foliar scouting active."
+                )
+
+                log = await self.dispatch_whatsapp(
+                    db=db,
+                    phone_number=phone10,
+                    message_text=digest_msg,
+                    config=target["cfg"],
+                    farmer_id=target["farmer_id"],
+                    live=True,
+                )
+                try:
+                    detail_obj = json.loads(log.provider_detail or "{}")
+                except Exception:
+                    detail_obj = {}
+                detail_obj["event_type"] = "daily_automated_digest"
+                detail_obj["digest_date"] = today_ist
+                log.provider_detail = json.dumps(detail_obj)
+                await db.commit()
+                if log.status == "DELIVERED":
+                    delivered += 1
+                sent_logs.append(self._serialize_log(log))
+
+        new_state = {
+            "last_sent_date": today_ist,
+            "last_sent_at": datetime.now(timezone.utc).isoformat(),
+            "recipients_count": len(targets_by_phone),
+            "delivered_count": delivered,
+        }
+        try:
+            state_path.write_text(json.dumps(new_state, indent=2), encoding="utf-8")
+        except Exception as exc:
+            logger.warning(f"Failed saving daily notifications state: {exc}")
+
+        logger.info(f"Daily automated notifications completed for {today_ist}: {delivered}/{len(targets_by_phone)} delivered.")
+        return {"ran": True, "date": today_ist, "recipients": len(targets_by_phone), "delivered": delivered, "logs": sent_logs}
 
 
 messaging_service = MessagingService()

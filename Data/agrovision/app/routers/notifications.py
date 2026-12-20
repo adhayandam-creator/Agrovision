@@ -366,3 +366,18 @@ async def notifications_sse_stream(farmer_id: Optional[str] = Query(None)):
             broadcaster.unsubscribe(queue)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+@router.get("/daily-digest/status")
+async def get_daily_digest_status(db: AsyncSession = Depends(get_db)):
+    """Returns status of the automated once-a-day WhatsApp field briefing."""
+    cfg = await messaging_service.get_or_create_config(db, "global")
+    st = messaging_service.get_daily_digest_status()
+    st["enabled"] = bool(cfg.notify_on_weather_alert)
+    return st
+
+
+@router.post("/daily-digest/run")
+async def trigger_daily_digest(force: bool = Query(False)):
+    """Runs today's once-a-day WhatsApp digest immediately (idempotent unless force=true)."""
+    return await messaging_service.run_daily_automated_notifications(force=force)

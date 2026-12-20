@@ -22,7 +22,7 @@ async def create_or_register_farm(farm_in: FarmCreate, db: AsyncSession = Depend
         result = await db.execute(select(Farmer).limit(1))
         farmer = result.scalar_one_or_none()
     if not farmer:
-        farmer = Farmer(name="Primary Farmer", phone="9876543210", preferred_language="en", onboarded=True)
+        farmer = Farmer(name="Adhayan Dam", phone="9382657200", preferred_language="en", onboarded=True)
         db.add(farmer)
         await db.flush()
 

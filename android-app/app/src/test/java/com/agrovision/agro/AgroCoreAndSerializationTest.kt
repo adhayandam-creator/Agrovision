@@ -85,8 +85,8 @@ class AgroCoreAndSerializationTest {
         val authJson = """
             {
               "farmer_id": "f-1",
-              "phone": "9876543210",
-              "name": "Ramesh Patel",
+              "phone": "9382657200",
+              "name": "Adhayan Dam",
               "preferred_language": "hi",
               "onboarded": true,
               "farm_id": "farm-1",
@@ -243,7 +243,7 @@ class AgroCoreAndSerializationTest {
 
         val demoLoginJson = NetworkModule.json.encodeToString(
             LoginRequest.serializer(),
-            LoginRequest(phone = "9876543210", demoLogin = true),
+            LoginRequest(phone = "9382657200", demoLogin = true),
         )
         assertTrue(demoLoginJson.contains("\"demo_login\":true"))
 

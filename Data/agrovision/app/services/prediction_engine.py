@@ -563,13 +563,18 @@ class DailyPredictionEngine:
 
 
 async def daily_prediction_scheduler_loop() -> None:
-    """Background daemon keeping daily_predictions.json automatically updated each day."""
+    """Background daemon keeping daily_predictions.json & once-a-day notifications synced each day."""
     await asyncio.sleep(2.0)
     while True:
         try:
             await prediction_engine.refresh_all_known_parcels()
         except Exception as exc:
             logger.warning(f"Background daily prediction loop error: {exc}")
+        try:
+            from app.services.messaging_service import messaging_service
+            await messaging_service.run_daily_automated_notifications(force=False)
+        except Exception as exc:
+            logger.warning(f"Daily automated notification loop error: {exc}")
         # Wake up every 3 hours or shortly after local midnight to catch date rollover promptly
         now = datetime.now()
         next_midnight = datetime.combine(now.date() + timedelta(days=1), datetime.min.time()) + timedelta(seconds=15)

@@ -24,14 +24,14 @@
     <string name="auth_welcome_title">ਐਗਰੋਵਿਜ਼ਨ ਵਿੱਚ ਲੌਗਇਨ ਕਰੋ</string>
     <string name="auth_welcome_sub">AI ਪੱਤਾ ਜਾਂਚ, ਲਾਈਵ ਮੌਸਮ ਜੋਖਮ ਅਤੇ ਬਹੁ-ਭਾਸ਼ਾਈ ਕਿਸਾਨ ਸਹਾਇਤਾ</string>
     <string name="auth_phone_label">10 ਅੰਕਾਂ ਦਾ ਮੋਬਾਈਲ ਨੰਬਰ</string>
-    <string name="auth_phone_hint">ਜਿਵੇਂ 9876543210</string>
+    <string name="auth_phone_hint">ਜਿਵੇਂ 9382657200</string>
     <string name="auth_name_label">ਕਿਸਾਨ ਦਾ ਪੂਰਾ ਨਾਮ</string>
     <string name="auth_farm_name_label">ਮੁੱਖ ਖੇਤ ਦਾ ਨਾਮ</string>
     <string name="auth_state_label">ਰਾਜ</string>
     <string name="auth_district_label">ਜ਼ਿਲ੍ਹਾ</string>
     <string name="auth_login_btn">ਲੌਗਇਨ ਕਰੋ</string>
     <string name="auth_signup_btn">ਖਾਤਾ ਬਣਾਓ</string>
-    <string name="auth_demo_btn">ਡੈਮੋ ਲੌਗਇਨ (9876543210)</string>
+    <string name="auth_demo_btn">ਡੈਮੋ ਲੌਗਇਨ (ਅਧਯਨ ਦਾਮ · 9382657200)</string>
     <string name="auth_tab_signin">ਸਾਈਨ ਇਨ</string>
     <string name="auth_tab_register">ਖੇਤ ਰਜਿਸਟਰ</string>
     <string name="auth_switch_signup">ਨਵੇਂ ਕਿਸਾਨ ਹੋ? ਖਾਤਾ ਬਣਾਓ</string>

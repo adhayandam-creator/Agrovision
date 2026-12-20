@@ -579,7 +579,7 @@ fun AuthScreenContent(
                                 modifier = Modifier.size(16.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("1-Click Demo Credentials (Ramesh Patel)")
+                            Text("1-Click Demo Credentials (Adhayan Dam)")
                         }
                     }
                 }
@@ -593,7 +593,7 @@ fun AuthScreenContent(
 private fun AuthSignInPreview() {
     AgroTheme {
         AuthScreenContent(
-            state = AuthUiState(phone = "9876543210", pin = "1234", healthStatus = "ONLINE • VISION AI"),
+            state = AuthUiState(phone = "9382657200", pin = "1234", healthStatus = "ONLINE • VISION AI"),
             onSelectMode = {},
             onSelectLoginMethod = {},
             onToggleShowPin = {},

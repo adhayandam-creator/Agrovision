@@ -1,8 +1,8 @@
 /* ==========================================================================
-   FUTURE AGRITECH PROTOTYPE DESIGN SYSTEM — Option A Crisp Modern Botanical
-   Palette: #F8F7F5 (Alabaster) | #F3F5F0 (Botanical Mist) | #DCE2D5 (Crisp Sage Border)
-            #5E7F47 (Leaf Green) | #88A76E (Fresh Sage)     | #3E4F47 (Deep Forest Slate)
-            #C98842 (Warm Amber) | #252525 (Charcoal Ink)
+   FUTURE AGRITECH PROTOTYPE DESIGN SYSTEM — Warm Light Green-Cream Botanical
+   Palette: #F5F6E0 (Light Green-Cream) | #EFF1DC (Soft Sage Mist) | #D5D8B3 (Sage Border)
+            #5E7F47 (Leaf Olive)        | #88A76E (Fresh Sage)     | #3E4F47 (Deep Forest)
+            #B98456 / #C98842 (Earth)   | #252525 (Charcoal Ink)
    ========================================================================== */
 
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
@@ -10,26 +10,26 @@
 :root {
   --primary-sage:       #88A76E;
   --secondary-olive:    #5E7F47;
-  --bg-cream:           #F8F7F5;
-  --earth-brown:        #C98842;
+  --bg-cream:           #F5F6E0;
+  --earth-brown:        #B98456;
 
   --olive-dark:         #486635;
   --olive-deep:         #3E4F47;
-  --olive-light:        #EBF2E4;
-  --sage-light:         #EBF2E4;
-  --cream-soft:         #F3F5F0;
-  --cream-subtle:       #EBF0E5;
-  --earth-dark:         #9A6121;
-  --earth-light:        #E8CCA4;
+  --olive-light:        #EBF0D9;
+  --sage-light:         #EFF1DC;
+  --cream-soft:         #EFF1DC;
+  --cream-subtle:       #E6EAD0;
+  --earth-dark:         #835A32;
+  --earth-light:        #E2C6A6;
 
-  --bg-app:             #F8F7F5;
-  --bg-surface:         #FFFFFF;
-  --bg-card-warm:       #FAFCF9;
-  --bg-subtle:          #F3F5F0;
+  --bg-app:             #F5F6E0;
+  --bg-surface:         #FFFDF5;
+  --bg-card-warm:       #FAFBEE;
+  --bg-subtle:          #EFF1DC;
 
-  --border-subtle:      #EAEFE4;
-  --border-default:     #DCE2D5;
-  --border-strong:      #B8C4AF;
+  --border-subtle:      #E5E8CE;
+  --border-default:     #D5D8B3;
+  --border-strong:      #B5BE98;
   --border-focus:       #5E7F47;
 
   --text-primary:       #252525;
@@ -85,7 +85,7 @@ code, pre, .font-mono {
 
 /* TeamHub Rounded Cards */
 .th-card {
-  background: #FFFFFF;
+  background: #FFFDF5;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-xs);

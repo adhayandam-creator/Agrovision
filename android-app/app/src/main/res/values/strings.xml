@@ -24,14 +24,14 @@
     <string name="auth_welcome_title">Sign in to AGROVISION</string>
     <string name="auth_welcome_sub">AI leaf diagnosis, live Open-Meteo risk, and multilingual Kisan guidance</string>
     <string name="auth_phone_label">10-Digit Mobile Number</string>
-    <string name="auth_phone_hint">e.g. 9876543210</string>
+    <string name="auth_phone_hint">e.g. 9382657200</string>
     <string name="auth_name_label">Farmer Full Name</string>
     <string name="auth_farm_name_label">Primary Farm Name</string>
     <string name="auth_state_label">State</string>
     <string name="auth_district_label">District</string>
     <string name="auth_login_btn">Sign In</string>
     <string name="auth_signup_btn">Create Account</string>
-    <string name="auth_demo_btn">Quick Demo (9876543210)</string>
+    <string name="auth_demo_btn">Quick Demo (Adhayan Dam · 9382657200)</string>
     <string name="auth_tab_signin">Sign In</string>
     <string name="auth_tab_register">Register Farm</string>
     <string name="auth_switch_signup">New farmer? Create an account</string>

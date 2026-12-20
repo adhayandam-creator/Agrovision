@@ -604,7 +604,7 @@ private fun ReportDetailPreview() {
                         harvestSafetyIntervalDays = 14,
                     ),
                 ),
-                phoneForSms = "9876543210",
+                phoneForSms = "9382657200",
             ),
             isPlaying = false,
             resolveImageUrl = { null },

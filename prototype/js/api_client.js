@@ -57,12 +57,12 @@ window.AgriAPI = {
       return await res.json();
     } catch (err) {
       const isNetworkDown = err && (err.name === "TypeError" || /failed to fetch|network/i.test(err.message || ""));
-      if (isNetworkDown && payload.demo_login === true && payload.phone === "9876543210") {
+      if (isNetworkDown && payload.demo_login === true && payload.phone === "9382657200") {
         console.warn("Backend offline, using sandbox demo session:", err);
         return {
-          farmer_id: "farmer_9876",
-          phone: "9876543210",
-          name: "Ramesh Kumar Patel",
+          farmer_id: "farmer_9382",
+          phone: "9382657200",
+          name: "Adhayan Dam",
           preferred_language: "en",
           onboarded: true,
           has_pin: true,
@@ -1408,5 +1408,13 @@ window.AgriAPI = {
   async requestWhatsAppPairingCode() {
     const res = await fetch(`${this.baseUrl}/api/notifications/whatsapp/bridge/pairing-code`, { method: "POST" });
     return res.json();
+  },
+
+  async getDailyDigestStatus() {
+    try {
+      const res = await fetch(`${this.baseUrl}/api/notifications/daily-digest/status`);
+      if (res.ok) return await res.json();
+    } catch (e) {}
+    return null;
   }
 };

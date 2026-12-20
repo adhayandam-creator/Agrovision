@@ -539,7 +539,7 @@ fun OnboardingScreenContent(
 private fun OnboardingStep1Preview() {
     AgroTheme {
         OnboardingScreenContent(
-            state = OnboardingUiState(currentStep = 1, name = "Ramesh Patel", phone = "9876543210"),
+            state = OnboardingUiState(currentStep = 1, name = "Adhayan Dam", phone = "9382657200"),
             onNameChange = {},
             onPhoneChange = {},
             onLanguageSelected = {},
