@@ -124,6 +124,25 @@ node build.js
 
 ---
 
+## Cloud Hosting for 24/7 Mobile Access (\$0 Free Tier)
+
+If you want both the **web app** and **Android app** to work on mobile data even when your laptop is powered off—with persistent database storage:
+
+1. **Permanent Postgres Database (Neon Free Tier)**:
+   - Create a free project at [neon.tech](https://neon.tech) and copy the connection string (`postgresql://...?sslmode=require`).
+   - `Data/agrovision/app/config.py` automatically converts it for `asyncpg` (`postgresql+asyncpg://`) and skips SQLite `PRAGMA` migrations on Postgres.
+2. **Backend + WhatsApp Bridge (Hugging Face Spaces — Docker, 16 GB RAM Free)**:
+   - Create a **Docker (Blank)** Space on [huggingface.co/spaces](https://huggingface.co/spaces) (`port 7860`, root `Dockerfile` + `docker-start.sh`).
+   - Add Space **Secrets** / **Variables**: `DATABASE_URL` (Neon URL), `AGROVISION_AUTH_SECRET` (random hex string), `FIXED_SENDER_PHONE=9046249846`, `DEFAULT_TEST_PHONE=9382657200`.
+3. **Web Frontend (Vercel Free Tier)**:
+   - Update `YOUR-HF-SPACE.hf.space` inside `prototype/vercel.json` to your Space URL (`https://<user>-<space>.hf.space`).
+   - In Vercel, import `adhayandam-creator/Agrovision` with **Root Directory** = `prototype`, **Framework Preset** = `Other`, **Build Command** = None.
+   - Add your `<project>.vercel.app` domain in **Firebase Console (`agrovision-agritech-26180`) → Authentication → Settings → Authorized domains**.
+4. **Native Android App (`android-app/`)**:
+   - Enter your `https://<user>-<space>.hf.space/` URL in the in-app **Server Connection** card (or set `BASE_URL` in `android-app/app/build.gradle.kts`).
+
+---
+
 ## Environment Variables (`Data/agrovision/.env`)
 
 Create `Data/agrovision/.env` (git-ignored) to configure optional overrides:

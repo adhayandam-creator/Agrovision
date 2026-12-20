@@ -1,13 +1,21 @@
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy import create_engine
-from app.config import DATABASE_URL, SYNC_DATABASE_URL
+from app.config import DATABASE_URL, SYNC_DATABASE_URL, IS_POSTGRES, DB_SSL_REQUIRED
+
+_ENGINE_KWARGS = {
+    "echo": False,
+    "future": True,
+}
+if IS_POSTGRES:
+    _ENGINE_KWARGS["pool_pre_ping"] = True
+    if DB_SSL_REQUIRED:
+        _ENGINE_KWARGS["connect_args"] = {"ssl": "require"}
 
 # Async engine for FastAPI endpoints
 async_engine = create_async_engine(
     DATABASE_URL,
-    echo=False,
-    future=True
+    **_ENGINE_KWARGS,
 )
 
 AsyncSessionLocal = async_sessionmaker(
@@ -16,17 +24,20 @@ AsyncSessionLocal = async_sessionmaker(
     expire_on_commit=False
 )
 
-# Sync engine for setup/testing
-sync_engine = create_engine(
-    SYNC_DATABASE_URL,
-    connect_args={"check_same_thread": False}
-)
-
-SyncSessionLocal = sessionmaker(
-    bind=sync_engine,
-    autocommit=False,
-    autoflush=False
-)
+# Sync engine for setup/testing (guarded so Postgres deployments without sync driver never fail on import)
+try:
+    sync_engine = create_engine(
+        SYNC_DATABASE_URL,
+        connect_args={} if IS_POSTGRES else {"check_same_thread": False},
+    )
+    SyncSessionLocal = sessionmaker(
+        bind=sync_engine,
+        autocommit=False,
+        autoflush=False,
+    )
+except Exception:
+    sync_engine = None
+    SyncSessionLocal = None
 
 Base = declarative_base()
 
@@ -40,6 +51,8 @@ async def get_db():
 def _run_migrations(connection):
     import app.models.notification  # noqa: F401 Ensure notification tables exist on metadata
     Base.metadata.create_all(connection)
+    if connection.dialect.name != "sqlite":
+        return
     cursor = connection.connection.cursor()
     cursor.execute("PRAGMA table_info(risk_assessments)")
     existing_cols = {row[1] for row in cursor.fetchall()}

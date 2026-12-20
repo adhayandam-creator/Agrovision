@@ -4,63 +4,90 @@
  * With robust fallback support for offline / standalone prototype mode
  */
 window.AgriAPI = {
-  baseUrl: (typeof window !== "undefined" && window.location && window.location.origin && window.location.origin.includes(":8000")) ? "" : "http://127.0.0.1:8000",
+  baseUrl: (function () {
+    if (typeof window === "undefined" || !window.location) return "http://127.0.0.1:8000";
+    const { origin, protocol, hostname, port } = window.location;
+    if (origin && origin.includes(":8000")) return "";
+    if (protocol === "file:" || hostname === "localhost" || hostname === "127.0.0.1" || port === "3000") {
+      return "http://127.0.0.1:8000";
+    }
+    return "";
+  })(),
+
+  _authHeaders(extra = {}) {
+    const headers = { ...extra };
+    try {
+      const raw = localStorage.getItem("agrovision_user");
+      if (raw) {
+        const u = JSON.parse(raw);
+        if (u && u.auth_token) {
+          headers.Authorization = `Bearer ${u.auth_token}`;
+        }
+      }
+    } catch (e) {}
+    return headers;
+  },
 
   // 1. Authentication
-  async login(phone) {
+  async sendPhoneOtp(phone, purpose = "login") {
+    const res = await fetch(`${this.baseUrl}/api/auth/phone/send-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone, purpose }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Failed to send WhatsApp verification OTP." }));
+      throw new Error(err.detail || "Failed to send WhatsApp verification OTP.");
+    }
+    return await res.json();
+  },
+
+  async login(payloadOrPhone) {
+    const payload = typeof payloadOrPhone === "string" ? { phone: payloadOrPhone } : (payloadOrPhone || {});
     try {
       const res = await fetch(`${this.baseUrl}/api/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: "Login failed" }));
-        throw new Error(err.detail || "Login failed");
+        const err = await res.json().catch(() => ({ detail: "Authentication failed" }));
+        throw new Error(err.detail || "Authentication failed");
       }
       return await res.json();
     } catch (err) {
-      console.warn("Auth login fallback:", err);
-      return {
-        farmer_id: "farmer_9876",
-        phone: phone || "9876543210",
-        name: "Ramesh Kumar Patel",
-        preferred_language: "en",
-        farm_id: "farm_wb_01",
-        farm_name: "Bardhaman North Farm",
-        state: "West Bengal",
-        district: "Bardhaman",
-        message: "Logged in successfully (Demo mode).",
-      };
+      const isNetworkDown = err && (err.name === "TypeError" || /failed to fetch|network/i.test(err.message || ""));
+      if (isNetworkDown && payload.demo_login === true && payload.phone === "9876543210") {
+        console.warn("Backend offline, using sandbox demo session:", err);
+        return {
+          farmer_id: "farmer_9876",
+          phone: "9876543210",
+          name: "Ramesh Kumar Patel",
+          preferred_language: "en",
+          onboarded: true,
+          has_pin: true,
+          farm_id: "farm_wb_01",
+          farm_name: "Bardhaman North Farm",
+          state: "West Bengal",
+          district: "Bardhaman",
+          message: "Logged in successfully (Demo mode).",
+        };
+      }
+      throw err;
     }
   },
 
   async signup(data) {
-    try {
-      const res = await fetch(`${this.baseUrl}/api/auth/signup`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: "Signup failed" }));
-        throw new Error(err.detail || "Signup failed");
-      }
-      return await res.json();
-    } catch (err) {
-      console.warn("Auth signup fallback:", err);
-      return {
-        farmer_id: "farmer_new",
-        phone: data.phone || "9876543210",
-        name: data.name || "Kisan Mitra",
-        preferred_language: data.preferred_language || "en",
-        farm_id: "farm_new_01",
-        farm_name: data.farm_name || "My Farm",
-        state: data.state || "West Bengal",
-        district: data.district || "Bardhaman",
-        message: "Registration successful! Welcome to AGROVISION.",
-      };
+    const res = await fetch(`${this.baseUrl}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Signup failed" }));
+      throw new Error(err.detail || "Signup failed");
     }
+    return await res.json();
   },
 
   async googleLogin(idToken, preferredLanguage = "en", fallbackUser = null) {
@@ -103,7 +130,7 @@ window.AgriAPI = {
     try {
       const res = await fetch(`${this.baseUrl}/api/auth/onboarding`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: this._authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
@@ -133,6 +160,7 @@ window.AgriAPI = {
   async deleteAccount(farmerId) {
     const res = await fetch(`${this.baseUrl}/api/auth/account?farmer_id=${encodeURIComponent(farmerId)}`, {
       method: "DELETE",
+      headers: this._authHeaders(),
     });
     if (!res.ok && res.status !== 404) {
       const err = await res.json().catch(() => ({ detail: "Account deletion failed" }));

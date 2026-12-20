@@ -4,7 +4,15 @@
  * With robust fallback support for offline / standalone prototype mode
  */
 window.AgriAPI = {
-  baseUrl: (typeof window !== "undefined" && window.location && window.location.origin && window.location.origin.includes(":8000")) ? "" : "http://127.0.0.1:8000",
+  baseUrl: (function () {
+    if (typeof window === "undefined" || !window.location) return "http://127.0.0.1:8000";
+    const { origin, protocol, hostname, port } = window.location;
+    if (origin && origin.includes(":8000")) return "";
+    if (protocol === "file:" || hostname === "localhost" || hostname === "127.0.0.1" || port === "3000") {
+      return "http://127.0.0.1:8000";
+    }
+    return "";
+  })(),
 
   _authHeaders(extra = {}) {
     const headers = { ...extra };

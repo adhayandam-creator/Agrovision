@@ -1,10 +1,11 @@
 import os
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 # Base Paths
 AGROVISION_DIR = Path(__file__).resolve().parent.parent
 APP_DIR = AGROVISION_DIR / "app"
-DATA_ROOT = Path(r"D:\Projects\Future Agritech\Data")
+DATA_ROOT = Path(os.getenv("DATA_ROOT", str(AGROVISION_DIR.parent)))
 
 # Load local .env if present (zero dependency, never overrides explicit shell env)
 _ENV_FILE = AGROVISION_DIR / ".env"
@@ -45,10 +46,35 @@ PREDICTIONS_DIR.mkdir(parents=True, exist_ok=True)
 DAILY_PREDICTIONS_PATH = PREDICTIONS_DIR / "daily_predictions.json"
 LIVE_MARKET_PATH = PREDICTIONS_DIR / "live_market_prices.json"
 
-# Database
+# Database (defaults to local SQLite; set DATABASE_URL to Neon/Supabase Postgres for persistent cloud hosting)
 DB_PATH = AGROVISION_DIR / "agrovision.db"
-DATABASE_URL = f"sqlite+aiosqlite:///{DB_PATH.as_posix()}"
-SYNC_DATABASE_URL = f"sqlite:///{DB_PATH.as_posix()}"
+_RAW_DB_URL = os.getenv("DATABASE_URL", "").strip()
+DB_SSL_REQUIRED = False
+
+if _RAW_DB_URL:
+    if _RAW_DB_URL.startswith("postgres://"):
+        _RAW_DB_URL = "postgresql+asyncpg://" + _RAW_DB_URL[len("postgres://"):]
+    elif _RAW_DB_URL.startswith("postgresql://"):
+        _RAW_DB_URL = "postgresql+asyncpg://" + _RAW_DB_URL[len("postgresql://"):]
+
+    _parsed = urlparse(_RAW_DB_URL)
+    _query_items = []
+    for _k, _v in parse_qsl(_parsed.query, keep_blank_values=True):
+        if _k.lower() == "sslmode":
+            if _v.lower() in {"require", "verify-ca", "verify-full"}:
+                DB_SSL_REQUIRED = True
+            continue
+        if _k.lower() == "channel_binding":
+            continue
+        _query_items.append((_k, _v))
+
+    DATABASE_URL = urlunparse(_parsed._replace(query=urlencode(_query_items)))
+    SYNC_DATABASE_URL = DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://", 1)
+    IS_POSTGRES = DATABASE_URL.startswith("postgresql")
+else:
+    DATABASE_URL = f"sqlite+aiosqlite:///{DB_PATH.as_posix()}"
+    SYNC_DATABASE_URL = f"sqlite:///{DB_PATH.as_posix()}"
+    IS_POSTGRES = False
 
 # Firebase Auth Configuration
 FIREBASE_PROJECT_ID = os.getenv("FIREBASE_PROJECT_ID", "agrovision-agritech-26180")
