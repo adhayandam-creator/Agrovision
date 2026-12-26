@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.agrovision.agro.core.audio.AgroVoicePlayer
 import com.agrovision.agro.core.i18n.AppLanguage
 import com.agrovision.agro.core.i18n.LocaleManager
 import com.agrovision.agro.core.notifications.AgroLocalNotifier
@@ -48,6 +49,9 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var authFarmRepository: AuthFarmRepository
+
+    @Inject
+    lateinit var voicePlayer: AgroVoicePlayer
 
     private var openNotificationsOnLaunch by mutableStateOf(false)
 
@@ -106,6 +110,7 @@ class MainActivity : AppCompatActivity() {
                     localNotifier = localNotifier,
                     assistantNotificationRepository = assistantNotificationRepository,
                     authFarmRepository = authFarmRepository,
+                    voicePlayer = voicePlayer,
                     openNotificationsOnLaunch = openNotificationsOnLaunch,
                 )
             }

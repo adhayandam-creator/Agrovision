@@ -60,12 +60,15 @@ val StatusInfoBorder = Color(0xFFC0C78C)
 val WhatsAppGreen = Color(0xFF25D366)
 
 // Dark mode harmonized warm botanical palette
-val AgroDarkBackground = Color(0xFF171A11)
-val AgroDarkSurface = Color(0xFF202518)
-val AgroDarkCardWarm = Color(0xFF282D1F)
-val AgroDarkBorder = Color(0xFF3F472E)
-val AgroDarkTextPrimary = Color(0xFFFEFAE0)
-val AgroDarkTextSecondary = Color(0xFFD7DCBA)
+val AgroDarkBackground = Color(0xFF0C110E)
+val AgroDarkSurface = Color(0xFF151D17)
+val AgroDarkCardWarm = Color(0xFF1B251E)
+val AgroDarkElevated = Color(0xFF222F25)
+val AgroDarkPrimary = Color(0xFF88A76E)
+val AgroDarkOnPrimary = Color(0xFF0E1610)
+val AgroDarkBorder = Color(0xFF2E3D31)
+val AgroDarkTextPrimary = Color(0xFFEDF2E8)
+val AgroDarkTextSecondary = Color(0xFFC7D7C5)
 
 @Immutable
 data class AgroExtendedColors(

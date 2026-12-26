@@ -12,6 +12,8 @@ import com.agrovision.agro.data.model.NotificationConfigOut
 import com.agrovision.agro.data.model.NotificationMatrixHelper
 import com.agrovision.agro.data.model.SseNotificationEvent
 import com.agrovision.agro.ui.components.AgroTimeFormatter
+import com.agrovision.agro.ui.components.AgroTourCatalog
+import com.agrovision.agro.ui.components.agroTr
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -133,5 +135,19 @@ class AgroUxAndDataSyncTest {
         assertEquals("farmer_sync", sse.type)
         assertEquals("farm", sse.entity)
         assertEquals(5, sse.version)
+    }
+
+    @Test
+    fun `multilingual helper and guided tour cover every route in en, hi, and pa`() {
+        assertEquals("Hello", agroTr("en", "Hello", "नमस्ते", "ਸਤ ਸ੍ਰੀ ਅਕਾਲ"))
+        assertEquals("नमस्ते", agroTr("hi", "Hello", "नमस्ते", "ਸਤ ਸ੍ਰੀ ਅਕਾਲ"))
+        assertEquals("ਸਤ ਸ੍ਰੀ ਅਕਾਲ", agroTr("pa", "Hello", "नमस्ते", "ਸਤ ਸ੍ਰੀ ਅਕਾਲ"))
+
+        val routes = AgroTourCatalog.steps.map { it.route }.toSet()
+        assertTrue(routes.containsAll(listOf("dashboard", "diagnosis", "geospatial", "analytics", "advisory", "assistant", "profile")))
+        AgroTourCatalog.steps.forEach { step ->
+            assertTrue(step.titleEn.isNotBlank() && step.titleHi.isNotBlank() && step.titlePa.isNotBlank())
+            assertTrue(step.voiceEn.isNotBlank() && step.voiceHi.isNotBlank() && step.voicePa.isNotBlank())
+        }
     }
 }

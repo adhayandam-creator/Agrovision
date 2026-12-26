@@ -74,6 +74,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import coil3.compose.AsyncImage
 import com.agrovision.agro.R
+import com.agrovision.agro.core.audio.AgroVoicePlayer
 import com.agrovision.agro.core.i18n.AppLanguage
 import com.agrovision.agro.core.i18n.LocaleManager
 import com.agrovision.agro.core.network.SseStreamState
@@ -87,7 +88,6 @@ import com.agrovision.agro.ui.advisory.AdvisoryScreen
 import com.agrovision.agro.ui.analytics.AnalyticsScreen
 import com.agrovision.agro.ui.assistant.AssistantScreen
 import com.agrovision.agro.ui.auth.AuthScreen
-import com.agrovision.agro.ui.components.AgroBreadcrumbs
 import com.agrovision.agro.ui.components.AgroGlobalSearchDialog
 import com.agrovision.agro.ui.components.AgroLoadingState
 import com.agrovision.agro.ui.components.AgroOnboardingTourDialog
@@ -128,6 +128,7 @@ fun AgroAppRoot(
     localNotifier: AgroLocalNotifier,
     assistantNotificationRepository: AssistantNotificationRepository,
     authFarmRepository: AuthFarmRepository? = null,
+    voicePlayer: AgroVoicePlayer? = null,
     openNotificationsOnLaunch: Boolean = false,
 ) {
     val sessionState by sessionManager.sessionFlow.collectAsStateWithLifecycle(
@@ -368,23 +369,6 @@ fun AgroAppRoot(
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            if (showChrome && currentRoute != AgroRoutes.DASHBOARD) {
-                val routeTitle = when (currentRoute) {
-                    AgroRoutes.DIAGNOSIS -> stringResource(R.string.nav_diagnosis)
-                    AgroRoutes.GEOSPATIAL -> stringResource(R.string.nav_geospatial)
-                    AgroRoutes.ANALYTICS -> stringResource(R.string.nav_analytics)
-                    AgroRoutes.ADVISORY -> stringResource(R.string.nav_advisory)
-                    AgroRoutes.ASSISTANT -> stringResource(R.string.nav_assistant)
-                    AgroRoutes.PROFILE -> stringResource(R.string.nav_profile)
-                    else -> "Details"
-                }
-                AgroBreadcrumbs(
-                    items = listOf(
-                        stringResource(R.string.nav_dashboard) to { navigateSingleTop(AgroRoutes.DASHBOARD) },
-                        routeTitle to null,
-                    ),
-                )
-            }
             NavHost(
                 navController = navController,
                 startDestination = startDestination,
@@ -486,6 +470,7 @@ fun AgroAppRoot(
 
     if (showChrome && showGlobalSearch && authFarmRepository != null) {
         AgroGlobalSearchDialog(
+            langCode = loadedSession.preferredLanguage,
             onDismiss = { showGlobalSearch = false },
             onSearch = { q -> authFarmRepository.globalSearch(q) },
             onSelectHit = { hit ->
@@ -500,7 +485,24 @@ fun AgroAppRoot(
 
     if (showChrome && showOnboardingTour) {
         AgroOnboardingTourDialog(
+            langCode = loadedSession.preferredLanguage,
+            onNavigateRoute = { route -> navigateSingleTop(route) },
+            onSelectLanguage = { lang ->
+                scope.launch {
+                    sessionManager.updatePreferredLanguage(lang.code)
+                    LocaleManager.applyLanguage(lang)
+                    authFarmRepository?.updatePreferences(
+                        language = lang.code,
+                        version = loadedSession.preferencesVersion,
+                    )
+                }
+            },
+            onSpeakText = { script, langCode ->
+                voicePlayer?.playText(text = script, languageCode = langCode, utteranceId = "tour")
+            },
+            onStopSpeech = { voicePlayer?.stop() },
             onSkip = {
+                voicePlayer?.stop()
                 showOnboardingTour = false
                 scope.launch {
                     sessionManager.setTutorialCompleted(true)
@@ -511,6 +513,7 @@ fun AgroAppRoot(
                 }
             },
             onComplete = {
+                voicePlayer?.stop()
                 showOnboardingTour = false
                 scope.launch {
                     sessionManager.setTutorialCompleted(true)

@@ -71,6 +71,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material3.FilterChip
 import com.agrovision.agro.core.session.LayoutDensity
 import com.agrovision.agro.core.session.ThemeMode
+import com.agrovision.agro.ui.components.agroTr
 import com.agrovision.agro.ui.components.AgroCard
 import com.agrovision.agro.ui.components.AgroErrorBanner
 import com.agrovision.agro.ui.components.AgroHeroCard
@@ -157,8 +158,9 @@ fun ProfileScreen(
                         style = MaterialTheme.typography.titleSmall,
                         color = colors.textPrimary,
                     )
+                    val prefLang = state.session.preferredLanguage
                     TextButton(onClick = viewModel::replayFeatureTour) {
-                        Text("Replay Tour")
+                        Text(agroTr(prefLang, "Replay Tour", "गाइडेड टूर देखें", "ਗਾਈਡਡ ਟੂਰ ਵੇਖੋ"))
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -167,41 +169,52 @@ fun ProfileScreen(
                     onSelectLanguage = viewModel::selectLanguage,
                 )
                 Spacer(modifier = Modifier.height(14.dp))
+                val prefLang = state.session.preferredLanguage
                 Text(
-                    text = "Color Theme",
+                    text = agroTr(prefLang, "Color Theme", "रंग थीम", "ਰੰਗ ਥੀਮ"),
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.textPrimary,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ThemeMode.entries.forEach { mode ->
+                        val modeLabel = when (mode) {
+                            ThemeMode.LIGHT -> agroTr(prefLang, "Light", "लाइट", "ਲਾਈਟ")
+                            ThemeMode.DARK -> agroTr(prefLang, "Dark", "डार्क", "ਡਾਰਕ")
+                            ThemeMode.SYSTEM -> agroTr(prefLang, "System", "सिस्टम", "ਸਿਸਟਮ")
+                        }
                         FilterChip(
                             selected = state.session.themeMode == mode,
                             onClick = { viewModel.selectThemeMode(mode) },
-                            label = { Text(mode.label) },
+                            label = { Text(modeLabel) },
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Layout Density",
+                    text = agroTr(prefLang, "Layout Density", "डैशबोर्ड लेआउट", "ਡੈਸ਼ਬੋਰਡ ਦਿੱਖ"),
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.textPrimary,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LayoutDensity.entries.forEach { density ->
+                        val densLabel = when (density) {
+                            LayoutDensity.COMFORTABLE -> agroTr(prefLang, "Comfortable", "आरामदायक", "ਆਰਾਮਦਾਇਕ")
+                            LayoutDensity.COMPACT -> agroTr(prefLang, "Compact", "संकुचित", "ਸੰਖੇਪ")
+                        }
                         FilterChip(
                             selected = state.session.layoutDensity == density,
                             onClick = { viewModel.selectLayoutDensity(density) },
-                            label = { Text(density.label) },
+                            label = { Text(densLabel) },
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
                 AgroNotificationMatrixSection(
+                    langCode = prefLang,
                     matrix = state.notificationMatrix,
                     isSaving = state.isSavingNotifs,
                     onToggle = viewModel::updateNotificationChannel,
@@ -211,9 +224,10 @@ fun ProfileScreen(
 
         if (state.deletedFarms.isNotEmpty()) {
             item {
+                val prefLang = state.session.preferredLanguage
                 AgroCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "Recently Removed Parcels (30-Day Recovery)",
+                        text = agroTr(prefLang, "Recently Removed Parcels (30-Day Recovery)", "हाल ही में हटाए गए खेत (30-दिन रिकवरी)", "ਹਾਲ ਹੀ ਵਿੱਚ ਹਟਾਏ ਖੇਤ (30-ਦਿਨ ਰਿਕਵਰੀ)"),
                         style = MaterialTheme.typography.titleSmall,
                         color = colors.textPrimary,
                     )
@@ -228,7 +242,7 @@ fun ProfileScreen(
                                 Text(df.farmName, style = MaterialTheme.typography.bodyMedium)
                                 val ts = AgroTimeFormatter.formatUtcToLocal(df.deletedAt)
                                 Text(
-                                    text = "${df.currentCrop} • Removed $ts",
+                                    text = "${df.currentCrop} • ${agroTr(prefLang, "Removed", "हटाया गया", "ਹਟਾਇਆ ਗਿਆ")} $ts",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textMuted,
                                 )
@@ -238,7 +252,7 @@ fun ProfileScreen(
                                 onClick = { viewModel.restoreFarm(df.id) },
                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                             ) {
-                                Text("Restore")
+                                Text(agroTr(prefLang, "Restore", "वापस लाएं", "ਬਹਾਲ ਕਰੋ"))
                             }
                         }
                     }

@@ -192,7 +192,7 @@ async function main() {
       bodyBg: getComputedStyle(document.body).backgroundColor,
       cardBg: document.querySelector('.spotlight-card') ? getComputedStyle(document.querySelector('.spotlight-card')).backgroundColor : null,
     }));
-    if (darkColors.theme !== 'dark' || darkColors.bodyBg !== 'rgb(15, 20, 16)' || (darkColors.cardBg && darkColors.cardBg !== 'rgb(24, 32, 27)')) {
+    if (darkColors.theme !== 'dark' || darkColors.bodyBg !== 'rgb(12, 17, 14)' || (darkColors.cardBg && darkColors.cardBg !== 'rgb(21, 29, 23)')) {
       console.error('[FAIL] 1-click Header Dark Mode did not apply real dark surfaces:', darkColors);
       totalFailures++;
     } else {
@@ -202,7 +202,7 @@ async function main() {
     await headerThemeBtn.click();
     await page.waitForTimeout(200);
 
-    // Verify Guided Multilingual Visual + Voice Tour switches live background pages, shows spotlight & tap cue
+    // Verify Guided Multilingual Visual + Voice Tour switches live background pages, shows spotlight & tap cue, & executes Try action
     await page.locator('header').getByRole('button', { name: /Open onboarding tour & help/i }).click();
     const tourDialog = page.getByRole('dialog', { name: /Platform guided visual and voice tour/i });
     await tourDialog.waitFor({ state: 'visible', timeout: 5000 });
@@ -216,8 +216,8 @@ async function main() {
     } else {
       console.log('[PASS] Guided Tour displays Spotlight cutout, Tap Hand cue, and Voice controls.');
     }
-    // Step forward to Diagnosis Lab (step 5) and confirm background navigated to Diagnosis Lab
-    for (let s = 0; s < 4; s++) {
+    // Step forward to Diagnosis Lab (step 6) and confirm background navigated to Diagnosis Lab + interactive Try button works
+    for (let s = 0; s < 5; s++) {
       await tourDialog.getByRole('button', { name: /Next/i }).click();
       await page.waitForTimeout(180);
     }
@@ -229,10 +229,15 @@ async function main() {
     } else {
       console.log('[PASS] Tour automatically switched live background to Diagnosis Lab and spotlighted upload section.');
     }
+    const demoBtn = tourDialog.getByRole('button', { name: /Load Leaf Sample Now/i });
+    if (await demoBtn.isVisible()) {
+      await demoBtn.click();
+      console.log('[PASS] Guided Tour interactive demo action triggered on Diagnosis Lab.');
+    }
     // Switch tour language to Hindi inside Tour Coach Card, verify, then restore EN cleanly
     await tourDialog.getByRole('button', { name: 'हिं', exact: true }).click();
     await page.waitForTimeout(250);
-    const hindiTextVisible = await tourDialog.getByText(/विज़न AI फसल रोग पहचान लैब/i).isVisible();
+    const hindiTextVisible = await tourDialog.getByText(/अब हम निदान लैब पेज पर हैं/i).isVisible();
     if (!hindiTextVisible) {
       console.error('[FAIL] Tour multilingual switch to Hindi did not update step text.');
       totalFailures++;
@@ -244,11 +249,17 @@ async function main() {
     await tourDialog.getByRole('button', { name: /Skip tour/i }).click();
     await page.waitForTimeout(300);
 
-    // Navigate to Profile via dropdown -> verify Breadcrumbs, Theme Dark switch, Notification Matrix (security_alerts locked ON), Replay Tour
+    // Navigate to Profile via dropdown -> verify Breadcrumbs removed, Theme Dark switch, Notification Matrix (security_alerts locked ON)
     await page.locator('header').getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('button', { name: /Farm Profile & Telemetry/i }).click();
-    await page.waitForSelector('nav[aria-label="Breadcrumb"]', { timeout: 5000 });
-    console.log('[PASS] Breadcrumbs rendered cleanly on nested Profile page.');
+    await page.waitForSelector('[data-tour="profile-parcels"]', { timeout: 5000 });
+    const breadcrumbCount = await page.locator('nav[aria-label="Breadcrumb"]').count();
+    if (breadcrumbCount !== 0) {
+      console.error('[FAIL] Breadcrumb bar should be removed, found:', breadcrumbCount);
+      totalFailures++;
+    } else {
+      console.log('[PASS] Redundant Breadcrumb bar removed across pages.');
+    }
 
     const secSwitch = page.getByRole('switch', { name: /Account & Security Alerts via In-App/i });
     await secSwitch.waitFor({ state: 'visible', timeout: 10000 });
