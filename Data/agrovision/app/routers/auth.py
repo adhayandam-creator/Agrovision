@@ -11,17 +11,21 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 import httpx
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, update
 
 from app.config import FIREBASE_WEB_API_KEY, PREDICTIONS_DIR, UPLOADS_DIR
 from app.database import get_db
-from app.models.farmer import Farmer, Farm, PhoneOtpChallenge
+from app.models.farmer import Farmer, FarmerUnblockRequest, Farm, PhoneOtpChallenge
 from app.models.report import DiseaseReport, SMSNotification
 from app.schemas.farmer import FarmerOut
+from app.services.admin_security import build_fallback_reason_i18n
 from app.services.messaging_service import messaging_service
+
+APPEALS_DIR = PREDICTIONS_DIR / "private_appeals"
+APPEALS_DIR.mkdir(parents=True, exist_ok=True)
 
 logger = logging.getLogger("agrovision.auth")
 router = APIRouter(prefix="/api/auth", tags=["Farmer Authentication & Profile"])
@@ -123,12 +127,26 @@ def _as_utc(dt: Optional[datetime]) -> Optional[datetime]:
 
 def _raise_if_admin_locked(farmer: Optional[Farmer]) -> None:
     if farmer and bool(getattr(farmer, "admin_locked", False)):
+        raw_reason = getattr(farmer, "admin_lock_reason", None) or "Administrative security review"
+        reason_i18n = None
+        raw_i18n = getattr(farmer, "admin_lock_reason_i18n", None)
+        if raw_i18n:
+            try:
+                parsed = json.loads(raw_i18n)
+                if isinstance(parsed, dict) and parsed:
+                    reason_i18n = parsed
+            except Exception:
+                reason_i18n = None
+        if not reason_i18n:
+            reason_i18n = build_fallback_reason_i18n(raw_reason)
         raise HTTPException(
             status_code=423,
             detail={
                 "code": "ACCOUNT_LOCKED",
                 "message": "Your AGROVISION account has been locked by an administrator.",
-                "reason": getattr(farmer, "admin_lock_reason", None) or "Administrative security review",
+                "reason": raw_reason,
+                "reason_i18n": reason_i18n,
+                "farmer_id": farmer.id,
                 "farmer_name": farmer.name,
                 "phone": farmer.phone,
             },
@@ -827,6 +845,19 @@ async def permanently_delete_farmer(db: AsyncSession, farmer_id: str) -> dict:
     await db.execute(delete(NotificationLog).where(NotificationLog.farmer_id == farmer_id))
     await db.execute(delete(NotificationChannelConfig).where(NotificationChannelConfig.farmer_id == farmer_id))
 
+    appeal_rows = (
+        await db.execute(select(FarmerUnblockRequest).where(FarmerUnblockRequest.farmer_id == farmer_id))
+    ).scalars().all()
+    for ap in appeal_rows:
+        if ap.audio_filename:
+            ap_file = APPEALS_DIR / Path(ap.audio_filename).name
+            try:
+                if ap_file.exists():
+                    os.remove(ap_file)
+            except Exception:
+                pass
+    await db.execute(delete(FarmerUnblockRequest).where(FarmerUnblockRequest.farmer_id == farmer_id))
+
     await db.delete(farmer)
     await db.commit()
 
@@ -853,3 +884,92 @@ async def delete_farmer_account(
             detail="You are not authorized to delete another farmer's account.",
         )
     return await permanently_delete_farmer(db, farmer_id)
+
+
+@router.post("/unlock-request")
+async def submit_unlock_voice_request(
+    voice_note: UploadFile = File(...),
+    phone: Optional[str] = Form(None),
+    farmer_id: Optional[str] = Form(None),
+    language: str = Form("en"),
+    note: Optional[str] = Form(None),
+    duration_sec: Optional[int] = Form(None),
+    db: AsyncSession = Depends(get_db),
+):
+    """Allows a locked farmer to send a voice-note appeal requesting an admin account unlock."""
+    farmer = None
+    if farmer_id and farmer_id.strip():
+        farmer = (await db.execute(select(Farmer).where(Farmer.id == farmer_id.strip()))).scalar_one_or_none()
+    if not farmer and phone and phone.strip():
+        cleaned = clean_phone_number(phone.strip())
+        farmer = (await db.execute(select(Farmer).where(Farmer.phone == cleaned))).scalar_one_or_none()
+
+    if not farmer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Locked farmer account not found.")
+
+    now_utc = datetime.now(timezone.utc)
+    locked_until = _as_utc(farmer.locked_until)
+    is_locked = bool(getattr(farmer, "admin_locked", False) or (locked_until and locked_until > now_utc))
+    if not is_locked:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This account is not currently locked.")
+
+    raw_bytes = await voice_note.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Voice note audio file is empty.")
+    if len(raw_bytes) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Voice note must be 5 MB or smaller.")
+
+    orig_ext = Path(voice_note.filename or "appeal.webm").suffix.lower()
+    allowed_exts = {".webm", ".ogg", ".mp3", ".wav", ".m4a", ".mp4", ".aac"}
+    ext = orig_ext if orig_ext in allowed_exts else ".webm"
+    mime = (voice_note.content_type or "audio/webm").split(";")[0].strip().lower()
+    if not (mime.startswith("audio/") or mime == "video/webm" or mime == "application/octet-stream"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported audio format.")
+
+    req_id = secrets.token_hex(12)
+    safe_filename = f"appeal_{req_id}{ext}"
+    (APPEALS_DIR / safe_filename).write_bytes(raw_bytes)
+
+    appeal = FarmerUnblockRequest(
+        id=req_id,
+        farmer_id=farmer.id,
+        farmer_name=farmer.name or "Farmer",
+        phone=farmer.phone,
+        language=(language or "en")[:12],
+        note=(note or "").strip()[:500] or None,
+        audio_filename=safe_filename,
+        audio_mime=mime if mime.startswith("audio/") or mime == "video/webm" else "audio/webm",
+        duration_sec=max(1, min(300, int(duration_sec))) if duration_sec else None,
+        status="PENDING",
+    )
+    db.add(appeal)
+    await db.commit()
+    await db.refresh(appeal)
+
+    if os.getenv("AGROVISION_DRY_RUN_NOTIFS") != "1":
+        try:
+            from app.services.admin_security import load_vault_config
+            vcfg = load_vault_config() or {}
+            admin_phone = vcfg.get("admin_phone")
+            if admin_phone:
+                mcfg = await messaging_service.get_or_create_config(db, "admin_security")
+                await messaging_service.dispatch_whatsapp(
+                    db=db,
+                    phone_number=admin_phone,
+                    message_text=(
+                        f"AGROVISION Unblock Appeal: {farmer.name} (+91 {farmer.phone or 'N/A'}) "
+                        f"submitted a voice note requesting unlock. Review inside Admin Vault."
+                    ),
+                    config=mcfg,
+                    farmer_id="admin_security",
+                    live=True,
+                )
+        except Exception as exc:
+            logger.warning(f"Admin unblock appeal WhatsApp notice skipped: {exc}")
+
+    return {
+        "submitted": True,
+        "request_id": req_id,
+        "status": "PENDING",
+        "message": "Your voice note unblock request has been sent to the administrator.",
+    }

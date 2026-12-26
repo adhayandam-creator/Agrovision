@@ -1,33 +1,38 @@
 import hashlib
 import hmac
+import json
 import logging
 import os
 import secrets
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.config import DEFAULT_RECIPIENT_PHONE
+from app.config import DEFAULT_RECIPIENT_PHONE, PREDICTIONS_DIR
 from app.database import get_db
-from app.models.farmer import AdminAuditLog, AdminMfaChallenge, Farm, Farmer
+from app.models.farmer import AdminAuditLog, AdminMfaChallenge, Farmer, FarmerUnblockRequest, Farm
 from app.models.notification import NotificationLog
 from app.models.report import DiseaseReport
-from app.routers.auth import permanently_delete_farmer
+from app.routers.auth import APPEALS_DIR, permanently_delete_farmer
 from app.services.admin_security import (
     _ADMIN_SESSION_TTL_SECONDS,
     _STAGE_TOKEN_TTL_SECONDS,
+    build_fallback_reason_i18n,
     issue_admin_token,
     log_admin_event,
     record_failed_attempt_and_maybe_alert,
     require_admin_session,
     require_vault_gate,
     save_vault_config,
+    translate_lock_reason_multilingual,
     verify_admin_google_token,
     verify_admin_token,
     verify_vault_secret,
@@ -357,6 +362,9 @@ async def admin_overview(
             )
         )
     ).scalar_one()
+    pending_appeals = (
+        await db.execute(select(func.count(FarmerUnblockRequest.id)).where(FarmerUnblockRequest.status == "PENDING"))
+    ).scalar_one()
 
     hourly_status = messaging_service.get_hourly_digest_status()
     bridge_status = await messaging_service.get_wa_bridge_status()
@@ -367,6 +375,7 @@ async def admin_overview(
             "reports": reports_cnt,
             "notification_logs": notif_cnt,
             "locked_farmers": locked_farmers,
+            "pending_unblock_requests": pending_appeals,
             "audit_events": audit_cnt,
         },
         "ai_model": {
@@ -403,6 +412,14 @@ async def admin_list_farmers(
         pin_locked = bool(locked_until and locked_until > now_utc)
         admin_locked = bool(getattr(f, "admin_locked", False))
         is_locked = bool(admin_locked or pin_locked)
+        reason_i18n = None
+        if getattr(f, "admin_lock_reason_i18n", None):
+            try:
+                reason_i18n = json.loads(f.admin_lock_reason_i18n)
+            except Exception:
+                reason_i18n = None
+        if admin_locked and not reason_i18n and getattr(f, "admin_lock_reason", None):
+            reason_i18n = build_fallback_reason_i18n(f.admin_lock_reason)
         items.append({
             "id": f.id,
             "name": f.name,
@@ -415,6 +432,7 @@ async def admin_list_farmers(
             "admin_locked": admin_locked,
             "pin_locked": pin_locked,
             "admin_lock_reason": getattr(f, "admin_lock_reason", None),
+            "admin_lock_reason_i18n": reason_i18n,
             "is_locked": is_locked,
             "farms_count": len(f.farms or []),
             "farms_preview": [
@@ -442,8 +460,10 @@ async def admin_lock_farmer(
     if not farmer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farmer not found.")
     reason = ((req.reason if req else None) or "Locked by system administrator").strip()[:256]
+    reason_i18n = await translate_lock_reason_multilingual(reason)
     farmer.admin_locked = True
     farmer.admin_lock_reason = reason
+    farmer.admin_lock_reason_i18n = json.dumps(reason_i18n, ensure_ascii=False)
     await db.commit()
     await log_admin_event(
         db,
@@ -453,7 +473,7 @@ async def admin_lock_farmer(
         detail=f"Locked farmer {farmer.name} ({farmer.id}): {reason}",
         ip_address=session.get("ip"),
     )
-    return {"locked": True, "farmer_id": farmer_id, "reason": reason}
+    return {"locked": True, "farmer_id": farmer_id, "reason": reason, "reason_i18n": reason_i18n}
 
 
 @router.post("/farmers/{farmer_id}/unlock")
@@ -467,8 +487,21 @@ async def admin_unlock_farmer(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farmer not found.")
     farmer.admin_locked = False
     farmer.admin_lock_reason = None
+    farmer.admin_lock_reason_i18n = None
     farmer.failed_login_attempts = 0
     farmer.locked_until = None
+    pending_rows = (
+        await db.execute(
+            select(FarmerUnblockRequest).where(
+                FarmerUnblockRequest.farmer_id == farmer_id,
+                FarmerUnblockRequest.status == "PENDING",
+            )
+        )
+    ).scalars().all()
+    now_utc = datetime.now(timezone.utc)
+    for pr in pending_rows:
+        pr.status = "APPROVED"
+        pr.reviewed_at = now_utc
     await db.commit()
     await log_admin_event(
         db,
@@ -586,3 +619,108 @@ async def admin_audit_logs(
             for r in rows
         ]
     }
+
+
+class ResolveAppealRequest(BaseModel):
+    action: str = Field(..., description="approve | dismiss")
+    admin_note: Optional[str] = Field(None, max_length=256)
+
+
+@router.get("/unblock-requests")
+async def admin_list_unblock_requests(
+    limit: int = Query(50, ge=1, le=150),
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    rows = (
+        await db.execute(select(FarmerUnblockRequest).order_by(FarmerUnblockRequest.created_at.desc()).limit(limit))
+    ).scalars().all()
+    return {
+        "requests": [
+            {
+                "id": r.id,
+                "farmer_id": r.farmer_id,
+                "farmer_name": r.farmer_name,
+                "phone": r.phone,
+                "language": r.language,
+                "note": r.note,
+                "duration_sec": r.duration_sec,
+                "status": r.status,
+                "admin_note": r.admin_note,
+                "has_audio": bool(r.audio_filename and (APPEALS_DIR / Path(r.audio_filename).name).exists()),
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "reviewed_at": r.reviewed_at.isoformat() if r.reviewed_at else None,
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.get("/unblock-requests/{req_id}/audio")
+async def admin_stream_unblock_audio(
+    req_id: str,
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    row = (await db.execute(select(FarmerUnblockRequest).where(FarmerUnblockRequest.id == req_id))).scalar_one_or_none()
+    if not row or not row.audio_filename:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Audio appeal not found.")
+    audio_path = APPEALS_DIR / Path(row.audio_filename).name
+    if not audio_path.exists():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Audio file missing.")
+    return FileResponse(str(audio_path), media_type=row.audio_mime or "audio/webm", filename=audio_path.name)
+
+
+@router.post("/unblock-requests/{req_id}/resolve")
+async def admin_resolve_unblock_request(
+    req_id: str,
+    body: ResolveAppealRequest,
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    row = (await db.execute(select(FarmerUnblockRequest).where(FarmerUnblockRequest.id == req_id))).scalar_one_or_none()
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Appeal not found.")
+
+    action = (body.action or "").strip().lower()
+    if action not in {"approve", "dismiss"}:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Action must be 'approve' or 'dismiss'.")
+
+    row.status = "APPROVED" if action == "approve" else "DISMISSED"
+    row.admin_note = (body.admin_note or "").strip()[:256] or None
+    row.reviewed_at = datetime.now(timezone.utc)
+
+    if action == "approve":
+        farmer = (await db.execute(select(Farmer).where(Farmer.id == row.farmer_id))).scalar_one_or_none()
+        if farmer:
+            farmer.admin_locked = False
+            farmer.admin_lock_reason = None
+            farmer.admin_lock_reason_i18n = None
+            farmer.failed_login_attempts = 0
+            farmer.locked_until = None
+            if os.getenv("AGROVISION_DRY_RUN_NOTIFS") != "1" and farmer.phone:
+                try:
+                    mcfg = await messaging_service.get_or_create_config(db, farmer.id)
+                    await messaging_service.dispatch_whatsapp(
+                        db=db,
+                        phone_number=farmer.phone,
+                        message_text=(
+                            f"AGROVISION: Good news {farmer.name}! Your voice appeal was approved and your account is now unlocked. You can sign in again."
+                        ),
+                        config=mcfg,
+                        farmer_id=farmer.id,
+                        live=True,
+                    )
+                except Exception:
+                    pass
+
+    await db.commit()
+    await log_admin_event(
+        db,
+        event_type=f"unblock_request_{action}",
+        actor_label=session["claims"].get("sub", "admin"),
+        success=True,
+        detail=f"{action.upper()} unblock request {req_id} for farmer {row.farmer_name} ({row.phone}).",
+        ip_address=session.get("ip"),
+    )
+    return {"resolved": True, "request_id": req_id, "status": row.status}

@@ -203,17 +203,24 @@ def test_admin_vault_stealth_and_mfa_isolation():
                     json={"reason": "Suspected credential sharing"},
                 )
                 assert lock_res.status_code == 200 and lock_res.json()["locked"] is True
+                i18n_lock = lock_res.json().get("reason_i18n") or {}
+                assert i18n_lock.get("en") == "Suspected credential sharing"
+                assert i18n_lock.get("hi") and i18n_lock.get("pa")
 
                 fm_after = client.get("/api/_vault_9k4m/farmers", headers=hdrs).json()["farmers"]
                 locked_row = next(x for x in fm_after if x["id"] == test_fid)
                 assert locked_row["admin_locked"] is True
                 assert locked_row["admin_lock_reason"] == "Suspected credential sharing"
+                assert locked_row["admin_lock_reason_i18n"]["hi"] == i18n_lock["hi"]
 
-                # Farmer login, OTP, and /me MUST all fail with 423 ACCOUNT_LOCKED
+                # Farmer login, OTP, and /me MUST all fail with 423 ACCOUNT_LOCKED + multilingual reason_i18n
                 locked_login = client.post("/api/auth/login", json={"phone": temp_phone, "pin": "9876"})
                 assert locked_login.status_code == 423
-                assert locked_login.json()["detail"]["code"] == "ACCOUNT_LOCKED"
-                assert locked_login.json()["detail"]["reason"] == "Suspected credential sharing"
+                login_detail = locked_login.json()["detail"]
+                assert login_detail["code"] == "ACCOUNT_LOCKED"
+                assert login_detail["reason"] == "Suspected credential sharing"
+                assert login_detail["reason_i18n"]["hi"] == i18n_lock["hi"]
+                assert login_detail["reason_i18n"]["pa"] == i18n_lock["pa"]
 
                 locked_otp = client.post("/api/auth/phone/send-otp", json={"phone": temp_phone, "purpose": "login"})
                 assert locked_otp.status_code == 423
@@ -221,10 +228,46 @@ def test_admin_vault_stealth_and_mfa_isolation():
                 locked_me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {test_ftoken}"})
                 assert locked_me.status_code == 423
 
-                # Admin unlocks farmer -> login & /me work again, then delete test farmer via admin
-                unlk_res = client.post(f"/api/_vault_9k4m/farmers/{test_fid}/unlock", headers=hdrs)
-                assert unlk_res.status_code == 200 and unlk_res.json()["unlocked"] is True
+                # 7c. Locked farmer submits a voice note unblock appeal
+                appeal_res = client.post(
+                    "/api/auth/unlock-request",
+                    data={"phone": temp_phone, "farmer_id": test_fid, "language": "pa", "note": "Please unblock my farm account"},
+                    files={"voice_note": ("appeal.webm", b"WEBM_MOCK_AUDIO_BYTES_123456", "audio/webm")},
+                )
+                assert appeal_res.status_code == 200, appeal_res.text
+                appeal_id = appeal_res.json()["request_id"]
+
+                # Unauthenticated / farmer cannot stream private voice appeal audio (404)
+                assert client.get(f"/api/_vault_9k4m/unblock-requests/{appeal_id}/audio").status_code == 404
+                assert (
+                    client.get(
+                        f"/api/_vault_9k4m/unblock-requests/{appeal_id}/audio",
+                        headers={"Authorization": f"Bearer {test_ftoken}"},
+                    ).status_code
+                    == 404
+                )
+
+                # Admin views appeals list, streams audio, and approves -> automatically unlocks farmer
+                appeals_list = client.get("/api/_vault_9k4m/unblock-requests", headers=hdrs).json()["requests"]
+                assert any(a["id"] == appeal_id and a["status"] == "PENDING" and a["has_audio"] for a in appeals_list)
+                audio_stream = client.get(f"/api/_vault_9k4m/unblock-requests/{appeal_id}/audio", headers=hdrs)
+                assert audio_stream.status_code == 200 and audio_stream.content == b"WEBM_MOCK_AUDIO_BYTES_123456"
+
+                approve_res = client.post(
+                    f"/api/_vault_9k4m/unblock-requests/{appeal_id}/resolve",
+                    headers=hdrs,
+                    json={"action": "approve"},
+                )
+                assert approve_res.status_code == 200 and approve_res.json()["status"] == "APPROVED"
+
+                # Farmer login works again after appeal approval; non-locked farmer cannot submit appeal (400)
                 assert client.post("/api/auth/login", json={"phone": temp_phone, "pin": "9876"}).status_code == 200
+                non_locked_appeal = client.post(
+                    "/api/auth/unlock-request",
+                    data={"phone": temp_phone},
+                    files={"voice_note": ("appeal.webm", b"AUDIO", "audio/webm")},
+                )
+                assert non_locked_appeal.status_code == 400
                 assert client.delete(f"/api/_vault_9k4m/farmers/{test_fid}", headers=hdrs).status_code == 200
 
                 # 8. Logout revokes session JTI immediately

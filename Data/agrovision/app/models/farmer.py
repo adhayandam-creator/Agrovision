@@ -22,6 +22,7 @@ class Farmer(Base):
     locked_until = Column(DateTime, nullable=True)
     admin_locked = Column(Boolean, default=False)
     admin_lock_reason = Column(String(256), nullable=True)
+    admin_lock_reason_i18n = Column(String, nullable=True)
     preferred_language = Column(String(20), default="en")
     onboarded = Column(Boolean, default=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
@@ -87,3 +88,21 @@ class AdminAuditLog(Base):
     success = Column(Boolean, default=False)
     detail = Column(String(512), nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+
+
+class FarmerUnblockRequest(Base):
+    __tablename__ = "farmer_unblock_requests"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    farmer_id = Column(String, ForeignKey("farmers.id"), nullable=False, index=True)
+    farmer_name = Column(String(100), nullable=False, default="Farmer")
+    phone = Column(String(20), nullable=True, index=True)
+    language = Column(String(20), default="en")
+    note = Column(String(500), nullable=True)
+    audio_filename = Column(String(255), nullable=False)
+    audio_mime = Column(String(64), default="audio/webm")
+    duration_sec = Column(Integer, nullable=True)
+    status = Column(String(24), default="PENDING", index=True)
+    admin_note = Column(String(256), nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+    reviewed_at = Column(DateTime, nullable=True)

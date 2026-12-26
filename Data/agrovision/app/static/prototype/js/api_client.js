@@ -193,6 +193,25 @@ window.AgriAPI = {
     return await res.json().catch(() => ({ deleted: true, farmer_id: farmerId }));
   },
 
+  async submitUnlockRequest({ farmerId, phone, language = "en", note = "", durationSec = null, audioBlob, filename = "appeal.webm" }) {
+    const fd = new FormData();
+    if (farmerId) fd.append("farmer_id", farmerId);
+    if (phone) fd.append("phone", phone);
+    fd.append("language", language || "en");
+    if (note && note.trim()) fd.append("note", note.trim());
+    if (durationSec != null) fd.append("duration_sec", String(durationSec));
+    fd.append("voice_note", audioBlob, filename);
+
+    const res = await fetch(`${this.baseUrl}/api/auth/unlock-request`, {
+      method: "POST",
+      body: fd,
+    });
+    if (!res.ok) {
+      throw await this._parseAuthError(res, "Unable to send voice unblock request.");
+    }
+    return await res.json();
+  },
+
   // 2. Farms
   async getFarms(farmerId = null) {
     try {

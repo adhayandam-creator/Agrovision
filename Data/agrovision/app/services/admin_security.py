@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -372,3 +373,131 @@ async def verify_admin_google_token(id_token: str, cfg: Dict[str, Any]) -> Dict[
             detail="This Google account is not authorized for AGROVISION Admin access.",
         )
     return {"email": email, "uid": u.get("localId"), "name": u.get("displayName") or email}
+
+
+# =========================================================================
+# MULTILINGUAL ADMIN BLOCK REASON TRANSLATOR (EN / HI / PA)
+# =========================================================================
+
+_LOCK_REASON_PRESETS: Dict[str, Dict[str, str]] = {
+    "locked by system administrator": {
+        "en": "Locked by system administrator",
+        "hi": "सिस्टम प्रशासक द्वारा खाता लॉक किया गया",
+        "pa": "ਸਿਸਟਮ ਪ੍ਰਸ਼ਾਸਕ ਵੱਲੋਂ ਖਾਤਾ ਲੌਕ ਕੀਤਾ ਗਿਆ",
+    },
+    "administrative security review": {
+        "en": "Administrative security review",
+        "hi": "प्रशासनिक सुरक्षा समीक्षा के कारण निलंबित",
+        "pa": "ਪ੍ਰਸ਼ਾਸਕੀ ਸੁਰੱਖਿਆ ਸਮੀਖਿਆ ਕਾਰਨ ਰੋਕਿਆ ਗਿਆ",
+    },
+    "suspicious activity detected": {
+        "en": "Suspicious activity detected",
+        "hi": "खाते में संदिग्ध गतिविधि का पता चला",
+        "pa": "ਖਾਤੇ ਵਿੱਚ ਸ਼ੱਕੀ ਗਤੀਵਿਧੀ ਦਾ ਪਤਾ ਲੱਗਿਆ",
+    },
+    "suspicious activity detected by admin review": {
+        "en": "Suspicious activity detected by admin review",
+        "hi": "प्रशासनिक समीक्षा में संदिग्ध गतिविधि पाई गई",
+        "pa": "ਪ੍ਰਸ਼ਾਸਕੀ ਸਮੀਖਿਆ ਵਿੱਚ ਸ਼ੱਕੀ ਗਤੀਵਿਧੀ ਪਾਈ ਗਈ",
+    },
+    "suspected credential sharing": {
+        "en": "Suspected credential sharing",
+        "hi": "लॉगिन विवरण साझा करने का संदेह",
+        "pa": "ਲੌਗਇਨ ਵੇਰਵੇ ਸਾਂਝੇ ਕਰਨ ਦਾ ਸ਼ੱਕ",
+    },
+    "repeated invalid login attempts": {
+        "en": "Repeated invalid login attempts",
+        "hi": "बार-बार गलत लॉगिन प्रयास",
+        "pa": "ਵਾਰ-ਵਾਰ ਗਲਤ ਲੌਗਇਨ ਕੋਸ਼ਿਸ਼ਾਂ",
+    },
+    "unverified mobile number": {
+        "en": "Unverified mobile number",
+        "hi": "असत्यापित मोबाइल नंबर",
+        "pa": "ਅਣ-ਪ੍ਰਮਾਣਿਤ ਮੋਬਾਈਲ ਨੰਬਰ",
+    },
+    "document verification required": {
+        "en": "Document verification required",
+        "hi": "दस्तावेज़ सत्यापन आवश्यक है",
+        "pa": "ਦਸਤਾਵੇਜ਼ ਤਸਦੀਕ ਲੋੜੀਂਦੀ ਹੈ",
+    },
+    "temporary account hold": {
+        "en": "Temporary account hold",
+        "hi": "खाता अस्थायी रूप से रोका गया है",
+        "pa": "ਖਾਤਾ ਅਸਥਾਈ ਤੌਰ 'ਤੇ ਰੋਕਿਆ ਗਿਆ ਹੈ",
+    },
+}
+
+_REASON_TRANSLATION_CACHE: Dict[str, Dict[str, str]] = {}
+
+
+def _detect_reason_lang(text: str) -> str:
+    if any("\u0900" <= ch <= "\u097F" for ch in text):
+        return "hi"
+    if any("\u0A00" <= ch <= "\u0A7F" for ch in text):
+        return "pa"
+    return "en"
+
+
+def build_fallback_reason_i18n(reason_text: str) -> Dict[str, str]:
+    clean = (reason_text or "").strip() or "Locked by system administrator"
+    key = clean.lower().rstrip(".")
+    if key in _LOCK_REASON_PRESETS:
+        return dict(_LOCK_REASON_PRESETS[key])
+    src = _detect_reason_lang(clean)
+    return {
+        "en": clean if src == "en" else f"{clean} (Locked by Administrator)",
+        "hi": clean if src == "hi" else f"प्रशासक द्वारा ब्लॉक कारण: {clean}",
+        "pa": clean if src == "pa" else f"ਪ੍ਰਸ਼ਾਸਕ ਵੱਲੋਂ ਬਲੌਕ ਕਾਰਨ: {clean}",
+    }
+
+
+async def _mymemory_translate(client: httpx.AsyncClient, text: str, src: str, dst: str) -> Optional[str]:
+    if src == dst:
+        return text
+    try:
+        resp = await client.get(
+            "https://api.mymemory.translated.net/get",
+            params={"q": text, "langpair": f"{src}|{dst}"},
+        )
+        if resp.status_code == 200:
+            tr = (resp.json().get("responseData") or {}).get("translatedText")
+            if tr and isinstance(tr, str) and not tr.upper().startswith("MYMEMORY WARNING"):
+                return tr.strip()
+    except Exception as exc:
+        logger.debug(f"Lock reason translation ({src}->{dst}) skipped: {exc}")
+    return None
+
+
+async def translate_lock_reason_multilingual(reason_text: str) -> Dict[str, str]:
+    """Converts any admin lock reason into English, Hindi, and Punjabi."""
+    clean = (reason_text or "").strip()[:256] or "Locked by system administrator"
+    norm_key = clean.lower().rstrip(".")
+    if norm_key in _LOCK_REASON_PRESETS:
+        return dict(_LOCK_REASON_PRESETS[norm_key])
+    if clean in _REASON_TRANSLATION_CACHE:
+        return dict(_REASON_TRANSLATION_CACHE[clean])
+
+    fallback = build_fallback_reason_i18n(clean)
+    if os.getenv("AGROVISION_DRY_RUN_NOTIFS") == "1":
+        return fallback
+
+    src = _detect_reason_lang(clean)
+    out = dict(fallback)
+    out[src] = clean
+    targets = [lng for lng in ("en", "hi", "pa") if lng != src]
+    try:
+        async with httpx.AsyncClient(timeout=4.5) as client:
+            results = await asyncio.gather(
+                *[_mymemory_translate(client, clean, src, dst) for dst in targets],
+                return_exceptions=True,
+            )
+        for dst, res in zip(targets, results):
+            if isinstance(res, str) and res:
+                out[dst] = res
+    except Exception as exc:
+        logger.debug(f"Multilingual translation fallback used: {exc}")
+
+    if len(_REASON_TRANSLATION_CACHE) > 200:
+        _REASON_TRANSLATION_CACHE.clear()
+    _REASON_TRANSLATION_CACHE[clean] = dict(out)
+    return out

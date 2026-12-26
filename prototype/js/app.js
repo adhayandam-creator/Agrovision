@@ -7701,7 +7701,7 @@ function ProfileView({
 
 // =========================================================================
 // =========================================================================
-// 11. ACCOUNT LOCKED SCREEN (Admin Suspension / Security Lockout)
+// 11. ACCOUNT LOCKED SCREEN (Multilingual Reason + Voice Note Unblock Appeal)
 // =========================================================================
 function LockedAccountView({
   lockInfo,
@@ -7711,30 +7711,166 @@ function LockedAccountView({
 }) {
   const maskedPhone = lockInfo?.phone ? `+91 ******${String(lockInfo.phone).slice(-4)}` : null;
   const farmerName = lockInfo?.farmer_name || null;
-  const reason = lockInfo?.reason || "Administrative security review";
+  const localizedReason = lockInfo?.reason_i18n && lockInfo.reason_i18n[lang] || lockInfo?.reason || (lang === "hi" ? "प्रशासनिक सुरक्षा समीक्षा के कारण निलंबित" : lang === "pa" ? "ਪ੍ਰਸ਼ਾਸਕੀ ਸੁਰੱਖਿਆ ਸਮੀਖਿਆ ਕਾਰਨ ਰੋਕਿਆ ਗਿਆ" : "Administrative security review");
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [audioBlob, setAudioBlob] = useState(null);
+  const [audioPreviewUrl, setAudioPreviewUrl] = useState("");
+  const [appealNote, setAppealNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [appealErr, setAppealErr] = useState("");
+  const [appealSubmitted, setAppealSubmitted] = useState(null);
+  const recorderRef = useRef(null);
+  const streamRef = useRef(null);
+  const chunksRef = useRef([]);
+  const timerRef = useRef(null);
+  const filePickRef = useRef(null);
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (streamRef.current) streamRef.current.getTracks().forEach(tr => tr.stop());
+      if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
+    };
+  }, [audioPreviewUrl]);
+  const startRecording = async () => {
+    setAppealErr("");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setAppealErr(lang === "hi" ? "माइक्रोफ़ोन उपलब्ध नहीं है — कृपया ऑडियो फ़ाइल चुनें।" : lang === "pa" ? "ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਉਪਲਬਧ ਨਹੀਂ ਹੈ — ਕਿਰਪਾ ਕਰਕੇ ਆਡੀਓ ਫ਼ਾਈਲ ਚੁਣੋ।" : "Microphone recording unavailable in this browser — please upload an audio clip below.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true
+      });
+      streamRef.current = stream;
+      chunksRef.current = [];
+      const rec = new MediaRecorder(stream);
+      recorderRef.current = rec;
+      rec.ondataavailable = evt => {
+        if (evt.data && evt.data.size > 0) chunksRef.current.push(evt.data);
+      };
+      rec.onstop = () => {
+        const mime = rec.mimeType || "audio/webm";
+        const blob = new Blob(chunksRef.current, {
+          type: mime
+        });
+        if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
+        setAudioBlob(blob);
+        setAudioPreviewUrl(URL.createObjectURL(blob));
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach(tr => tr.stop());
+          streamRef.current = null;
+        }
+      };
+      rec.start();
+      setRecording(true);
+      setRecordSeconds(0);
+      timerRef.current = setInterval(() => {
+        setRecordSeconds(s => s + 1);
+      }, 1000);
+    } catch (err) {
+      setAppealErr(lang === "hi" ? "माइक्रोफ़ोन अनुमति अस्वीकृत हुई — आप नीचे से ऑडियो फ़ाइल अपलोड कर सकते हैं।" : lang === "pa" ? "ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਇਜਾਜ਼ਤ ਨਹੀਂ ਮਿਲੀ — ਤੁਸੀਂ ਹੇਠਾਂ ਤੋਂ ਆਡੀਓ ਫ਼ਾਈਲ ਅਪਲੋਡ ਕਰ ਸਕਦੇ ਹੋ।" : "Microphone access denied — you can upload a short voice recording file below instead.");
+    }
+  };
+  const stopRecording = () => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      recorderRef.current.stop();
+    }
+    setRecording(false);
+  };
+  const clearRecordedAudio = () => {
+    if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
+    setAudioBlob(null);
+    setAudioPreviewUrl("");
+    setRecordSeconds(0);
+  };
+  const handleSubmitAppeal = async e => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!audioBlob) return;
+    setAppealErr("");
+    setSubmitting(true);
+    try {
+      const res = await window.AgriAPI.submitUnlockRequest({
+        farmerId: lockInfo?.farmer_id || null,
+        phone: lockInfo?.phone || null,
+        language: lang || "en",
+        note: appealNote,
+        durationSec: recordSeconds || null,
+        audioBlob,
+        filename: audioBlob.name || `appeal_${Date.now()}.webm`
+      });
+      setAppealSubmitted(res);
+    } catch (err) {
+      setAppealErr(err?.message || "Unable to submit voice appeal.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+  const fmtTimer = sec => {
+    const m = String(Math.floor(sec / 60)).padStart(2, "0");
+    const s = String(sec % 60).padStart(2, "0");
+    return `${m}:${s}`;
+  };
   const copy = lang === "hi" ? {
     title: "खाता अस्थायी रूप से लॉक किया गया है",
     subtitle: "प्रशासक द्वारा इस AGROVISION खाते तक पहुँच निलंबित कर दी गई है।",
-    reasonLabel: "लॉक करने का कारण",
-    detail: "जब तक सिस्टम प्रशासक आपका खाता अनलॉक नहीं कर देते, तब तक लॉगिन, OTP और खेत की जानकारी उपलब्ध नहीं होगी।",
+    reasonLabel: "ब्लॉक / लॉक करने का कारण",
+    listenBtn: "कारण सुनें",
+    appealTitle: "वॉइस नोट द्वारा अनलॉक अनुरोध भेजें",
+    appealSub: "बोलकर अपना स्पष्टीकरण रिकॉर्ड करें — प्रशासक सुनकर आपका खाता अनलॉक करेंगे।",
+    recStart: "वॉइस नोट रिकॉर्ड करें",
+    recStop: "रिकॉर्डिंग रोकें",
+    recRedo: "दोबारा रिकॉर्ड करें",
+    uploadAlt: "या ऑडियो फ़ाइल चुनें",
+    notePh: "वैकल्पिक छोटा संदेश (यदि आवश्यक हो)...",
+    sendBtn: "अनलॉक अनुरोध भेजें",
+    sendingBtn: "भेजा जा रहा है...",
+    sentTitle: "वॉइस अनुरोध प्रशासक को भेजा गया!",
+    sentDesc: "समीक्षा पूरी होने पर आपका खाता अनलॉक कर दिया जाएगा।",
     backBtn: "साइन इन स्क्रीन पर लौटें"
   } : lang === "pa" ? {
     title: "ਖਾਤਾ ਅਸਥਾਈ ਤੌਰ 'ਤੇ ਲੌਕ ਕੀਤਾ ਗਿਆ ਹੈ",
     subtitle: "ਪ੍ਰਸ਼ਾਸਕ ਵੱਲੋਂ ਇਸ AGROVISION ਖਾਤੇ ਦੀ ਪਹੁੰਚ ਰੋਕ ਦਿੱਤੀ ਗਈ ਹੈ।",
-    reasonLabel: "ਲੌਕ ਕਰਨ ਦਾ ਕਾਰਨ",
-    detail: "ਜਦੋਂ ਤੱਕ ਸਿਸਟਮ ਪ੍ਰਸ਼ਾਸਕ ਤੁਹਾਡੇ ਖਾਤੇ ਨੂੰ ਅਨਲੌਕ ਨਹੀਂ ਕਰਦੇ, ਲੌਗਇਨ, OTP ਅਤੇ ਖੇਤ ਡੇਟਾ ਉਪਲਬਧ ਨਹੀਂ ਹੋਵੇਗਾ।",
+    reasonLabel: "ਬਲੌਕ / ਲੌਕ ਕਰਨ ਦਾ ਕਾਰਨ",
+    listenBtn: "ਕਾਰਨ ਸੁਣੋ",
+    appealTitle: "ਵੌਇਸ ਨੋਟ ਰਾਹੀਂ ਅਨਲੌਕ ਬੇਨਤੀ ਭੇਜੋ",
+    appealSub: "ਬੋਲ ਕੇ ਆਪਣਾ ਸਪਸ਼ਟੀਕਰਨ ਰਿਕਾਰਡ ਕਰੋ — ਪ੍ਰਸ਼ਾਸਕ ਸੁਣ ਕੇ ਤੁਹਾਡਾ ਖਾਤਾ ਅਨਲੌਕ ਕਰਨਗੇ।",
+    recStart: "ਵੌਇਸ ਨੋਟ ਰਿਕਾਰਡ ਕਰੋ",
+    recStop: "ਰਿਕਾਰਡਿੰਗ ਰੋਕੋ",
+    recRedo: "ਦੁਬਾਰਾ ਰਿਕਾਰਡ ਕਰੋ",
+    uploadAlt: "ਜਾਂ ਆਡੀਓ ਫ਼ਾਈਲ ਚੁਣੋ",
+    notePh: "ਵਿਕਲਪਿਕ ਛੋਟਾ ਸੁਨੇਹਾ (ਜੇ ਲੋੜ ਹੋਵੇ)...",
+    sendBtn: "ਅਨਲੌਕ ਬੇਨਤੀ ਭੇਜੋ",
+    sendingBtn: "ਭੇਜਿਆ ਜਾ ਰਿਹਾ ਹੈ...",
+    sentTitle: "ਵੌਇਸ ਬੇਨਤੀ ਪ੍ਰਸ਼ਾਸਕ ਨੂੰ ਭੇਜੀ ਗਈ!",
+    sentDesc: "ਜਾਂਚ ਪੂਰੀ ਹੋਣ 'ਤੇ ਤੁਹਾਡਾ ਖਾਤਾ ਅਨਲੌਕ ਕਰ ਦਿੱਤਾ ਜਾਵੇਗਾ।",
     backBtn: "ਸਾਈਨ ਇਨ ਸਕ੍ਰੀਨ 'ਤੇ ਵਾਪਸ ਜਾਓ"
   } : {
     title: "Account Locked by Administrator",
     subtitle: "Access to this AGROVISION farmer account has been temporarily suspended.",
     reasonLabel: "Suspension Reason",
-    detail: "Sign-in, WhatsApp OTP recovery, and field telemetry are disabled until an administrator reviews and unlocks your account.",
+    listenBtn: "Listen Reason",
+    appealTitle: "Request Unlock via Voice Note",
+    appealSub: "Record a quick voice message explaining why your account should be unlocked.",
+    recStart: "Record Voice Note",
+    recStop: "Stop Recording",
+    recRedo: "Re-record",
+    uploadAlt: "Or choose audio file",
+    notePh: "Optional short note (if needed)...",
+    sendBtn: "Send Unblock Voice Request",
+    sendingBtn: "Sending Appeal...",
+    sentTitle: "Voice Unblock Request Sent!",
+    sentDesc: "The administrator will listen to your voice note and review your account.",
     backBtn: "Back to Sign In"
   };
   return /*#__PURE__*/React.createElement("div", {
     className: "min-h-screen w-full bg-[#F5F6E0] flex flex-col items-center justify-center p-4 sm:p-6"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-md bg-white border border-[#E8C4BE] rounded-3xl shadow-xl p-6 sm:p-8 space-y-5 text-center"
+    className: "w-full max-w-md bg-white border border-[#E8C4BE] rounded-3xl shadow-xl p-5 sm:p-7 space-y-4 text-center"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex justify-end"
   }, /*#__PURE__*/React.createElement("div", {
@@ -7745,9 +7881,9 @@ function LockedAccountView({
     onClick: () => onSetLang && onSetLang(code),
     className: `px-2 py-1 rounded-lg transition ${lang === code ? "bg-[#5E7F47] text-white" : "text-[#3E4F47] hover:bg-white/70"}`
   }, lbl)))), /*#__PURE__*/React.createElement("div", {
-    className: "w-16 h-16 mx-auto rounded-2xl bg-[#FAF0ED] border border-[#E8C4BE] flex items-center justify-center text-[#96473A]"
+    className: "w-14 h-14 mx-auto rounded-2xl bg-[#FAF0ED] border border-[#E8C4BE] flex items-center justify-center text-[#96473A]"
   }, /*#__PURE__*/React.createElement("svg", {
-    className: "w-8 h-8",
+    className: "w-7 h-7",
     fill: "none",
     stroke: "currentColor",
     viewBox: "0 0 24 24"
@@ -7757,27 +7893,105 @@ function LockedAccountView({
     strokeWidth: "2",
     d: "M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
   }))), /*#__PURE__*/React.createElement("div", {
-    className: "space-y-1.5"
+    className: "space-y-1"
   }, /*#__PURE__*/React.createElement("h1", {
-    className: "text-xl font-extrabold text-[#252525]"
+    className: "text-lg sm:text-xl font-extrabold text-[#252525]"
   }, copy.title), /*#__PURE__*/React.createElement("p", {
     className: "text-xs text-[#646E62]"
   }, copy.subtitle)), (farmerName || maskedPhone) && /*#__PURE__*/React.createElement("div", {
-    className: "inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F3F5F0] border border-[#DCE2D5] text-xs font-bold text-[#3E4F47]"
+    className: "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F3F5F0] border border-[#DCE2D5] text-xs font-bold text-[#3E4F47]"
   }, farmerName && /*#__PURE__*/React.createElement("span", null, farmerName), farmerName && maskedPhone && /*#__PURE__*/React.createElement("span", null, "·"), maskedPhone && /*#__PURE__*/React.createElement("span", {
     className: "font-mono"
   }, maskedPhone)), /*#__PURE__*/React.createElement("div", {
-    className: "p-4 rounded-2xl bg-[#FAF0ED] border border-[#E8C4BE] text-left space-y-1"
+    className: "p-3.5 rounded-2xl bg-[#FAF0ED] border border-[#E8C4BE] text-left space-y-1.5"
   }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between gap-2"
+  }, /*#__PURE__*/React.createElement("span", {
     className: "text-[10px] font-extrabold uppercase tracking-wider text-[#96473A]"
-  }, copy.reasonLabel), /*#__PURE__*/React.createElement("div", {
-    className: "text-xs font-bold text-[#252525]"
-  }, reason)), /*#__PURE__*/React.createElement("p", {
-    className: "text-xs text-[#646E62] leading-relaxed"
-  }, copy.detail), /*#__PURE__*/React.createElement("button", {
+  }, copy.reasonLabel), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => speakAgroText(localizedReason, lang),
+    className: "text-[10px] font-bold px-2 py-0.5 rounded-lg bg-white border border-[#E8C4BE] text-[#96473A] hover:bg-[#FAF0ED] inline-flex items-center gap-1"
+  }, /*#__PURE__*/React.createElement("span", null, "🔊"), /*#__PURE__*/React.createElement("span", null, copy.listenBtn))), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#252525] leading-relaxed"
+  }, localizedReason)), /*#__PURE__*/React.createElement("div", {
+    className: "p-4 rounded-2xl bg-[#FAFBEE] border border-[#D5D8B3] text-left space-y-3"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-extrabold text-[#252525] flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement("span", null, "🎙️"), /*#__PURE__*/React.createElement("span", null, copy.appealTitle)), /*#__PURE__*/React.createElement("p", {
+    className: "text-[11px] text-[#646E62] mt-0.5"
+  }, copy.appealSub)), appealErr && /*#__PURE__*/React.createElement("div", {
+    className: "p-2.5 rounded-xl bg-[#FAF0ED] border border-[#E8C4BE] text-[11px] font-bold text-[#96473A]"
+  }, appealErr), appealSubmitted ? /*#__PURE__*/React.createElement("div", {
+    className: "p-3 rounded-xl bg-[#EBF2E4] border border-[#B8CFA6] space-y-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-extrabold text-[#425C31]"
+  }, "✓ ", copy.sentTitle), /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] text-[#3E4F47]"
+  }, copy.sentDesc), /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-mono text-[#5E7F47]"
+  }, "ID: ", appealSubmitted.request_id)) : /*#__PURE__*/React.createElement("form", {
+    onSubmit: handleSubmitAppeal,
+    className: "space-y-2.5"
+  }, !audioPreviewUrl ? /*#__PURE__*/React.createElement("div", {
+    className: "space-y-2"
+  }, !recording ? /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: startRecording,
+    className: "w-full py-2.5 px-3 rounded-xl bg-[#C98842] hover:bg-[#A86F31] text-white text-xs font-extrabold transition flex items-center justify-center gap-2 shadow-xs"
+  }, /*#__PURE__*/React.createElement("span", null, "🎙️"), /*#__PURE__*/React.createElement("span", null, copy.recStart)) : /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: stopRecording,
+    className: "w-full py-2.5 px-3 rounded-xl bg-[#96473A] hover:bg-[#7D3A2F] text-white text-xs font-extrabold transition flex items-center justify-center gap-2 shadow-xs"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-2.5 h-2.5 rounded-full bg-white animate-pulse"
+  }), /*#__PURE__*/React.createElement("span", null, copy.recStop, " (", fmtTimer(recordSeconds), ")")), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-center"
+  }, /*#__PURE__*/React.createElement("input", {
+    ref: filePickRef,
+    type: "file",
+    accept: "audio/*",
+    className: "hidden",
+    onChange: e => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
+      setAudioBlob(f);
+      setAudioPreviewUrl(URL.createObjectURL(f));
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => filePickRef.current && filePickRef.current.click(),
+    className: "text-[11px] font-bold text-[#5E7F47] hover:underline"
+  }, copy.uploadAlt))) : /*#__PURE__*/React.createElement("div", {
+    className: "space-y-2"
+  }, /*#__PURE__*/React.createElement("audio", {
+    controls: true,
+    src: audioPreviewUrl,
+    className: "w-full h-9"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between text-[11px]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "font-mono text-[#646E62]"
+  }, recordSeconds > 0 ? `${fmtTimer(recordSeconds)} recorded` : "Audio clip ready"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: clearRecordedAudio,
+    className: "font-bold text-[#96473A] hover:underline"
+  }, copy.recRedo))), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    maxLength: "240",
+    value: appealNote,
+    onChange: e => setAppealNote(e.target.value),
+    placeholder: copy.notePh,
+    className: "w-full px-3 py-2 bg-white border border-[#DCE2D5] rounded-xl text-xs text-[#252525]"
+  }), audioBlob && /*#__PURE__*/React.createElement("button", {
+    type: "submit",
+    disabled: submitting,
+    className: "w-full py-2.5 px-4 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white text-xs font-extrabold transition disabled:opacity-50"
+  }, submitting ? copy.sendingBtn : copy.sendBtn))), /*#__PURE__*/React.createElement("button", {
     type: "button",
     onClick: onBackToLogin,
-    className: "w-full py-2.5 px-4 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white text-xs font-extrabold transition shadow-xs"
+    className: "w-full py-2.5 px-4 rounded-xl bg-[#EFF1DC] hover:bg-[#E2E6C5] border border-[#D5D8B3] text-[#3E4F47] text-xs font-extrabold transition"
   }, copy.backBtn)));
 }
 
