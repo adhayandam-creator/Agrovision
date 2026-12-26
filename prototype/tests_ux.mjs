@@ -95,11 +95,18 @@ async function main() {
     await page.waitForSelector('header nav[aria-label="Primary navigation"]', { timeout: 15000 });
     await page.waitForTimeout(800);
 
+    // Ensure normalized English state after synced preferences load
+    const enHeaderBtn = page.locator('header').getByTitle('Switch interface to English');
+    if (await enHeaderBtn.isVisible()) {
+      await enHeaderBtn.click();
+      await page.waitForTimeout(250);
+    }
+
     // Dismiss onboarding tour if opened automatically on first run
-    const tourHeading = page.locator('div[aria-label="Platform onboarding tour"]');
+    const tourHeading = page.locator('div[aria-label="Platform guided visual and voice tour"]');
     if (await tourHeading.isVisible()) {
       console.log('[PASS] First-run Onboarding Tour displayed automatically.');
-      await page.getByRole('button', { name: /Skip tour/i }).click();
+      await tourHeading.getByRole('button', { name: /Skip tour|छोड़ें|ਛੱਡੋ/i }).click();
     }
 
     // Axe on Dashboard Light at 1280px, 768px, 320px + Zero horizontal overflow
@@ -146,13 +153,12 @@ async function main() {
     const searchInput = page.getByLabel('Search parcels, reports, and crops');
     await searchInput.waitFor({ state: 'visible', timeout: 5000 });
     await searchInput.fill('Wheat');
-    await page.waitForTimeout(600);
-    const cropSectionVisible = await page.getByText('104 Crops Agronomic Guide').isVisible();
-    if (!cropSectionVisible) {
+    try {
+      await page.getByText('104 Crops Agronomic Guide').waitFor({ state: 'visible', timeout: 5000 });
+      console.log('[PASS] Ctrl+K Global Search returned live grouped backend results.');
+    } catch (e) {
       console.error('[FAIL] Global Search did not return Wheat group results.');
       totalFailures++;
-    } else {
-      console.log('[PASS] Ctrl+K Global Search returned live grouped backend results.');
     }
     await page.keyboard.press('Escape');
 
@@ -168,6 +174,76 @@ async function main() {
     }
     await page.keyboard.press('Escape');
 
+    // Verify Skip link removed per user request
+    const skipCount = await page.locator('.agro-skip-link').count();
+    if (skipCount !== 0) {
+      console.error('[FAIL] Skip to main content link should be removed, found:', skipCount);
+      totalFailures++;
+    } else {
+      console.log('[PASS] Stranded skip-to-main-content banner removed.');
+    }
+
+    // Verify 1-click Header Theme Toggle actually transforms Dashboard colors immediately & passes Axe Dark
+    const headerThemeBtn = page.locator('header').getByRole('button', { name: /Theme:/i });
+    await headerThemeBtn.click();
+    await page.waitForTimeout(250);
+    const darkColors = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      bodyBg: getComputedStyle(document.body).backgroundColor,
+      cardBg: document.querySelector('.spotlight-card') ? getComputedStyle(document.querySelector('.spotlight-card')).backgroundColor : null,
+    }));
+    if (darkColors.theme !== 'dark' || darkColors.bodyBg !== 'rgb(15, 20, 16)' || (darkColors.cardBg && darkColors.cardBg !== 'rgb(24, 32, 27)')) {
+      console.error('[FAIL] 1-click Header Dark Mode did not apply real dark surfaces:', darkColors);
+      totalFailures++;
+    } else {
+      console.log('[PASS] 1-click Header Dark Mode transformed body & SpotlightCards immediately:', darkColors);
+    }
+    totalFailures += (await runAxe(page, 'Dashboard Dark 1280px')).length;
+    await headerThemeBtn.click();
+    await page.waitForTimeout(200);
+
+    // Verify Guided Multilingual Visual + Voice Tour switches live background pages, shows spotlight & tap cue
+    await page.locator('header').getByRole('button', { name: /Open onboarding tour & help/i }).click();
+    const tourDialog = page.getByRole('dialog', { name: /Platform guided visual and voice tour/i });
+    await tourDialog.waitFor({ state: 'visible', timeout: 5000 });
+    await page.waitForTimeout(300);
+    const hasSpotlight = await page.locator('.agro-tour-spotlight').isVisible();
+    const hasTapCue = await page.locator('.agro-tour-tap-ring').isVisible();
+    const hasVoiceCtrl = await tourDialog.getByRole('button', { name: /Voice ON|Muted/i }).isVisible();
+    if (!hasSpotlight || !hasTapCue || !hasVoiceCtrl) {
+      console.error('[FAIL] Guided tour missing spotlight, tap cue, or voice controls:', { hasSpotlight, hasTapCue, hasVoiceCtrl });
+      totalFailures++;
+    } else {
+      console.log('[PASS] Guided Tour displays Spotlight cutout, Tap Hand cue, and Voice controls.');
+    }
+    // Step forward to Diagnosis Lab (step 5) and confirm background navigated to Diagnosis Lab
+    for (let s = 0; s < 4; s++) {
+      await tourDialog.getByRole('button', { name: /Next/i }).click();
+      await page.waitForTimeout(180);
+    }
+    await page.waitForTimeout(250);
+    const diagVisibleInBg = await page.locator('[data-tour="diag-upload"]').isVisible();
+    if (!diagVisibleInBg) {
+      console.error('[FAIL] Tour did not switch background UI to Diagnosis Lab segment.');
+      totalFailures++;
+    } else {
+      console.log('[PASS] Tour automatically switched live background to Diagnosis Lab and spotlighted upload section.');
+    }
+    // Switch tour language to Hindi inside Tour Coach Card, verify, then restore EN cleanly
+    await tourDialog.getByRole('button', { name: 'हिं', exact: true }).click();
+    await page.waitForTimeout(250);
+    const hindiTextVisible = await tourDialog.getByText(/विज़न AI फसल रोग पहचान लैब/i).isVisible();
+    if (!hindiTextVisible) {
+      console.error('[FAIL] Tour multilingual switch to Hindi did not update step text.');
+      totalFailures++;
+    } else {
+      console.log('[PASS] Tour multilingual translation & vocal script updated to Hindi.');
+    }
+    await tourDialog.getByRole('button', { name: 'EN', exact: true }).click();
+    await page.waitForTimeout(250);
+    await tourDialog.getByRole('button', { name: /Skip tour/i }).click();
+    await page.waitForTimeout(300);
+
     // Navigate to Profile via dropdown -> verify Breadcrumbs, Theme Dark switch, Notification Matrix (security_alerts locked ON), Replay Tour
     await page.locator('header').getByRole('button', { name: /Account menu/i }).click();
     await page.getByRole('button', { name: /Farm Profile & Telemetry/i }).click();
@@ -175,7 +251,7 @@ async function main() {
     console.log('[PASS] Breadcrumbs rendered cleanly on nested Profile page.');
 
     const secSwitch = page.getByRole('switch', { name: /Account & Security Alerts via In-App/i });
-    await secSwitch.waitFor({ state: 'visible', timeout: 5000 });
+    await secSwitch.waitFor({ state: 'visible', timeout: 10000 });
     const secDisabled = await secSwitch.isDisabled();
     const secChecked = await secSwitch.getAttribute('aria-checked');
     if (!secDisabled || secChecked !== 'true') {

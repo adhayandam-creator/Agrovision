@@ -451,6 +451,8 @@ function speakAgroText(text, lang = "en", onFinish = null) {
   try {
     if (window.__agroAudio) {
       window.__agroAudio.pause();
+      window.__agroAudio.removeAttribute("src");
+      window.__agroAudio.load();
       window.__agroAudio = null;
     }
     if (window.speechSynthesis) window.speechSynthesis.cancel();
@@ -3117,25 +3119,26 @@ function applyThemeAndLayoutToDom(themePref = "system", layoutPref = "comfortabl
 }
 
 function ThemeToggleButton({ themePref = "system", onChangeTheme }) {
-  const nextMap = { system: "light", light: "dark", dark: "system" };
-  const labelMap = { system: "System", light: "Light", dark: "Dark" };
+  const sysDark = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const resolved = themePref === "system" ? (sysDark ? "dark" : "light") : themePref;
+  const nextTheme = resolved === "dark" ? "light" : "dark";
+  const label = resolved === "dark" ? "Dark" : "Light";
   return (
     <button
       type="button"
-      onClick={() => onChangeTheme && onChangeTheme(nextMap[themePref] || "system")}
-      title={`${labelMap[themePref] || "System"} theme — click to cycle`}
+      onClick={() => onChangeTheme && onChangeTheme(nextTheme)}
+      title={`Theme: ${label}${themePref === "system" ? " (System)" : ""} — click to switch to ${nextTheme === "dark" ? "Dark" : "Light"} mode`}
+      aria-label={`Theme: ${label} — switch to ${nextTheme} mode`}
       className="w-9 sm:w-11 h-11 2xl:w-auto 2xl:px-2.5 rounded-xl bg-[#F3F5F0] border border-[#DCE2D5] text-[#3E4F47] hover:bg-[#DCE2D5]/50 transition inline-flex items-center justify-center gap-1.5 text-[11px] font-bold"
     >
       <svg className="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        {themePref === "dark" ? (
+        {resolved === "dark" ? (
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-        ) : themePref === "light" ? (
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
         ) : (
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
         )}
       </svg>
-      <span className="sr-only 2xl:not-sr-only">Theme: {labelMap[themePref] || "System"}</span>
+      <span className="sr-only 2xl:not-sr-only">Theme: {label}</span>
     </button>
   );
 }
@@ -3502,74 +3505,600 @@ function GlobalSearchModal({ open, onClose, onNavigate, onSelectParcel, onToast 
   );
 }
 
-function OnboardingTourModal({ open, onSkip, onComplete }) {
+function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNavigate, onSetLang, onSkip, onComplete }) {
   const [idx, setIdx] = useState(0);
-  const steps = [
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [autoAdvance, setAutoAdvance] = useState(true);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [rects, setRects] = useState({ spot: null, tap: null });
+  const autoTimerRef = useRef(null);
+  const tourLang = ["en", "hi", "pa"].includes(lang) ? lang : "en";
+
+  const stopTourSpeech = useCallback(() => {
+    if (autoTimerRef.current) {
+      clearTimeout(autoTimerRef.current);
+      autoTimerRef.current = null;
+    }
+    try {
+      if (window.__agroAudio) {
+        window.__agroAudio.pause();
+        window.__agroAudio.removeAttribute("src");
+        window.__agroAudio.load();
+        window.__agroAudio = null;
+      }
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    } catch (e) {}
+    setIsSpeaking(false);
+  }, []);
+
+  const steps = useMemo(() => ([
     {
-      title: "1. Personalized Field Telemetry",
-      body: "Track soil moisture, phenology day progress, NDVI/canopy health, and live Open-Meteo spray windows tailored to each parcel.",
+      tab: "dashboard",
+      target: "header-controls",
+      tapTarget: "header-search",
+      pageLabel: { en: "Top Bar", hi: "शीर्ष बार", pa: "ਉੱਪਰੀ ਪੱਟੀ" },
+      title: {
+        en: "1. Top Bar: Search, Theme, Language & Alerts",
+        hi: "1. शीर्ष नेविगेशन: खोज, थीम, भाषा और अलर्ट",
+        pa: "1. ਉੱਪਰੀ ਪੱਟੀ: ਖੋਜ, ਥੀਮ, ਭਾਸ਼ਾ ਅਤੇ ਅਲਰਟ",
+      },
+      body: {
+        en: "Use the top bar anywhere to press Search (Ctrl+K), switch Dark/Light theme, pick English/Hindi/Punjabi, check WhatsApp & SMS alerts on the bell, or open your farm profile.",
+        hi: "कहीं से भी खोज (Ctrl+K) दबाने, डार्क/लाइट थीम बदलने, अंग्रेज़ी/हिन्दी/पंजाबी चुनने, घंटी पर WhatsApp/SMS अलर्ट देखने या अपनी प्रोफ़ाइल खोलने के लिए इस शीर्ष पट्टी का उपयोग करें।",
+        pa: "ਕਿਸੇ ਵੀ ਥਾਂ ਤੋਂ ਖੋਜ (Ctrl+K) ਕਰਨ, ਡਾਰਕ/ਲਾਈਟ ਥੀਮ ਬਦਲਣ, ਅੰਗਰੇਜ਼ੀ/ਹਿੰਦੀ/ਪੰਜਾਬੀ ਚੁਣਨ, ਘੰਟੀ ਵਿੱਚ WhatsApp/SMS ਅਲਰਟ ਵੇਖਣ ਜਾਂ ਪ੍ਰੋਫਾਈਲ ਖੋਲ੍ਹਣ ਲਈ ਇਹ ਪੱਟੀ ਵਰਤੋ।",
+      },
+      tapHint: {
+        en: "Tap icons at top right to Search, change Theme or Language",
+        hi: "खोज, थीम या भाषा बदलने के लिए ऊपर दाईं ओर टैप करें",
+        pa: "ਖੋਜ, ਥੀਮ ਜਾਂ ਭਾਸ਼ਾ ਬਦਲਣ ਲਈ ਉੱਪਰ ਸੱਜੇ ਪਾਸੇ ਟੈਪ ਕਰੋ",
+      },
+      voice: {
+        en: "Welcome to your AGROVISION guided tour. At the top bar, tap Search or press Control K to jump anywhere, switch Light or Dark mode, choose your language, or open WhatsApp alerts.",
+        hi: "एग्रोविज़न गाइडेड टूर में आपका स्वागत है। ऊपर की पट्टी में खोज, डार्क या लाइट थीम, भाषा विकल्प और घंटी से WhatsApp अलर्ट तुरंत खोले जा सकते हैं।",
+        pa: "ਐਗਰੋਵਿਜ਼ਨ ਗਾਈਡਡ ਟੂਰ ਵਿੱਚ ਤੁਹਾਡਾ ਸਵਾਗਤ ਹੈ। ਉੱਪਰ ਵਾਲੀ ਪੱਟੀ ਤੋਂ ਤੁਸੀਂ ਖੋਜ, ਡਾਰਕ ਜਾਂ ਲਾਈਟ ਥੀਮ, ਭਾਸ਼ਾ ਅਤੇ ਘੰਟੀ ਰਾਹੀਂ WhatsApp ਅਲਰਟ ਤੁਰੰਤ ਖੋਲ੍ਹ ਸਕਦੇ ਹੋ।",
+      },
     },
     {
-      title: "2. Vision AI Diagnosis Lab",
-      body: "Upload leaf or plant specimen photos for 54-class pathology detection paired with soil-climate risk modeling.",
+      tab: "dashboard",
+      target: "dash-parcel-bar",
+      tapTarget: "dash-voice-btn",
+      pageLabel: { en: "Dashboard", hi: "डैशबोर्ड", pa: "ਡੈਸ਼ਬੋਰਡ" },
+      title: {
+        en: "2. Active Parcel & Daily Voice Briefing",
+        hi: "2. सक्रिय खेत और दैनिक वॉयस ब्रीफिंग",
+        pa: "2. ਸਰਗਰਮ ਖੇਤ ਅਤੇ ਰੋਜ਼ਾਨਾ ਆਵਾਜ਼ ਬ੍ਰੀਫਿੰਗ",
+      },
+      body: {
+        en: "This banner confirms which farm parcel and crop you are viewing. Tap Daily Voice Briefing to hear live weather & spray guidance read aloud, or Scan Specimen to jump to leaf diagnosis.",
+        hi: "यह पट्टी बताती है कि अभी किस खेत और फसल का डेटा दिख रहा है। आज का मौसम और छिड़काव सलाह सुनने के लिए 'दैनिक वॉयस ब्रीफिंग' पर टैप करें या पत्ती जांचने के लिए 'स्कैन' दबाएं।",
+        pa: "ਇਹ ਪੱਟੀ ਦੱਸਦੀ ਹੈ ਕਿ ਤੁਸੀਂ ਕਿਸ ਖੇਤ ਅਤੇ ਫ਼ਸਲ ਨੂੰ ਵੇਖ ਰਹੇ ਹੋ। ਮੌਸਮ ਅਤੇ ਸਪਰੇਅ ਸਲਾਹ ਸੁਣਨ ਲਈ 'ਰੋਜ਼ਾਨਾ ਵਾਇਸ ਬ੍ਰੀਫਿੰਗ' ਉੱਤੇ ਟੈਪ ਕਰੋ ਜਾਂ ਪੱਤਾ ਜਾਂਚਣ ਲਈ 'ਸਕੈਨ' ਦਬਾਓ।",
+      },
+      tapHint: {
+        en: "Tap Daily Voice Briefing to hear live parcel summary",
+        hi: "लाइव सलाह सुनने के लिए वॉयस ब्रीफिंग पर टैप करें",
+        pa: "ਲਾਈਵ ਸਲਾਹ ਸੁਣਨ ਲਈ ਵਾਇਸ ਬ੍ਰੀਫਿੰਗ ਉੱਤੇ ਟੈਪ ਕਰੋ",
+      },
+      voice: {
+        en: "This bar shows your active farm parcel and crop. Tap Daily Voice Briefing anytime to hear today's moisture and spray verdict aloud, or tap Scan Specimen for disease checking.",
+        hi: "यहाँ आपका सक्रिय खेत और फसल दिखाई देती है। आज का मौसम और स्प्रे सलाह सुनने के लिए वॉयस ब्रीफिंग दबाएं, या रोग जांच के लिए स्कैन स्पेसिमेन पर टैप करें।",
+        pa: "ਇੱਥੇ ਤੁਹਾਡਾ ਸਰਗਰਮ ਖੇਤ ਅਤੇ ਫ਼ਸਲ ਦਿਖਾਈ ਦਿੰਦੀ ਹੈ। ਅੱਜ ਦੀ ਨਮੀ ਅਤੇ ਸਪਰੇਅ ਸਲਾਹ ਸੁਣਨ ਲਈ ਵਾਇਸ ਬ੍ਰੀਫਿੰਗ ਦਬਾਓ, ਜਾਂ ਬਿਮਾਰੀ ਜਾਂਚ ਲਈ ਸਕੈਨ ਬਟਨ ਦਬਾਓ।",
+      },
     },
     {
-      title: "3. Real-Time Alerts & Offline Sync",
-      body: "Customize Diagnosis, Weather/Spray, and System notifications across In-App, Push, and Email while keeping critical Security Alerts always active.",
+      tab: "dashboard",
+      target: "dash-kpis",
+      tapTarget: "dash-sgi-card",
+      pageLabel: { en: "Dashboard · Metrics", hi: "डैशबोर्ड · संकेतक", pa: "ਡੈਸ਼ਬੋਰਡ · ਸੰਕੇਤ" },
+      title: {
+        en: "3. Soil Moisture, Canopy Health & SGI Risk",
+        hi: "3. मिट्टी नमी, फसल स्वास्थ्य और SGI जोखिम",
+        pa: "3. ਮਿੱਟੀ ਨਮੀ, ਫ਼ਸਲ ਸਿਹਤ ਅਤੇ SGI ਜੋਖ਼ਮ",
+      },
+      body: {
+        en: "Green badges mean healthy holding; Amber means monitor closely; Red warns high infection risk. SGI (0 to 10) predicts fungal spore growth from temperature, humidity & dew — tap the '?' icon on SGI to learn more.",
+        hi: "हरा रंग सुरक्षित स्थिति, पीला सतर्कता और लाल उच्च फफूंद जोखिम दर्शाता है। SGI (0 से 10) तापमान, नमी और ओस से रोग फैलने का अनुमान बताता है।",
+        pa: "ਹਰਾ ਰੰਗ ਸੁਰੱਖਿਅਤ, ਪੀਲਾ ਧਿਆਨ ਦੇਣ ਯੋਗ ਅਤੇ ਲਾਲ ਵੱਧ ਉੱਲੀ ਜੋਖ਼ਮ ਦਰਸਾਉਂਦਾ ਹੈ। SGI (0 ਤੋਂ 10) ਤਾਪਮਾਨ, ਨਮੀ ਅਤੇ ਤ੍ਰੇਲ ਤੋਂ ਬਿਮਾਰੀ ਫੈਲਣ ਦਾ ਅੰਦਾਜ਼ਾ ਦਿੰਦਾ ਹੈ।",
+      },
+      tapHint: {
+        en: "Tap the '?' beside SGI to view what the score signifies",
+        hi: "SGI स्कोर का अर्थ जानने के लिए '?' आइकन टैप करें",
+        pa: "SGI ਸਕੋਰ ਦਾ ਮਤਲਬ ਜਾਣਨ ਲਈ '?' ਆਈਕਨ ਟੈਪ ਕਰੋ",
+      },
+      voice: {
+        en: "These four live cards track Soil Moisture, Canopy Health out of 100, Sporulation Risk SGI from 0 to 10, and Spray Window status. Green means safe conditions; amber or red signals caution before spraying.",
+        hi: "ये चार कार्ड मिट्टी की नमी, फसल स्वास्थ्य, SGI फफूंद सूचकांक और छिड़काव विंडो दिखाते हैं। हरा रंग सुरक्षित है और पीला या लाल रंग सावधानी बरतने का संकेत देता है।",
+        pa: "ਇਹ ਚਾਰ ਕਾਰਡ ਮਿੱਟੀ ਦੀ ਨਮੀ, ਫ਼ਸਲ ਸਿਹਤ, SGI ਉੱਲੀ ਸੂਚਕ ਅੰਕ ਅਤੇ ਸਪਰੇਅ ਵਿੰਡੋ ਦੱਸਦੇ ਹਨ। ਹਰਾ ਰੰਗ ਸੁਰੱਖਿਅਤ ਹੈ ਅਤੇ ਪੀਲਾ ਜਾਂ ਲਾਲ ਰੰਗ ਸਾਵਧਾਨੀ ਦਾ ਸੰਕੇਤ ਹੈ।",
+      },
     },
     {
-      title: "4. Global Search & Dark Mode",
-      body: "Press Ctrl+K anywhere to jump across your parcels, reports, and 104 crops. Switch Light, Dark, or System themes from the top bar or Profile.",
+      tab: "dashboard",
+      target: "dash-charts",
+      tapTarget: "dash-charts",
+      pageLabel: { en: "Dashboard · Curves", hi: "डैशबोर्ड · ग्राफ", pa: "ਡੈਸ਼ਬੋਰਡ · ਗ੍ਰਾਫ" },
+      title: {
+        en: "4. Growth Stage Bar, Directives & 24h Curve",
+        hi: "4. फसल चरण प्रगति, खेत निर्देश और 24 घंटे का वक्र",
+        pa: "4. ਫ਼ਸਲ ਪੜਾਅ, ਖੇਤ ਹਦਾਇਤਾਂ ਅਤੇ 24 ਘੰਟੇ ਦਾ ਗ੍ਰਾਫ",
+      },
+      body: {
+        en: "The Phenology bar advances automatically every day from your sowing date to harvest. Read Field Scouting Directives for priority actions and inspect the 24h diurnal curve to spot morning spray windows.",
+        hi: "फसल चरण बार बुवाई की तारीख से रोज़ अपने-आप आगे बढ़ता है। प्राथमिकता वाले कार्य पढ़ें और सुबह के सही स्प्रे समय के लिए 24 घंटे का ग्राफ देखें।",
+        pa: "ਫ਼ਸਲ ਪੜਾਅ ਬਾਰ ਬਿਜਾਈ ਦੀ ਤਰੀਕ ਤੋਂ ਹਰ ਰੋਜ਼ ਆਪਣੇ-ਆਪ ਅੱਗੇ ਵਧਦਾ ਹੈ। ਮੁੱਖ ਹਦਾਇਤਾਂ ਪੜ੍ਹੋ ਅਤੇ ਸਹੀ ਸਪਰੇਅ ਸਮਾਂ ਵੇਖਣ ਲਈ 24 ਘੰਟੇ ਦਾ ਗ੍ਰਾਫ ਵੇਖੋ।",
+      },
+      tapHint: {
+        en: "Inspect daily stage bar and hourly points on the curve",
+        hi: "दैनिक प्रगति बार और ग्राफ के बिंदुओं पर नज़र डालें",
+        pa: "ਰੋਜ਼ਾਨਾ ਪੜਾਅ ਬਾਰ ਅਤੇ ਗ੍ਰਾਫ ਦੇ ਬਿੰਦੂ ਵੇਖੋ",
+      },
+      voice: {
+        en: "Below the cards, your Phenology stage bar updates automatically each day. You also get nutrient uptake balance, agronomist scouting directives, and a 24-hour curve showing peak photosynthesis and safe dawn spray hours.",
+        hi: "नीचे फसल वृद्धि बार हर दिन स्वतः अपडेट होता है। साथ ही पोषक तत्वों का स्तर, खेत निर्देश और 24 घंटे का प्रकाश-संश्लेषण वक्र दिखता है।",
+        pa: "ਹੇਠਾਂ ਫ਼ਸਲ ਵਾਧੇ ਦਾ ਬਾਰ ਹਰ ਰੋਜ਼ ਆਪਣੇ-ਆਪ ਅੱਪਡੇਟ ਹੁੰਦਾ ਹੈ। ਇਸ ਦੇ ਨਾਲ ਖਾਦ ਸੰਤੁਲਨ, ਖੇਤ ਹਦਾਇਤਾਂ ਅਤੇ 24 ਘੰਟੇ ਦਾ ਗ੍ਰਾਫ ਮਿਲਦਾ ਹੈ।",
+      },
     },
-  ];
+    {
+      tab: "diagnosis",
+      target: "diag-upload",
+      tapTarget: "diag-upload",
+      pageLabel: { en: "Diagnosis Lab", hi: "निदान लैब", pa: "ਜਾਂਚ ਲੈਬ" },
+      title: {
+        en: "5. Vision AI Crop Diagnosis Lab",
+        hi: "5. विज़न AI फसल रोग पहचान लैब",
+        pa: "5. ਵਿਜ਼ਨ AI ਫ਼ਸਲ ਬਿਮਾਰੀ ਜਾਂਚ ਲੈਬ",
+      },
+      body: {
+        en: "Now we are on the Diagnosis Lab page. Tap a sample leaf below or upload a photo from your phone camera, select symptoms, and run Vision AI to get pathogen confidence %, urgency badge, treatment dosage, and WhatsApp share.",
+        hi: "अब हम निदान लैब पेज पर हैं। नीचे दिए नमूने पर टैप करें या अपने फ़ोन से पत्ती की फ़ोटो अपलोड करें, लक्षण चुनें और रोग पहचान, जोखिम स्तर व उपचार की मात्रा प्राप्त करें।",
+        pa: "ਹੁਣ ਅਸੀਂ ਜਾਂਚ ਲੈਬ ਪੰਨੇ 'ਤੇ ਹਾਂ। ਹੇਠਾਂ ਦਿੱਤੇ ਨਮੂਨੇ 'ਤੇ ਟੈਪ ਕਰੋ ਜਾਂ ਫ਼ੋਨ ਤੋਂ ਪੱਤੇ ਦੀ ਫੋਟੋ ਅਪਲੋਡ ਕਰੋ, ਲੱਛਣ ਚੁਣੋ ਅਤੇ ਬਿਮਾਰੀ ਦੀ ਪਛਾਣ, ਜੋਖ਼ਮ ਅਤੇ ਇਲਾਜ ਪ੍ਰਾਪਤ ਕਰੋ।",
+      },
+      tapHint: {
+        en: "Tap a sample thumbnail or Select Image File to test a leaf scan",
+        hi: "टेस्ट करने के लिए सैंपल थंबनेल या इमेज चुनें पर टैप करें",
+        pa: "ਟੈਸਟ ਕਰਨ ਲਈ ਸੈਂਪਲ ਫੋਟੋ ਜਾਂ ਇਮੇਜ ਚੁਣੋ ਉੱਤੇ ਟੈਪ ਕਰੋ",
+      },
+      voice: {
+        en: "Here in the Vision AI Diagnosis Lab, tap any sample leaf or upload a clear photo of an affected leaf from your field. Choose your crop and run diagnosis to receive disease confidence, severity, and exact treatment advice.",
+        hi: "विज़न AI निदान लैब में किसी सैंपल पत्ती पर टैप करें या अपने खेत की पत्ती की साफ़ फ़ोटो अपलोड करें। जांच चलाने पर आपको रोग, गंभीरता और सटीक दवा सलाह मिलेगी।",
+        pa: "ਵਿਜ਼ਨ AI ਜਾਂਚ ਲੈਬ ਵਿੱਚ ਕਿਸੇ ਨਮੂਨੇ ਦੇ ਪੱਤੇ 'ਤੇ ਟੈਪ ਕਰੋ ਜਾਂ ਆਪਣੇ ਖੇਤ ਦੇ ਪੱਤੇ ਦੀ ਸਾਫ਼ ਫੋਟੋ ਅਪਲੋਡ ਕਰੋ। ਜਾਂਚ ਕਰਨ 'ਤੇ ਤੁਹਾਨੂੰ ਬਿਮਾਰੀ ਅਤੇ ਸਹੀ ਦਵਾਈ ਦੀ ਸਲਾਹ ਮਿਲੇਗੀ।",
+      },
+    },
+    {
+      tab: "geospatial",
+      target: "geo-map",
+      tapTarget: "geo-layers",
+      pageLabel: { en: "GIS Farm Map", hi: "GIS नक्शा", pa: "GIS ਖੇਤ ਨਕਸ਼ਾ" },
+      title: {
+        en: "6. GIS Farm Map & 5 km Contagion Buffers",
+        hi: "6. GIS खेत मानचित्र और 5 किमी संक्रमण क्षेत्र",
+        pa: "6. GIS ਖੇਤ ਨਕਸ਼ਾ ਅਤੇ 5 ਕਿਮੀ ਫੈਲਾਅ ਘੇਰਾ",
+      },
+      body: {
+        en: "Switch between Satellite, Street, and Topo views. Shaded circles show 5 km regional disease buffers around parcels — green pins are healthy while red pins show elevated nearby outbreaks. Tap any pin to inspect telemetry.",
+        hi: "सैटेलाइट, स्ट्रीट या टोपोग्राफिक नक्शा चुनें। गोले 5 किमी संक्रमण क्षेत्र दिखाते हैं — हरा पिन सुरक्षित और लाल पिन उच्च जोखिम दर्शाता है। किसी भी पिन पर टैप करके विवरण देखें।",
+        pa: "ਸੈਟੇਲਾਈਟ, ਸਟ੍ਰੀਟ ਜਾਂ ਟੋਪੋ ਨਕਸ਼ਾ ਬਦਲੋ। ਗੋਲ ਘੇਰੇ 5 ਕਿਲੋਮੀटर ਦੇ ਬਿਮਾਰੀ ਜੋਖ਼ਮ ਖੇਤਰ ਦਿਖਾਉਂਦੇ ਹਨ — ਹਰਾ ਪਿੰਨ ਸੁਰੱਖਿਅਤ ਅਤੇ ਲਾਲ ਪਿੰਨ ਵੱਧ ਜੋਖ਼ਮ ਦੱਸਦਾ ਹੈ। ਵੇਰਵੇ ਲਈ ਪਿੰਨ ਉੱਤੇ ਟੈਪ ਕਰੋ।",
+      },
+      tapHint: {
+        en: "Tap map layer buttons or click pins on the map to inspect",
+        hi: "लेयर बदलने या पिन की जानकारी देखने के लिए टैप करें",
+        pa: "ਨਕਸ਼ੇ ਦੀ ਪਰਤ ਬਦਲਣ ਜਾਂ ਪਿੰਨ ਵੇਖਣ ਲਈ ਟੈਪ ਕਰੋ",
+      },
+      voice: {
+        en: "On the GIS Farm Map, toggle between Street, Satellite, and Terrain views or jump to your agricultural region. Five-kilometer buffer rings highlight nearby contagion risk; tap any farm pin for local telemetry.",
+        hi: "GIS मानचित्र पर आप स्ट्रीट या सैटेलाइट दृश्य चुन सकते हैं। पांच किलोमीटर के घेरे आस-पास के संक्रमण जोखिम को दिखाते हैं; किसी भी खेत पिन पर टैप करके उसका विवरण देखें।",
+        pa: "GIS ਖੇਤ ਨਕਸ਼ੇ ਉੱਤੇ ਤੁਸੀਂ ਸੈਟੇਲਾਈਟ ਜਾਂ ਸਟ੍ਰੀਟ ਵਿਊ ਚੁਣ ਸਕਦੇ ਹੋ। ਪੰਜ ਕਿਲੋਮੀटर ਦੇ ਘੇਰੇ ਨੇੜਲੇ ਬਿਮਾਰੀ ਜੋਖ਼ਮ ਨੂੰ ਦਰਸਾਉਂਦੇ ਹਨ; ਕਿਸੇ ਵੀ ਪਿੰਨ 'ਤੇ ਟੈਪ ਕਰਕੇ ਵੇਰਵਾ ਵੇਖੋ।",
+      },
+    },
+    {
+      tab: "analytics",
+      target: "analytics-main",
+      tapTarget: "analytics-main",
+      pageLabel: { en: "Climate & Mandi", hi: "मौसम और मंडी", pa: "ਮੌਸਮ ਅਤੇ ਮੰਡੀ" },
+      title: {
+        en: "7. Daily Disease Forecast & Live Mandi Prices",
+        hi: "7. दैनिक रोग पूर्वानुमान और लाइव मंडी भाव",
+        pa: "7. ਰੋਜ਼ਾਨਾ ਬਿਮਾਰੀ ਭਵਿੱਖਬਾਣੀ ਅਤੇ ਲਾਈਵ ਮੰਡੀ ਭਾਅ",
+      },
+      body: {
+        en: "Live weather data automatically calculates dew point, leaf wetness, and daily fungal probability. Scroll down on this page for the 7-day Spray OK vs Wet forecast and real-time Mandi spot rates compared with Govt MSP.",
+        hi: "लाइव मौसम डेटा से ओस बिंदु, पत्ती गीलापन और रोग की संभावना स्वतः गणना होती है। नीचे 7-दिन का छिड़काव मौसम और सरकारी MSP के साथ ताज़ा मंडी भाव देखें।",
+        pa: "ਲਾਈਵ ਮੌਸਮ ਡਾਟਾ ਤ੍ਰੇਲ, ਪੱਤੇ ਦੀ ਨਮੀ ਅਤੇ ਉੱਲੀ ਦੇ ਖ਼ਤਰੇ ਦਾ ਆਪਣੇ-ਆਪ ਹਿਸਾਬ ਲਾਉਂਦਾ ਹੈ। ਹੇਠਾਂ 7-ਦਿਨ ਦਾ ਸਪਰੇਅ ਮੌਸਮ ਅਤੇ ਸਰਕਾਰੀ MSP ਸਮੇਤ ਤਾਜ਼ਾ ਮੰਡੀ ਭਾਅ ਵੇਖੋ।",
+      },
+      tapHint: {
+        en: "Tap Sync Live anytime to refresh weather & spot market rates",
+        hi: "ताज़ा मौसम और मंडी भाव पाने के लिए Sync Live पर टैप करें",
+        pa: "ਤਾਜ਼ਾ ਮੌਸਮ ਅਤੇ ਮੰਡੀ ਭਾਅ ਲਈ Sync Live ਉੱਤੇ ਟੈਪ ਕਰੋ",
+      },
+      voice: {
+        en: "Climate Analytics continuously tracks ambient temperature, dew point, and leaf wetness from Open-Meteo to predict fungal outbreaks daily, paired with seven-day spray cards and live Mandi crop prices.",
+        hi: "जलवायु विश्लेषण पेज हर दिन तापमान, ओस और पत्ती के गीलेपन से रोग पूर्वानुमान लगाता है, साथ ही सात दिन की स्प्रे विंडो और लाइव मंडी भाव दिखाता है।",
+        pa: "ਮੌਸਮ ਵਿਸ਼ਲੇਸ਼ਣ ਪੰਨਾ ਹਰ ਰੋਜ਼ ਤਾਪਮਾਨ, ਤ੍ਰੇਲ ਅਤੇ ਪੱਤੇ ਦੀ ਨਮੀ ਤੋਂ ਬਿਮਾਰੀ ਦਾ ਅੰਦਾਜ਼ਾ ਲਾਉਂਦਾ ਹੈ ਅਤੇ ਸੱਤ ਦਿਨਾਂ ਦੇ ਸਪਰੇਅ ਮੌਸਮ ਤੇ ਲਾਈਵ ਮੰਡੀ ਭਾਅ ਦਿਖਾਉਂਦਾ ਹੈ।",
+      },
+    },
+    {
+      tab: "advisory",
+      target: "advisory-main",
+      tapTarget: "advisory-main",
+      pageLabel: { en: "104 Crops Guide", hi: "104 फसल गाइड", pa: "104 ਫ਼ਸਲਾਂ ਗਾਈਡ" },
+      title: {
+        en: "8. 104 Crops Agronomic Directory",
+        hi: "8. 104 फसलों की वैज्ञानिक खेती गाइड",
+        pa: "8. 104 ਫ਼ਸਲਾਂ ਦੀ ਵਿਗਿਆਨਕ ਗਾਈਡ",
+      },
+      body: {
+        en: "Search or tap category chips (Cereals, Vegetables, Fruits, Oilseeds, Pulses) and select any crop in the left index to inspect its ideal N-P-K dose, optimal pH meter, fertilizer plan, and common diseases.",
+        hi: "श्रेणी फ़िल्टर चुनें या किसी फसल का नाम खोजें और बाईं सूची से फसल पर टैप करें ताकि उसकी आदर्श N-P-K मात्रा, मिट्टी का pH, खाद तालिका और प्रमुख रोग देख सकें।",
+        pa: "ਸ਼੍ਰੇਣੀ ਚੁਣੋ ਜਾਂ ਫ਼ਸਲ ਖੋਜੋ ਅਤੇ ਖੱਬੀ ਸੂਚੀ ਵਿੱਚੋਂ ਫ਼ਸਲ ਉੱਤੇ ਟੈਪ ਕਰਕੇ ਉਸ ਦੀ N-P-K ਮਾਤਰਾ, ਸਹੀ pH, ਖਾਦ ਸ਼ਡਿਊਲ ਅਤੇ ਮੁੱਖ ਬਿਮਾਰੀਆਂ ਵੇਖੋ।",
+      },
+      tapHint: {
+        en: "Tap a category pill or click any crop from the index list",
+        hi: "किसी श्रेणी या फसल के नाम पर टैप करके विवरण खोलें",
+        pa: "ਕਿਸੇ ਸ਼੍ਰੇਣੀ ਜਾਂ ਫ਼ਸਲ ਦੇ ਨਾਮ 'ਤੇ ਟੈਪ ਕਰਕੇ ਵੇਰਵਾ ਖੋਲ੍ਹੋ",
+      },
+      voice: {
+        en: "In the 104 Crops Guide, filter by category or click any crop in the index to view exact Nitrogen Phosphorus Potassium requirements, soil pH targets, fertilizer schedules, and pathology threats.",
+        hi: "104 फसल गाइड में किसी भी श्रेणी या फसल पर टैप करके आप उसकी आदर्श नाइट्रोजन-फास्फोरस-पोटाश मात्रा, सही pH और खाद-रोग प्रबंधन देख सकते हैं।",
+        pa: "104 ਫ਼ਸਲਾਂ ਦੀ ਗਾਈਡ ਵਿੱਚ ਕਿਸੇ ਵੀ ਸ਼੍ਰੇਣੀ ਜਾਂ ਫ਼ਸਲ ਉੱਤੇ ਟੈਪ ਕਰਕੇ ਤੁਸੀਂ N-P-K ਖਾਦ ਮਾਤਰਾ, ਮਿੱਟੀ ਦਾ pH ਅਤੇ ਬਿਮਾਰੀ ਰੋਕਥਾਮ ਵੇਖ ਸਕਦੇ ਹੋ।",
+      },
+    },
+    {
+      tab: "assistant",
+      target: "assistant-main",
+      tapTarget: "assistant-main",
+      pageLabel: { en: "Kisan AI Chat", hi: "किसान AI", pa: "ਕਿਸਾਨ AI" },
+      title: {
+        en: "9. Kisan AI Multilingual Voice & Chat",
+        hi: "9. किसान AI बहुभाषी चैट और वॉयस सहायक",
+        pa: "9. ਕਿਸਾਨ AI ਬਹੁ-ਭਾਸ਼ਾਈ ਚੈਟ ਅਤੇ ਆਵਾਜ਼ ਸਹਾਇਕ",
+      },
+      body: {
+        en: "Ask anything about your active parcel by tapping a quick question, typing in your language, or tapping the microphone. Tap the speaker icon on any reply to hear it spoken clearly.",
+        hi: "अपने खेत के बारे में त्वरित प्रश्न पर टैप करें, टाइप करें या माइक दबाकर पूछें। किसी भी उत्तर को सुनने के लिए स्पीकर आइकन दबाएं।",
+        pa: "ਆਪਣੇ ਖੇਤ ਬਾਰੇ ਤੁਰੰਤ ਸਵਾਲ 'ਤੇ ਟੈਪ ਕਰੋ, ਟਾਈਪ ਕਰੋ ਜਾਂ ਮਾਈਕ ਦਬਾ ਕੇ ਪੁੱਛੋ। ਕਿਸੇ ਵੀ ਜਵਾਬ ਨੂੰ ਸੁਣਨ ਲਈ ਸਪੀਕਰ ਆਈਕਨ ਦਬਾਓ।",
+      },
+      tapHint: {
+        en: "Tap a starter prompt or microphone to ask Kisan AI",
+        hi: "किसान AI से पूछने के लिए माइक या प्रश्न पर टैप करें",
+        pa: "ਕਿਸਾਨ AI ਨੂੰ ਪੁੱਛਣ ਲਈ ਮਾਈਕ ਜਾਂ ਸਵਾਲ 'ਤੇ ਟੈਪ ਕਰੋ",
+      },
+      voice: {
+        en: "Kisan AI is aware of your active parcel and weather. Type a question, speak into the microphone, or tap a suggested topic, then press the speaker button to hear the answer read aloud.",
+        hi: "किसान AI आपके सक्रिय खेत और मौसम से जुड़ा है। आप टाइप करके या बोलकर सवाल पूछ सकते हैं और स्पीकर बटन दबाकर जवाब सुन सकते हैं।",
+        pa: "ਕਿਸਾਨ AI ਤੁਹਾਡੇ ਸਰਗਰਮ ਖੇਤ ਅਤੇ ਮੌਸਮ ਨਾਲ ਜੁੜਿਆ ਹੋਇਆ ਹੈ। ਤੁਸੀਂ ਟਾਈਪ ਕਰਕੇ ਜਾਂ ਬੋਲ ਕੇ ਸਵਾਲ ਪੁੱਛ ਸਕਦੇ ਹੋ ਅਤੇ ਸਪੀਕਰ ਬਟਨ ਦਬਾ ਕੇ ਜਵਾਬ ਸੁਣ ਸਕਦੇ ਹੋ।",
+      },
+    },
+    {
+      tab: "profile",
+      target: "profile-parcels",
+      tapTarget: "profile-parcels",
+      pageLabel: { en: "Profile & Parcels", hi: "प्रोफ़ाइल और खेत", pa: "ਪ੍ਰੋਫਾਈਲ ਅਤੇ ਖੇਤ" },
+      title: {
+        en: "10. Parcel Switcher, Trash Recovery & Settings",
+        hi: "10. खेत बदलें, 30-दिन रिकवरी और सेटिंग्स",
+        pa: "10. ਖੇਤ ਬਦਲੋ, 30-ਦਿਨ ਰਿਕਵਰੀ ਅਤੇ ਸੈਟਿੰਗਾਂ",
+      },
+      body: {
+        en: "Tap any farm tile here to switch your whole dashboard to that parcel, or tap '+' to add a new farm. Below, customize Dark/Light theme, manage notification channels (Security Alerts stay ON), or restore soft-deleted parcels within 30 days.",
+        hi: "पूरे डैशबोर्ड को दूसरे खेत पर बदलने के लिए किसी भी टाइल पर टैप करें, या '+' से नया खेत जोड़ें। नीचे थीम, नोटिफिकेशन चैनल और 30 दिन का डिलीटेड रिकवरी विकल्प भी उपलब्ध है।",
+        pa: "ਪੂਰੇ ਡੈਸ਼ਬੋਰਡ ਨੂੰ ਦੂਜੇ ਖੇਤ ਵਿੱਚ ਬਦਲਣ ਲਈ ਕਿਸੇ ਵੀ ਟਾਈਲ 'ਤੇ ਟੈਪ ਕਰੋ, ਜਾਂ '+' ਨਾਲ ਨਵਾਂ ਖੇਤ ਜੋੜੋ। ਹੇਠਾਂ ਥੀਮ, ਅਲਰਟ ਚੈਨਲ ਅਤੇ 30 ਦਿਨਾਂ ਦੀ ਡਿਲੀਟ ਰਿਕਵਰੀ ਵੀ ਮਿਲਦੀ ਹੈ।",
+      },
+      tapHint: {
+        en: "Tap a parcel tile to switch, or + Add Parcel to create one",
+        hi: "खेत बदलने के लिए टाइल पर या नया जोड़ने के लिए '+' पर टैप करें",
+        pa: "ਖੇਤ ਬਦਲਣ ਲਈ ਟਾਈਲ 'ਤੇ ਜਾਂ ਨਵਾਂ ਜੋੜਨ ਲਈ '+' ਉੱਤੇ ਟੈਪ ਕਰੋ",
+      },
+      voice: {
+        en: "Finally, in your Farm Profile, tap any parcel card to switch your active farm, or tap Add Parcel to register a new plot. You can also manage alert channels, Dark mode, and restore deleted parcels within thirty days. You can replay this tour anytime from the question mark icon.",
+        hi: "अंत में, फ़ार्म प्रोफ़ाइल में किसी भी खेत कार्ड पर टैप करके खेत बदलें या नया प्लॉट जोड़ें। आप नोटिफिकेशन चैनल, डार्क थीम और 30-दिन ट्रैश रिकवरी भी यहीं से नियंत्रित कर सकते हैं। ऊपर '?' आइकन से आप यह टूर कभी भी दोबारा देख सकते हैं।",
+        pa: "ਅੰਤ ਵਿੱਚ, ਫਾਰਮ ਪ੍ਰੋਫਾਈਲ ਵਿੱਚ ਕਿਸੇ ਵੀ ਖੇਤ ਕਾਰਡ 'ਤੇ ਟੈਪ ਕਰਕੇ ਖੇਤ ਬਦਲੋ ਜਾਂ ਨਵਾਂ ਪਲਾਟ ਜੋੜੋ। ਤੁਸੀਂ ਇੱਥੋਂ ਅਲਰਟ, ਡਾਰਕ ਥੀਮ ਅਤੇ 30-ਦਿਨ ਰਿਕਵਰੀ ਵੀ ਸੰਭਾਲ ਸਕਦੇ ਹੋ। ਉੱਪਰ '?' ਬਟਨ ਤੋਂ ਇਹ ਟੂਰ ਕਦੇ ਵੀ ਦੁਬਾਰਾ ਚਲਾਓ।",
+      },
+    },
+  ]), []);
+
+  const cur = steps[idx] || steps[0];
+
   useEffect(() => {
-    if (!open) setIdx(0);
-  }, [open]);
+    if (!open) {
+      stopTourSpeech();
+      setIdx(0);
+      setRects({ spot: null, tap: null });
+      return undefined;
+    }
+    return () => stopTourSpeech();
+  }, [open, stopTourSpeech]);
+
+  // Switch page in background whenever step changes
+  useEffect(() => {
+    if (!open || !cur) return;
+    if (onNavigate && activeTab !== cur.tab) {
+      onNavigate(cur.tab);
+    }
+  }, [open, idx, cur?.tab]);
+
+  // Measure target element & animated tap marker
+  const measureTargets = useCallback(() => {
+    if (!open || !cur) return;
+    const findVisibleEl = (tourKey) => {
+      if (!tourKey) return null;
+      const list = Array.from(document.querySelectorAll(`[data-tour="${tourKey}"]`));
+      return list.find((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 4 && r.height > 4;
+      }) || list[0] || null;
+    };
+    const mainEl = findVisibleEl(cur.target);
+    const tapEl = findVisibleEl(cur.tapTarget) || mainEl;
+    const spotRect = mainEl ? mainEl.getBoundingClientRect() : null;
+    const tapRect = tapEl ? tapEl.getBoundingClientRect() : null;
+    setRects({
+      spot: spotRect && spotRect.width > 0 ? {
+        top: Math.max(8, spotRect.top - 6),
+        left: Math.max(6, spotRect.left - 6),
+        width: Math.min(window.innerWidth - 12, spotRect.width + 12),
+        height: Math.min(window.innerHeight - 16, spotRect.height + 12),
+        rawTop: spotRect.top,
+        rawBottom: spotRect.bottom,
+      } : null,
+      tap: tapRect && tapRect.width > 0 ? {
+        top: Math.min(window.innerHeight - 54, Math.max(18, tapRect.top + Math.min(34, tapRect.height * 0.25))),
+        left: Math.min(window.innerWidth - 96, Math.max(16, tapRect.left + Math.min(tapRect.width - 36, tapRect.width * 0.72))),
+      } : null,
+    });
+  }, [open, cur]);
+
+  useEffect(() => {
+    if (!open || !cur) return undefined;
+    const reduced = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t1 = setTimeout(() => {
+      const el = document.querySelector(`[data-tour="${cur.target}"]`);
+      if (el) {
+        try {
+          el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+        } catch (e) {}
+      }
+      measureTargets();
+    }, 150);
+    const t2 = setTimeout(measureTargets, 480);
+    window.addEventListener("resize", measureTargets);
+    window.addEventListener("scroll", measureTargets, true);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      window.removeEventListener("resize", measureTargets);
+      window.removeEventListener("scroll", measureTargets, true);
+    };
+  }, [open, idx, activeTab, cur, measureTargets]);
+
+  const speakCurrentStep = useCallback((forceSpeak = false) => {
+    if (!open || !cur) return;
+    stopTourSpeech();
+    if (!voiceOn && !forceSpeak) return;
+    const script = cur.voice[tourLang] || cur.voice.en;
+    setIsSpeaking(true);
+    speakAgroText(script, tourLang, () => {
+      setIsSpeaking(false);
+      if (autoAdvance && idx < steps.length - 1) {
+        autoTimerRef.current = setTimeout(() => {
+          setIdx((n) => Math.min(steps.length - 1, n + 1));
+        }, 1100);
+      }
+    });
+  }, [open, cur, voiceOn, tourLang, autoAdvance, idx, steps.length, stopTourSpeech]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const timer = setTimeout(() => {
+      if (voiceOn) speakCurrentStep(false);
+    }, 450);
+    return () => {
+      clearTimeout(timer);
+      stopTourSpeech();
+    };
+  }, [open, idx, tourLang, voiceOn]);
+
   if (!open) return null;
-  const cur = steps[idx];
+
+  const dockTop = Boolean(rects.spot && rects.spot.rawTop > window.innerHeight * 0.48 && rects.spot.rawBottom > window.innerHeight * 0.72);
+  const tapText = tourLang === "hi" ? "टैप करें" : tourLang === "pa" ? "ਟੈਪ ਕਰੋ" : "Tap here";
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Platform onboarding tour">
-      <div className="bg-white border border-[#DCE2D5] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5E7F47]">Quick Walkthrough · Step {idx + 1} of {steps.length}</span>
-          <button type="button" onClick={onSkip} className="text-xs font-bold text-[#646E62] hover:text-[#252525] px-2">Skip tour</button>
+    <>
+      {/* Interactive Spotlight Backdrop framing the active page segment */}
+      {rects.spot ? (
+        <div
+          className="agro-tour-spotlight"
+          aria-hidden="true"
+          style={{
+            top: `${rects.spot.top}px`,
+            left: `${rects.spot.left}px`,
+            width: `${rects.spot.width}px`,
+            height: `${rects.spot.height}px`,
+          }}
+        />
+      ) : (
+        <div className="fixed inset-0 z-[65] bg-black/50 pointer-events-none" aria-hidden="true" />
+      )}
+
+      {/* Animated Tap Hand & Ripple Pointer on active interactive target */}
+      {rects.tap && (
+        <div
+          className="agro-tour-tap-ring"
+          aria-hidden="true"
+          style={{ top: `${rects.tap.top}px`, left: `${rects.tap.left}px` }}
+        >
+          <div className="relative flex items-center justify-center w-10 h-10">
+            <span className="agro-tap-ripple absolute inset-0 rounded-full border-2 border-[#9CC27B] bg-[#88A76E]/25" />
+            <span className="agro-tap-hand relative z-10 w-8 h-8 rounded-full bg-[#14281F] border-2 border-[#9CC27B] text-white flex items-center justify-center shadow-lg">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5" />
+              </svg>
+            </span>
+          </div>
+          <span className="px-2 py-1 rounded-lg bg-[#14281F] text-[#EDF2E8] border border-[#9CC27B]/70 text-[10px] font-extrabold shadow-md whitespace-nowrap">
+            {tapText}
+          </span>
         </div>
-        <h3 className="text-lg font-extrabold text-[#252525]">{cur.title}</h3>
-        <p className="text-xs text-[#3E4F47] leading-relaxed">{cur.body}</p>
-        <div className="flex items-center gap-1.5 pt-1">
-          {steps.map((_, i) => (
-            <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= idx ? "bg-[#5E7F47]" : "bg-[#DCE2D5]"}`} />
-          ))}
-        </div>
-        <div className="flex items-center justify-between gap-2 pt-2">
-          <button
-            type="button"
-            disabled={idx === 0}
-            onClick={() => setIdx((n) => Math.max(0, n - 1))}
-            className="px-4 rounded-xl bg-[#F3F5F0] text-xs font-bold text-[#3E4F47] disabled:opacity-40"
-          >
-            Back
-          </button>
-          {idx < steps.length - 1 ? (
+      )}
+
+      {/* Docked Guided Visual + Voice Coach Card */}
+      <div
+        className={`fixed left-1/2 -translate-x-1/2 z-[70] w-[calc(100vw-1rem)] max-w-xl px-1 ${
+          dockTop ? "top-16 sm:top-20" : "bottom-16 md:bottom-5"
+        }`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Platform guided visual and voice tour"
+      >
+        <div className="bg-white border-2 border-[#5E7F47] rounded-3xl p-4 sm:p-5 shadow-2xl space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#EBF2E4] border border-[#B8CFA6] text-[10px] font-extrabold uppercase tracking-wider text-[#425C31]">
+                {cur.pageLabel[tourLang] || cur.pageLabel.en} · {idx + 1} / {steps.length}
+              </span>
+              {onSetLang && (
+                <div className="inline-flex items-center bg-[#F3F5F0] rounded-lg p-0.5 border border-[#DCE2D5]">
+                  {[
+                    { id: "en", label: "EN" },
+                    { id: "hi", label: "हिं" },
+                    { id: "pa", label: "ਪੰ" },
+                  ].map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => onSetLang(l.id)}
+                      className={`agro-inline-micro min-h-[28px] px-2 py-0.5 rounded-md text-[10px] font-extrabold transition ${
+                        tourLang === l.id ? "bg-[#5E7F47] text-white" : "text-[#3E4F47] hover:bg-white"
+                      }`}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <button
               type="button"
-              onClick={() => setIdx((n) => n + 1)}
-              className="th-btn-primary px-5 rounded-xl text-xs font-extrabold"
+              onClick={() => { stopTourSpeech(); onSkip(); }}
+              className="agro-inline-micro min-h-[32px] text-xs font-bold text-[#646E62] hover:text-[#252525] px-2 rounded-lg"
             >
-              Next →
+              {tourLang === "hi" ? "छोड़ें" : tourLang === "pa" ? "ਛੱਡੋ" : "Skip tour"}
             </button>
-          ) : (
+          </div>
+
+          <div className="space-y-1.5">
+            <h3 className="text-base sm:text-lg font-extrabold text-[#252525]">
+              {cur.title[tourLang] || cur.title.en}
+            </h3>
+            <p className="text-xs sm:text-[13px] text-[#3E4F47] leading-relaxed">
+              {cur.body[tourLang] || cur.body.en}
+            </p>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FDF4E7] border border-[#E8CCA4] text-[11px] font-bold text-[#8A5218]">
+              <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 15l-2 5L9 9l11 4-5 2z" />
+              </svg>
+              <span>{cur.tapHint[tourLang] || cur.tapHint.en}</span>
+            </div>
+          </div>
+
+          {/* Synchronized Multilingual Voice Tour Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F3F5F0] border border-[#DCE2D5] rounded-2xl px-3 py-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !voiceOn;
+                  setVoiceOn(next);
+                  if (!next) stopTourSpeech();
+                }}
+                className={`agro-inline-micro min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1.5 border transition ${
+                  voiceOn
+                    ? "bg-[#5E7F47] text-white border-[#5E7F47]"
+                    : "bg-white text-[#3E4F47] border-[#DCE2D5]"
+                }`}
+              >
+                <AgroIcon name="volume" className="w-3.5 h-3.5" />
+                <span>
+                  {voiceOn
+                    ? (tourLang === "hi" ? "आवाज़ चालू" : tourLang === "pa" ? "ਆਵਾਜ਼ ਚਾਲੂ" : "Voice ON")
+                    : (tourLang === "hi" ? "म्यूट" : tourLang === "pa" ? "ਮਿਊਟ" : "Muted")}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setVoiceOn(true);
+                  speakCurrentStep(true);
+                }}
+                className="agro-inline-micro min-h-[34px] px-2.5 py-1 rounded-xl bg-white border border-[#DCE2D5] text-[11px] font-bold text-[#3E4F47] hover:bg-[#EBF2E4]"
+              >
+                {tourLang === "hi" ? "फिर सुनें" : tourLang === "pa" ? "ਦੁਬਾਰਾ ਸੁਣੋ" : "Replay Audio"}
+              </button>
+
+              {isSpeaking && (
+                <span className="inline-flex items-end gap-0.5 h-3.5 px-1" aria-label="Voice playing">
+                  <span className="agro-eq-bar w-1 h-3 bg-[#5E7F47] rounded-full" style={{ animationDelay: "0ms" }} />
+                  <span className="agro-eq-bar w-1 h-3.5 bg-[#5E7F47] rounded-full" style={{ animationDelay: "180ms" }} />
+                  <span className="agro-eq-bar w-1 h-2.5 bg-[#5E7F47] rounded-full" style={{ animationDelay: "320ms" }} />
+                </span>
+              )}
+            </div>
+
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#3E4F47] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoAdvance}
+                onChange={(e) => setAutoAdvance(e.target.checked)}
+                className="w-3.5 h-3.5 rounded accent-[#5E7F47]"
+              />
+              <span>{tourLang === "hi" ? "स्वतः अगला" : tourLang === "pa" ? "ਆਟੋ ਅਗਲਾ" : "Auto-advance"}</span>
+            </label>
+          </div>
+
+          {/* Clickable Step Dots across all 10 screens */}
+          <div className="flex items-center gap-1">
+            {steps.map((s, i) => (
+              <button
+                key={s.target + i}
+                type="button"
+                aria-label={`Step ${i + 1}: ${s.title.en}`}
+                onClick={() => setIdx(i)}
+                className={`agro-inline-micro min-h-[16px] h-2 flex-1 rounded-full transition ${
+                  i === idx ? "bg-[#5E7F47]" : i < idx ? "bg-[#88A76E]" : "bg-[#DCE2D5] hover:bg-[#B8CFA6]"
+                }`}
+              />
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-0.5">
             <button
               type="button"
-              onClick={onComplete}
-              className="th-btn-primary px-5 rounded-xl text-xs font-extrabold"
+              disabled={idx === 0}
+              onClick={() => setIdx((n) => Math.max(0, n - 1))}
+              className="px-4 py-2 rounded-xl bg-[#F3F5F0] text-xs font-bold text-[#3E4F47] disabled:opacity-40"
             >
-              Finish Tour
+              {tourLang === "hi" ? "← पिछला" : tourLang === "pa" ? "← ਪਿਛਲਾ" : "← Back"}
             </button>
-          )}
+            {idx < steps.length - 1 ? (
+              <button
+                type="button"
+                onClick={() => setIdx((n) => n + 1)}
+                className="th-btn-primary px-5 py-2 rounded-xl text-xs font-extrabold"
+              >
+                {tourLang === "hi" ? "अगला →" : tourLang === "pa" ? "ਅਗਲਾ →" : "Next →"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => { stopTourSpeech(); onComplete(); }}
+                className="th-btn-primary px-5 py-2 rounded-xl text-xs font-extrabold"
+              >
+                {tourLang === "hi" ? "टूर पूरा करें ✓" : tourLang === "pa" ? "ਟੂਰ ਪੂਰਾ ਕਰੋ ✓" : "Finish Tour ✓"}
+              </button>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -4324,9 +4853,10 @@ function App() {
           <AnimatedNavTabs items={navItems} activeId={activeTab} onSelect={setActiveTab} />
 
           {/* RIGHT: GLOBAL SEARCH, THEME, HELP, NOTIFICATIONS & PROFILE */}
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div data-tour="header-controls" className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
+              data-tour="header-search"
               onClick={() => setShowSearchModal(true)}
               title="Search parcels, scans & crops (Ctrl+K)"
               className="w-9 sm:w-11 h-11 2xl:w-auto 2xl:px-2.5 rounded-xl bg-[#F3F5F0] border border-[#DCE2D5] text-[#3E4F47] hover:bg-[#DCE2D5]/50 transition inline-flex items-center justify-center gap-1.5 text-[11px] font-bold"
@@ -4819,6 +5349,10 @@ function App() {
 
       <OnboardingTourModal
         open={showTourModal}
+        lang={lang}
+        activeTab={activeTab}
+        onNavigate={(tab) => setActiveTab(tab)}
+        onSetLang={(nextLang) => updateSyncedPreferences({ language: nextLang })}
         onSkip={() => {
           setShowTourModal(false);
           if (currentUser?.farmer_id) {
@@ -5012,7 +5546,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
     <div className="space-y-6">
       
       {/* ACTIVE PARCEL SUMMARY & QUICK ACTIONS BAR */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white px-4 py-3 rounded-2xl border border-[#DCE2D5] shadow-xs">
+      <div data-tour="dash-parcel-bar" className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white px-4 py-3 rounded-2xl border border-[#DCE2D5] shadow-xs">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="text-[11px] font-extrabold text-[#646E62] uppercase tracking-wider shrink-0">
             {t("active_parcel", "Active Parcel")}:
@@ -5035,6 +5569,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
         <ClickSpark block sparkColor="#5E7F47" sparkRadius={16} sparkSize={7} sparkCount={7}>
           <div className="grid grid-cols-1 xs:grid-cols-2 sm:flex sm:items-center gap-2 w-full lg:w-auto">
             <button
+              data-tour="dash-voice-btn"
               onClick={handlePlayVoiceBriefing}
               className="th-btn-secondary text-xs px-3 sm:px-3.5 py-2 sm:py-1.5 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-xs truncate"
               title="Listen to today's agronomic advisory read aloud"
@@ -5058,7 +5593,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
       </div>
 
       {/* ROW 1: 4 TEAMHUB-STYLE CIRCULAR PROGRESS METRIC CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div data-tour="dash-kpis" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
         {/* Metric 1: Soil Moisture */}
         <SpotlightCard
@@ -5132,7 +5667,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
           className="p-4 flex items-center justify-between"
           style={{ borderRadius: "16px", padding: "1rem", boxShadow: "var(--shadow-xs)" }}
         >
-          <div>
+          <div data-tour="dash-sgi-card">
             <div className="text-xs font-bold text-[#646E62] flex items-center">
               <span>{t("card_sporulation_sgi", "Sporulation SGI")}</span>
               <AgroTooltip
@@ -5183,7 +5718,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
       </div>
 
       {/* ROW 2: MAIN TEAMHUB 3-COLUMN CONTENT GRID */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div data-tour="dash-charts" className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         
         {/* LEFT COLUMN (4 COLS): PROFILE + SOIL BAR CHART + NOTES */}
         <div className="lg:col-span-4 space-y-5">
@@ -6055,7 +6590,7 @@ function DiagnosisView({ parcel, currentUser, onNavigate, onToast, onNewReport, 
         </div>
 
         {/* SAMPLE SPECIMEN GALLERY (1-Click Test Row) */}
-        <div>
+        <div data-tour="diag-upload">
           <div className="text-xs font-bold text-[#3E4F47] mb-2 flex items-center justify-between">
             <span>{t("diag_samples_title", "Or test immediately with field specimen samples:")}</span>
             <span className="text-[10px] text-[#646E62]">{t("diag_click_hint", "Click any thumbnail to test")}</span>
@@ -6818,7 +7353,7 @@ function GeospatialView({ parcel, parcels = [], lang }) {
     <div className="space-y-6">
       
       {/* HEADER CARD */}
-      <div className="th-card p-6 space-y-4">
+      <div data-tour="geo-map" className="th-card p-6 space-y-4">
         
         {/* Title & Coordinates */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2D5] pb-3">
@@ -6840,7 +7375,7 @@ function GeospatialView({ parcel, parcels = [], lang }) {
         </div>
 
         {/* OPEN-SOURCE BASEMAP SWITCHER & REGIONAL PRESETS BAR */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F3F5F0] p-3 rounded-xl border border-[#DCE2D5]">
+        <div data-tour="geo-layers" className="flex flex-wrap items-center justify-between gap-3 bg-[#F3F5F0] p-3 rounded-xl border border-[#DCE2D5]">
           
           {/* Basemap Switcher */}
           <div className="flex items-center gap-2 flex-wrap">
@@ -7160,7 +7695,7 @@ function AnalyticsView({ parcel, liveForecast: parentLiveForecast, dailyPredicti
     <div className="space-y-6">
       
       {/* AUTONOMOUS DAILY FUNGAL SPORULATION & DISEASE PREDICTION ENGINE */}
-      <div className="th-card p-6 space-y-4">
+      <div data-tour="analytics-main" className="th-card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2D5] pb-3">
           <div>
             <h2 className="text-xl font-extrabold text-[#252525]">
@@ -7555,7 +8090,7 @@ function AdvisoryView({ lang, parcel, onNavigate }) {
     <div className="space-y-5">
 
       {/* Clean Editorial Header + Controls Card */}
-      <div className="th-card p-6 space-y-4">
+      <div data-tour="advisory-main" className="th-card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#DCE2D5] pb-4">
           <div>
             <h2 className="text-xl font-extrabold text-[#252525]">
@@ -8081,7 +8616,7 @@ function AssistantView({ parcel, currentUser, lang }) {
   const hasUserMessages = messages.some((m) => m.sender === "user");
 
   return (
-    <div className="th-card p-4 sm:p-6 space-y-3 sm:space-y-4 max-w-3xl mx-auto flex flex-col h-[calc(100vh-13rem)] min-h-[420px] max-h-[620px]">
+    <div data-tour="assistant-main" className="th-card p-4 sm:p-6 space-y-3 sm:space-y-4 max-w-3xl mx-auto flex flex-col h-[calc(100vh-13rem)] min-h-[420px] max-h-[620px]">
       
       {/* Header */}
       <div className="flex items-center justify-between border-b border-[#DCE2D5] pb-3 shrink-0">
@@ -8356,7 +8891,7 @@ function ProfileView({ parcel, parcels = [], currentParcelId, onSelectParcel, re
         </div>
 
         {/* Registered Farm Parcels (Netflix-Style Switcher Grid) */}
-        <div className="space-y-5 pt-4 border-t border-[#DCE2D5]">
+        <div data-tour="profile-parcels" className="space-y-5 pt-4 border-t border-[#DCE2D5]">
           <div className="text-center space-y-1">
             <h3 className="text-base sm:text-lg font-extrabold text-[#252525]">
               My Registered Farm Parcels ({parcels.length})
