@@ -124,7 +124,12 @@ def test_auth_and_sms_flow():
             "language": "hi",
         }
 
-        pred_res = client.post("/api/predict", files=files, data=form_data)
+        pred_res = client.post(
+            "/api/predict",
+            files=files,
+            data=form_data,
+            headers={"Authorization": f"Bearer {token}"},
+        )
         assert pred_res.status_code == 200, f"Error: {pred_res.text}"
         report = pred_res.json()
 
@@ -141,11 +146,15 @@ def test_auth_and_sms_flow():
         print(f"[PASS] SMS dispatch verified. SMS Length: {len(report['sms_text'])} characters")
 
         # 5. List SMS dispatches
-        sms_res = client.get("/api/sms")
+        sms_res = client.get("/api/sms", headers={"Authorization": f"Bearer {token}"})
         assert sms_res.status_code == 200
         sms_list = sms_res.json()
         assert len(sms_list) > 0
         assert any(s["phone_number"] == phone for s in sms_list)
+        assert client.delete(
+            f"/api/auth/account?farmer_id={farmer_id}",
+            headers={"Authorization": f"Bearer {token}"},
+        ).status_code == 200
         print("[PASS] GET /api/sms listed recent telemetry SMS successfully")
 
 if __name__ == "__main__":

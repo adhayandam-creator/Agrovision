@@ -2,6 +2,7 @@ package com.agrovision.agro.core.network
 
 import com.agrovision.agro.BuildConfig
 import kotlinx.serialization.json.Json
+import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -18,9 +19,27 @@ object NetworkModule {
         encodeDefaults = true
     }
 
-    fun createOkHttpClient(baseUrlProvider: BaseUrlProvider): OkHttpClient {
+    private fun authInterceptor(tokenProvider: (() -> String?)?): Interceptor = Interceptor { chain ->
+        val original = chain.request()
+        val token = tokenProvider?.invoke()?.trim().orEmpty()
+        if (token.isNotEmpty() && original.header("Authorization") == null) {
+            chain.proceed(
+                original.newBuilder()
+                    .header("Authorization", "Bearer $token")
+                    .build()
+            )
+        } else {
+            chain.proceed(original)
+        }
+    }
+
+    fun createOkHttpClient(
+        baseUrlProvider: BaseUrlProvider,
+        tokenProvider: (() -> String?)? = null,
+    ): OkHttpClient {
         val builder = OkHttpClient.Builder()
             .addInterceptor(baseUrlProvider.dynamicBaseUrlInterceptor())
+            .addInterceptor(authInterceptor(tokenProvider))
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
@@ -34,9 +53,13 @@ object NetworkModule {
         return builder.build()
     }
 
-    fun createSseOkHttpClient(baseUrlProvider: BaseUrlProvider): OkHttpClient {
+    fun createSseOkHttpClient(
+        baseUrlProvider: BaseUrlProvider,
+        tokenProvider: (() -> String?)? = null,
+    ): OkHttpClient {
         return OkHttpClient.Builder()
             .addInterceptor(baseUrlProvider.dynamicBaseUrlInterceptor())
+            .addInterceptor(authInterceptor(tokenProvider))
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.MILLISECONDS)
             .retryOnConnectionFailure(true)

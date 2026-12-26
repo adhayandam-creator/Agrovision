@@ -40,6 +40,9 @@ def test_voice_tts_streaming():
 
 def test_telemetry_comparison_and_sms():
     with TestClient(app) as client:
+        login_res = client.post("/api/auth/login", json={"phone": "9382657200", "demo_login": True})
+        assert login_res.status_code == 200, login_res.text
+        hdrs = {"Authorization": f"Bearer {login_res.json()['auth_token']}"}
         dataset_dir = DATA_ROOT / "dataset"
         sample_img = next(dataset_dir.glob("*/*.jpg"), None)
         assert sample_img is not None
@@ -61,7 +64,7 @@ def test_telemetry_comparison_and_sms():
             "language": "hi",
         }
 
-        res = client.post("/api/predict", files=files, data=form_data)
+        res = client.post("/api/predict", files=files, data=form_data, headers=hdrs)
         assert res.status_code == 200, f"Error: {res.text}"
         data = res.json()
 

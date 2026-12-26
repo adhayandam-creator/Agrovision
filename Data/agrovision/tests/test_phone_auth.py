@@ -73,7 +73,10 @@ def test_phone_auth_isolation_and_verification():
         assert token_a and user_a["has_pin"] is True
 
         # 3b. Account creation must immediately log/dispatch an automated WhatsApp notification to test_phone
-        notif_logs_res = client.get(f"/api/notifications/logs?farmer_id={farmer_id}&channel=whatsapp&limit=10")
+        notif_logs_res = client.get(
+            f"/api/notifications/logs?farmer_id={farmer_id}&channel=whatsapp&limit=10",
+            headers={"Authorization": f"Bearer {token_a}"},
+        )
         assert notif_logs_res.status_code == 200, notif_logs_res.text
         notif_logs = notif_logs_res.json()
         assert any(
@@ -85,7 +88,10 @@ def test_phone_auth_isolation_and_verification():
         ), f"Expected account_created WhatsApp log for {test_phone}, got {notif_logs}"
 
         # 3c. Hourly automation schedule endpoint returns Hourly status
-        hourly_res = client.get("/api/notifications/hourly-digest/status")
+        hourly_res = client.get(
+            "/api/notifications/hourly-digest/status",
+            headers={"Authorization": f"Bearer {token_a}"},
+        )
         assert hourly_res.status_code == 200, hourly_res.text
         hourly_json = hourly_res.json()
         assert "hourly" in (hourly_json.get("schedule") or "").lower()

@@ -3,25 +3,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.database import get_db
+from app.models.farmer import Farmer
 from app.models.report import DiseaseReport
 from app.models.feedback import FarmerFeedback
 from app.schemas.feedback import FeedbackCreate, FeedbackOut
+from app.services.farmer_auth import get_owned_report, require_current_farmer
 
 router = APIRouter(prefix="/api/feedback", tags=["Farmer Feedback & Confirmation Loop"])
 
 @router.post("", response_model=FeedbackOut)
-async def submit_feedback(fb_in: FeedbackCreate, db: AsyncSession = Depends(get_db)):
+async def submit_feedback(
+    fb_in: FeedbackCreate,
+    current_farmer: Farmer = Depends(require_current_farmer),
+    db: AsyncSession = Depends(get_db),
+):
     """
     Farmer confirmation loop: Did the recommended agricultural solution work?
+    Strictly verifies the authenticated farmer owns the report.
     """
-    # Verify report exists
-    result = await db.execute(select(DiseaseReport).where(DiseaseReport.id == fb_in.report_id))
-    report = result.scalar_one_or_none()
-    if not report:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Report with id '{fb_in.report_id}' not found.",
-        )
+    report = await get_owned_report(db, fb_in.report_id, current_farmer)
 
     # Check if feedback already exists for this report
     fb_res = await db.execute(select(FarmerFeedback).where(FarmerFeedback.report_id == fb_in.report_id))

@@ -27,6 +27,12 @@ from app.services.risk_service import predictive_risk_engine
 from app.services.advisory_service import ai_advisory_engine
 from app.services.voice_chat_service import voice_chat_service
 from app.services.crops_service import crops_registry_service
+from app.services.farmer_auth import (
+    assert_same_farmer,
+    build_signed_upload_url,
+    get_owned_farm,
+    require_current_farmer,
+)
 from app.services.sms_service import sms_service
 
 logger = logging.getLogger("agrovision.routers.predict")
@@ -51,12 +57,27 @@ async def analyze_crop(
     farmer_id: Optional[str] = Form(None),
     farm_id: Optional[str] = Form(None),
     language: str = Form("en"),
+    current_farmer: Farmer = Depends(require_current_farmer),
     db: AsyncSession = Depends(get_db),
 ):
     """
     Core AGROVISION Agricultural Intelligence endpoint:
     Combines Vision AI (SAHI) + Live/GIS Weather + Predictive Risk Engine + AI Advisory.
+    Strictly scoped to the authenticated farmer and their owned parcel.
     """
+    # 0. Authorization & Ownership Checks
+    assert_same_farmer(
+        current_farmer,
+        farmer_id,
+        "Forbidden: cannot create a diagnostic report under another farmer's account.",
+    )
+    if farm_id and farm_id.strip():
+        await get_owned_farm(db, farm_id.strip(), current_farmer)
+        farm_id = farm_id.strip()
+    else:
+        farm_id = None
+    farmer_id = current_farmer.id
+
     # 1. Validation
     if not files:
         raise HTTPException(
@@ -238,22 +259,10 @@ async def analyze_crop(
         language=language,
     )
 
-    # 8. Look up farmer for SMS
-    farmer_name = "Kisan Mitra"
-    farmer_phone = "9382657200"
-    if farmer_id:
-        f_res = await db.execute(select(Farmer).where(Farmer.id == farmer_id))
-        farmer_obj = f_res.scalar_one_or_none()
-        if farmer_obj:
-            farmer_name = farmer_obj.name
-            farmer_phone = farmer_obj.phone or farmer_phone
-    else:
-        f_res = await db.execute(select(Farmer).order_by(Farmer.created_at.desc()).limit(1))
-        farmer_obj = f_res.scalar_one_or_none()
-        if farmer_obj:
-            farmer_id = farmer_obj.id
-            farmer_name = farmer_obj.name
-            farmer_phone = farmer_obj.phone or farmer_phone
+    # 8. Bind report & SMS strictly to authenticated farmer
+    farmer_obj = current_farmer
+    farmer_name = farmer_obj.name or "Kisan Mitra"
+    farmer_phone = farmer_obj.phone or "9382657200"
 
     # 9. Persist to SQLite Database
     report = DiseaseReport(
@@ -283,7 +292,7 @@ async def analyze_crop(
         scan_outs.append(
             ImageScanOut(
                 id=scan.id,
-                image_url=f"/uploads/{unique_name}",
+                image_url=build_signed_upload_url(current_farmer.id, unique_name),
                 original_filename=orig_name,
             )
         )

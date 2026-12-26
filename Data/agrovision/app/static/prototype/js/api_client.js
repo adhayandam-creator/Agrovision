@@ -216,7 +216,9 @@ window.AgriAPI = {
   async getFarms(farmerId = null) {
     try {
       const q = farmerId ? `?farmer_id=${encodeURIComponent(farmerId)}` : "";
-      const res = await fetch(`${this.baseUrl}/api/farms${q}`);
+      const res = await fetch(`${this.baseUrl}/api/farms${q}`, {
+        headers: this._authHeaders(),
+      });
       if (!res.ok) throw new Error("Farms fetch failed");
       const data = await res.json();
       if (Array.isArray(data)) return data;
@@ -234,7 +236,7 @@ window.AgriAPI = {
   async createFarm(payload) {
     const res = await fetch(`${this.baseUrl}/api/farms`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: this._authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
@@ -247,7 +249,7 @@ window.AgriAPI = {
   async updateFarm(farmId, payload) {
     const res = await fetch(`${this.baseUrl}/api/farms/${encodeURIComponent(farmId)}`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: this._authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
@@ -260,6 +262,7 @@ window.AgriAPI = {
   async deleteFarm(farmId) {
     const res = await fetch(`${this.baseUrl}/api/farms/${encodeURIComponent(farmId)}`, {
       method: "DELETE",
+      headers: this._authHeaders(),
     });
     if (!res.ok) throw new Error("Failed to remove parcel");
     return await res.json();
@@ -345,7 +348,9 @@ window.AgriAPI = {
       if (farmerId) qs.set("farmer_id", farmerId);
       if (farmId) qs.set("farm_id", farmId);
       const qStr = qs.toString() ? `?${qs.toString()}` : "";
-      const res = await fetch(`${this.baseUrl}/api/reports${qStr}`);
+      const res = await fetch(`${this.baseUrl}/api/reports${qStr}`, {
+        headers: this._authHeaders(),
+      });
       if (!res.ok) throw new Error("Reports fetch failed");
       const data = await res.json();
       if (Array.isArray(data)) {
@@ -366,6 +371,7 @@ window.AgriAPI = {
     try {
       const res = await fetch(`${this.baseUrl}/api/predict`, {
         method: "POST",
+        headers: this._authHeaders(),
         body: formData,
       });
       if (res.ok) {
@@ -960,7 +966,7 @@ window.AgriAPI = {
     try {
       const res = await fetch(`${this.baseUrl}/api/feedback`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: this._authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error("Feedback submission failed");
@@ -976,7 +982,7 @@ window.AgriAPI = {
     try {
       const res = await fetch(`${this.baseUrl}/api/sms/send`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: this._authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ report_id: reportId, phone_number: phoneNumber }),
       });
       if (!res.ok) throw new Error("SMS dispatch failed");
@@ -990,7 +996,9 @@ window.AgriAPI = {
   // 7. Get SMS List
   async getSMSList() {
     try {
-      const res = await fetch(`${this.baseUrl}/api/sms`);
+      const res = await fetch(`${this.baseUrl}/api/sms`, {
+        headers: this._authHeaders(),
+      });
       if (!res.ok) return [];
       return await res.json();
     } catch (err) {
@@ -1331,7 +1339,9 @@ window.AgriAPI = {
   async getNotificationConfig(farmerId = null) {
     try {
       const q = farmerId ? `?farmer_id=${encodeURIComponent(farmerId)}` : "";
-      const res = await fetch(`${this.baseUrl}/api/notifications/config${q}`);
+      const res = await fetch(`${this.baseUrl}/api/notifications/config${q}`, {
+        headers: this._authHeaders(),
+      });
       if (!res.ok) throw new Error("Failed to load notification config");
       return await res.json();
     } catch (e) {
@@ -1362,7 +1372,7 @@ window.AgriAPI = {
   async saveNotificationConfig(payload) {
     const res = await fetch(`${this.baseUrl}/api/notifications/config`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: this._authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
@@ -1375,7 +1385,7 @@ window.AgriAPI = {
   async sendNotification({ farmer_id = null, phone_number = "9382657200", channel = "both", message_text = "", report_id = null, live = true } = {}) {
     const res = await fetch(`${this.baseUrl}/api/notifications/send`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: this._authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ farmer_id, phone_number, channel, message_text, report_id, live }),
     });
     if (!res.ok) {
@@ -1390,7 +1400,9 @@ window.AgriAPI = {
       const qs = new URLSearchParams({ limit: String(limit) });
       if (farmerId) qs.set("farmer_id", farmerId);
       if (channel && channel !== "all") qs.set("channel", channel);
-      const res = await fetch(`${this.baseUrl}/api/notifications/logs?${qs.toString()}`);
+      const res = await fetch(`${this.baseUrl}/api/notifications/logs?${qs.toString()}`, {
+        headers: this._authHeaders(),
+      });
       if (res.ok) return await res.json();
     } catch (e) {}
     return [];
@@ -1400,7 +1412,7 @@ window.AgriAPI = {
     try {
       await fetch(`${this.baseUrl}/api/notifications/mark-read`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: this._authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ farmer_id: farmerId, log_id: logId }),
       });
     } catch (e) {}
@@ -1408,14 +1420,17 @@ window.AgriAPI = {
 
   async clearNotificationLogs(farmerId = null) {
     const q = farmerId ? `?farmer_id=${encodeURIComponent(farmerId)}` : "";
-    const res = await fetch(`${this.baseUrl}/api/notifications/logs${q}`, { method: "DELETE" });
+    const res = await fetch(`${this.baseUrl}/api/notifications/logs${q}`, {
+      method: "DELETE",
+      headers: this._authHeaders(),
+    });
     return res.ok ? await res.json() : { cleared: false };
   },
 
   async simulateInboundNotification({ farmer_id = null, phone_number = "9382657200", channel = "whatsapp", message_text = "", live_reply = false } = {}) {
     const res = await fetch(`${this.baseUrl}/api/notifications/inbound/simulate`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: this._authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ farmer_id, phone_number, channel, message_text, live_reply }),
     });
     if (!res.ok) {
@@ -1426,30 +1441,50 @@ window.AgriAPI = {
   },
 
   getNotificationsStreamUrl(farmerId = null) {
-    const q = farmerId ? `?farmer_id=${encodeURIComponent(farmerId)}` : "";
+    const qs = new URLSearchParams();
+    if (farmerId) qs.set("farmer_id", farmerId);
+    try {
+      const raw = localStorage.getItem("agrovision_user");
+      if (raw) {
+        const u = JSON.parse(raw);
+        if (u && u.auth_token) qs.set("token", u.auth_token);
+      }
+    } catch (e) {}
+    const q = qs.toString() ? `?${qs.toString()}` : "";
     return `${this.baseUrl}/api/notifications/stream${q}`;
   },
 
   async getWhatsAppBridgeStatus() {
     try {
-      const res = await fetch(`${this.baseUrl}/api/notifications/whatsapp/bridge/status`);
+      const res = await fetch(`${this.baseUrl}/api/notifications/whatsapp/bridge/status`, {
+        headers: this._authHeaders(),
+      });
       if (res.ok) return await res.json();
     } catch (e) {}
     return { status: "offline" };
   },
 
   async connectWhatsAppBridge() {
-    const res = await fetch(`${this.baseUrl}/api/notifications/whatsapp/bridge/connect`, { method: "POST" });
+    const res = await fetch(`${this.baseUrl}/api/notifications/whatsapp/bridge/connect`, {
+      method: "POST",
+      headers: this._authHeaders(),
+    });
     return res.ok ? await res.json() : { status: "offline" };
   },
 
   async logoutWhatsAppBridge() {
-    const res = await fetch(`${this.baseUrl}/api/notifications/whatsapp/bridge/logout`, { method: "POST" });
+    const res = await fetch(`${this.baseUrl}/api/notifications/whatsapp/bridge/logout`, {
+      method: "POST",
+      headers: this._authHeaders(),
+    });
     return res.ok ? await res.json() : { ok: false };
   },
 
   async requestWhatsAppPairingCode() {
-    const res = await fetch(`${this.baseUrl}/api/notifications/whatsapp/bridge/pairing-code`, { method: "POST" });
+    const res = await fetch(`${this.baseUrl}/api/notifications/whatsapp/bridge/pairing-code`, {
+      method: "POST",
+      headers: this._authHeaders(),
+    });
     return res.json();
   },
 
@@ -1459,7 +1494,9 @@ window.AgriAPI = {
 
   async getHourlyDigestStatus() {
     try {
-      const res = await fetch(`${this.baseUrl}/api/notifications/hourly-digest/status`);
+      const res = await fetch(`${this.baseUrl}/api/notifications/hourly-digest/status`, {
+        headers: this._authHeaders(),
+      });
       if (res.ok) return await res.json();
     } catch (e) {}
     return null;

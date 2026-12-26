@@ -22,6 +22,13 @@ from app.models.farmer import Farmer, FarmerUnblockRequest, Farm, PhoneOtpChalle
 from app.models.report import DiseaseReport, SMSNotification
 from app.schemas.farmer import FarmerOut
 from app.services.admin_security import build_fallback_reason_i18n
+from app.services.farmer_auth import (
+    assert_same_farmer,
+    issue_auth_token as _issue_auth_token,
+    raise_if_admin_locked as _raise_if_admin_locked,
+    require_current_farmer,
+    verify_auth_token as _verify_auth_token,
+)
 from app.services.messaging_service import messaging_service
 
 APPEALS_DIR = PREDICTIONS_DIR / "private_appeals"
@@ -30,66 +37,11 @@ APPEALS_DIR.mkdir(parents=True, exist_ok=True)
 logger = logging.getLogger("agrovision.auth")
 router = APIRouter(prefix="/api/auth", tags=["Farmer Authentication & Profile"])
 
-_AUTH_SECRET_PATH = PREDICTIONS_DIR / ".auth_secret"
 _PIN_ITERATIONS = 200_000
 _OTP_TTL_SECONDS = 300
 _OTP_MAX_ATTEMPTS = 5
 _PIN_MAX_FAILURES = 5
 _PIN_LOCK_MINUTES = 5
-
-
-def _get_auth_secret() -> bytes:
-    env_secret = os.getenv("AGROVISION_AUTH_SECRET")
-    if env_secret:
-        return env_secret.encode("utf-8")
-    if _AUTH_SECRET_PATH.exists():
-        raw = _AUTH_SECRET_PATH.read_text(encoding="utf-8").strip()
-        if raw:
-            return raw.encode("utf-8")
-    generated = secrets.token_hex(32)
-    try:
-        _AUTH_SECRET_PATH.write_text(generated, encoding="utf-8")
-    except Exception as exc:
-        logger.warning(f"Could not persist auth secret file: {exc}")
-    return generated.encode("utf-8")
-
-
-def _b64u_encode(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
-
-
-def _b64u_decode(val: str) -> bytes:
-    pad = "=" * (-len(val) % 4)
-    return base64.urlsafe_b64decode(val + pad)
-
-
-def _issue_auth_token(farmer_id: str, ttl_seconds: int = 86400 * 7) -> str:
-    payload = json.dumps({"fid": farmer_id, "exp": int(time.time()) + ttl_seconds}, separators=(",", ":")).encode("utf-8")
-    payload_b64 = _b64u_encode(payload)
-    sig = hmac.new(_get_auth_secret(), payload_b64.encode("ascii"), hashlib.sha256).digest()
-    return f"{payload_b64}.{_b64u_encode(sig)}"
-
-
-def _verify_auth_token(authorization: Optional[str]) -> str:
-    if not authorization or not authorization.lower().startswith("bearer "):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication session token required.")
-    token = authorization.split(" ", 1)[1].strip()
-    if "." not in token:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid session token format.")
-    payload_b64, sig_b64 = token.split(".", 1)
-    expected_sig = _b64u_encode(hmac.new(_get_auth_secret(), payload_b64.encode("ascii"), hashlib.sha256).digest())
-    if not hmac.compare_digest(sig_b64, expected_sig):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or tampered session token.")
-    try:
-        data = json.loads(_b64u_decode(payload_b64).decode("utf-8"))
-    except Exception:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Corrupted session token.")
-    if int(data.get("exp", 0)) < int(time.time()):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session expired. Please sign in again.")
-    fid = data.get("fid")
-    if not fid:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid session subject.")
-    return str(fid)
 
 
 def _hash_pin(pin: str) -> str:
@@ -123,34 +75,6 @@ def _as_utc(dt: Optional[datetime]) -> Optional[datetime]:
     if dt is None:
         return None
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
-
-
-def _raise_if_admin_locked(farmer: Optional[Farmer]) -> None:
-    if farmer and bool(getattr(farmer, "admin_locked", False)):
-        raw_reason = getattr(farmer, "admin_lock_reason", None) or "Administrative security review"
-        reason_i18n = None
-        raw_i18n = getattr(farmer, "admin_lock_reason_i18n", None)
-        if raw_i18n:
-            try:
-                parsed = json.loads(raw_i18n)
-                if isinstance(parsed, dict) and parsed:
-                    reason_i18n = parsed
-            except Exception:
-                reason_i18n = None
-        if not reason_i18n:
-            reason_i18n = build_fallback_reason_i18n(raw_reason)
-        raise HTTPException(
-            status_code=423,
-            detail={
-                "code": "ACCOUNT_LOCKED",
-                "message": "Your AGROVISION account has been locked by an administrator.",
-                "reason": raw_reason,
-                "reason_i18n": reason_i18n,
-                "farmer_id": farmer.id,
-                "farmer_name": farmer.name,
-                "phone": farmer.phone,
-            },
-        )
 
 
 class PhoneOtpSendRequest(BaseModel):
@@ -604,17 +528,14 @@ async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
 
 @router.get("/me", response_model=AuthResponse)
 async def get_current_user(
-    authorization: Optional[str] = Header(None),
+    farmer_id: Optional[str] = Query(None),
+    current_farmer: Farmer = Depends(require_current_farmer),
     db: AsyncSession = Depends(get_db),
 ):
     """Returns the currently authenticated farmer session strictly verified via Bearer token."""
-    farmer_id = _verify_auth_token(authorization)
-    farmer = (await db.execute(select(Farmer).where(Farmer.id == farmer_id))).scalar_one_or_none()
-    if not farmer:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Authenticated farmer account not found.")
-    _raise_if_admin_locked(farmer)
-    farm_obj = (await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).limit(1))).scalar_one_or_none()
-    return _build_auth_response(farmer, farm_obj, "Current session verified.")
+    assert_same_farmer(current_farmer, farmer_id, "Session token does not match requested farmer account.")
+    farm_obj = (await db.execute(select(Farm).where(Farm.farmer_id == current_farmer.id).limit(1))).scalar_one_or_none()
+    return _build_auth_response(current_farmer, farm_obj, "Current session verified.")
 
 
 async def _verify_firebase_id_token(id_token: str) -> dict:
@@ -715,20 +636,12 @@ async def google_login(req: GoogleAuthRequest, db: AsyncSession = Depends(get_db
 @router.post("/onboarding", response_model=AuthResponse)
 async def complete_onboarding(
     req: OnboardingRequest,
-    authorization: Optional[str] = Header(None),
+    current_farmer: Farmer = Depends(require_current_farmer),
     db: AsyncSession = Depends(get_db),
 ):
     """Saves personalized farmer & primary farm setup after first login."""
-    if authorization:
-        token_fid = _verify_auth_token(authorization)
-        if token_fid != req.farmer_id:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Session token does not match farmer account.")
-
-    res = await db.execute(select(Farmer).where(Farmer.id == req.farmer_id))
-    farmer = res.scalar_one_or_none()
-    if not farmer:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farmer account not found.")
-    _raise_if_admin_locked(farmer)
+    assert_same_farmer(current_farmer, req.farmer_id, "Session token does not match farmer account.")
+    farmer = current_farmer
 
     prev_phone = farmer.phone
     farmer.name = req.name.strip() or farmer.name
@@ -873,17 +786,16 @@ async def permanently_delete_farmer(db: AsyncSession, farmer_id: str) -> dict:
 @router.delete("/account")
 async def delete_farmer_account(
     farmer_id: str = Query(..., description="Farmer UUID to permanently delete"),
-    authorization: Optional[str] = Header(None),
+    current_farmer: Farmer = Depends(require_current_farmer),
     db: AsyncSession = Depends(get_db),
 ):
     """Permanently deletes the farmer profile, farms, reports, SMS logs, and uploaded scan images."""
-    token_fid = _verify_auth_token(authorization)
-    if token_fid != farmer_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You are not authorized to delete another farmer's account.",
-        )
-    return await permanently_delete_farmer(db, farmer_id)
+    assert_same_farmer(
+        current_farmer,
+        farmer_id,
+        "You are not authorized to delete another farmer's account.",
+    )
+    return await permanently_delete_farmer(db, current_farmer.id)
 
 
 @router.post("/unlock-request")

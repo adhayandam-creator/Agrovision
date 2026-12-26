@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 import java.io.IOException
 
 private val Context.agroSessionDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -39,13 +40,21 @@ class SessionManager(private val context: Context) {
         val SERVER_BASE_URL = stringPreferencesKey("server_base_url")
     }
 
+    @Volatile
+    private var cachedAuthToken: String? = null
+
     val sessionFlow: Flow<SessionState> = context.agroSessionDataStore.data
         .catch { exception ->
             if (exception is IOException) emit(emptyPreferences()) else throw exception
         }
-        .map { prefs -> prefs.toSessionState() }
+        .map { prefs ->
+            prefs.toSessionState().also { cachedAuthToken = it.authToken }
+        }
 
     suspend fun getCurrentSession(): SessionState = sessionFlow.first()
+
+    fun currentAuthTokenSync(): String? =
+        cachedAuthToken ?: runCatching { runBlocking { sessionFlow.first().authToken } }.getOrNull()
 
     suspend fun saveAuthSession(
         farmerId: String,
@@ -67,6 +76,7 @@ class SessionManager(private val context: Context) {
             prefs[Keys.FARMER_ID] = farmerId
             if (!farmId.isNullOrBlank()) prefs[Keys.FARM_ID] = farmId else prefs.remove(Keys.FARM_ID)
             if (!authToken.isNullOrBlank()) prefs[Keys.AUTH_TOKEN] = authToken else prefs.remove(Keys.AUTH_TOKEN)
+            cachedAuthToken = authToken?.takeIf { it.isNotBlank() }
             prefs[Keys.HAS_PIN] = hasPin
             prefs[Keys.ONBOARDED] = onboarded
             prefs[Keys.PREFERRED_LANGUAGE] = normalizedLang
@@ -114,6 +124,7 @@ class SessionManager(private val context: Context) {
     }
 
     suspend fun clearSession() {
+        cachedAuthToken = null
         context.agroSessionDataStore.edit { prefs ->
             val preservedLang = prefs[Keys.PREFERRED_LANGUAGE] ?: "en"
             prefs.clear()

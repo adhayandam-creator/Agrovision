@@ -4,7 +4,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
@@ -14,6 +14,15 @@ from app.database import get_db
 from app.models.farmer import Farm, Farmer
 from app.models.notification import NotificationChannelConfig, NotificationLog
 from app.config import FIXED_SENDER_PHONE, DEFAULT_RECIPIENT_PHONE
+from app.services.farmer_auth import (
+    assert_same_farmer,
+    get_owned_notification_log,
+    get_owned_report,
+    load_verified_farmer,
+    require_current_farmer,
+    verify_auth_token,
+    verify_raw_token,
+)
 from app.services.messaging_service import (
     broadcaster,
     messaging_service,
@@ -109,18 +118,25 @@ def _serialize_config(
 
 @router.get("/config")
 async def get_notification_config(
-    farmer_id: Optional[str] = Query(None), db: AsyncSession = Depends(get_db)
+    farmer_id: Optional[str] = Query(None),
+    current_farmer: Farmer = Depends(require_current_farmer),
+    db: AsyncSession = Depends(get_db),
 ):
-    cfg = await messaging_service.get_or_create_config(db, farmer_id)
+    assert_same_farmer(current_farmer, farmer_id)
+    cfg = await messaging_service.get_or_create_config(db, current_farmer.id)
     br = await messaging_service.get_wa_bridge_status()
     return _serialize_config(cfg, bridge_status=br)
 
 
 @router.put("/config")
 async def update_notification_config(
-    req: ChannelConfigUpdate, db: AsyncSession = Depends(get_db)
+    req: ChannelConfigUpdate,
+    current_farmer: Farmer = Depends(require_current_farmer),
+    db: AsyncSession = Depends(get_db),
 ):
-    cfg = await messaging_service.get_or_create_config(db, req.farmer_id)
+    if req.farmer_id and req.farmer_id.strip() != "global":
+        assert_same_farmer(current_farmer, req.farmer_id)
+    cfg = await messaging_service.get_or_create_config(db, current_farmer.id)
     for field, val in req.model_dump(exclude={"farmer_id"}, exclude_unset=True).items():
         if field == "test_phone" and val:
             val = normalize_indian_phone(val)[0]
@@ -133,34 +149,39 @@ async def update_notification_config(
 
 
 @router.get("/whatsapp/bridge/status")
-async def wa_bridge_status():
+async def wa_bridge_status(current_farmer: Farmer = Depends(require_current_farmer)):
     return await messaging_service.get_wa_bridge_status()
 
 
 @router.post("/whatsapp/bridge/connect")
-async def wa_bridge_connect():
+async def wa_bridge_connect(current_farmer: Farmer = Depends(require_current_farmer)):
     return await messaging_service.connect_wa_bridge()
 
 
 @router.post("/whatsapp/bridge/logout")
-async def wa_bridge_logout():
+async def wa_bridge_logout(current_farmer: Farmer = Depends(require_current_farmer)):
     return await messaging_service.logout_wa_bridge()
 
 
 @router.post("/whatsapp/bridge/pairing-code")
-async def wa_bridge_pairing_code():
+async def wa_bridge_pairing_code(current_farmer: Farmer = Depends(require_current_farmer)):
     return await messaging_service.request_wa_pairing_code(FIXED_SENDER_PHONE)
 
 
 @router.post("/send")
 async def send_multi_channel_notification(
-    req: SendNotificationRequest, db: AsyncSession = Depends(get_db)
+    req: SendNotificationRequest,
+    current_farmer: Farmer = Depends(require_current_farmer),
+    db: AsyncSession = Depends(get_db),
 ):
     """
-    Sends a live or sandbox WhatsApp and/or SMS alert to target mobile (default test: 9382657200).
-    Uses free gateways (CallMeBot / Meta Cloud / Android SIM HTTP / Textbelt 1-free-per-day) and deep links.
+    Sends a live or sandbox WhatsApp and/or SMS alert strictly scoped to the authenticated farmer.
     """
-    cfg = await messaging_service.get_or_create_config(db, req.farmer_id)
+    assert_same_farmer(current_farmer, req.farmer_id)
+    if req.report_id:
+        await get_owned_report(db, req.report_id, current_farmer)
+
+    cfg = await messaging_service.get_or_create_config(db, current_farmer.id)
     digits10, _, _ = normalize_indian_phone(req.phone_number or cfg.test_phone)
 
     msg_text = (req.message_text or "").strip()
@@ -169,19 +190,18 @@ async def send_multi_channel_notification(
         crop = "Crop"
         location = "Your Farm"
         lat, lon = 23.2324, 87.8615
-        if req.farmer_id:
-            fm = (
-                await db.execute(
-                    select(Farm).where(Farm.farmer_id == req.farmer_id).order_by(Farm.created_at.desc()).limit(1)
-                )
-            ).scalar_one_or_none()
-            if fm:
-                crop = fm.current_crop or crop
-                location = fm.region or fm.farm_name or location
-                if fm.latitude is not None:
-                    lat = fm.latitude
-                if fm.longitude is not None:
-                    lon = fm.longitude
+        fm = (
+            await db.execute(
+                select(Farm).where(Farm.farmer_id == current_farmer.id).order_by(Farm.created_at.desc()).limit(1)
+            )
+        ).scalar_one_or_none()
+        if fm:
+            crop = fm.current_crop or crop
+            location = fm.region or fm.farm_name or location
+            if fm.latitude is not None:
+                lat = fm.latitude
+            if fm.longitude is not None:
+                lon = fm.longitude
         fc = weather_service.get_live_forecast_and_diurnal(lat=lat, lon=lon, region=location)
         msg_text = (
             f"🌾 [AGROVISION Alert - {location}]\n"
@@ -199,7 +219,7 @@ async def send_multi_channel_notification(
             phone_number=digits10,
             message_text=msg_text,
             config=cfg,
-            farmer_id=req.farmer_id,
+            farmer_id=current_farmer.id,
             report_id=req.report_id,
             live=req.live,
         )
@@ -211,7 +231,7 @@ async def send_multi_channel_notification(
             phone_number=digits10,
             message_text=msg_text,
             config=cfg,
-            farmer_id=req.farmer_id,
+            farmer_id=current_farmer.id,
             report_id=req.report_id,
             live=req.live,
         )
@@ -228,15 +248,11 @@ async def list_notification_logs(
     farmer_id: Optional[str] = Query(None),
     channel: Optional[str] = Query(None),
     limit: int = Query(40, ge=1, le=200),
+    current_farmer: Farmer = Depends(require_current_farmer),
     db: AsyncSession = Depends(get_db),
 ):
-    query = select(NotificationLog)
-    if farmer_id:
-        cfg = await messaging_service.get_or_create_config(db, farmer_id)
-        test_digits = normalize_indian_phone(cfg.test_phone)[0]
-        query = query.where(
-            (NotificationLog.farmer_id == farmer_id) | (NotificationLog.phone_number == test_digits)
-        )
+    assert_same_farmer(current_farmer, farmer_id)
+    query = select(NotificationLog).where(NotificationLog.farmer_id == current_farmer.id)
     if channel and channel != "all":
         query = query.where(NotificationLog.channel == channel.lower())
     query = query.order_by(NotificationLog.created_at.desc()).limit(limit)
@@ -246,12 +262,16 @@ async def list_notification_logs(
 
 
 @router.post("/mark-read")
-async def mark_notifications_read(req: MarkReadRequest, db: AsyncSession = Depends(get_db)):
-    stmt = update(NotificationLog).values(read=True)
+async def mark_notifications_read(
+    req: MarkReadRequest,
+    current_farmer: Farmer = Depends(require_current_farmer),
+    db: AsyncSession = Depends(get_db),
+):
+    assert_same_farmer(current_farmer, req.farmer_id)
+    stmt = update(NotificationLog).where(NotificationLog.farmer_id == current_farmer.id).values(read=True)
     if req.log_id:
+        await get_owned_notification_log(db, req.log_id, current_farmer)
         stmt = stmt.where(NotificationLog.id == req.log_id)
-    elif req.farmer_id:
-        stmt = stmt.where(NotificationLog.farmer_id == req.farmer_id)
     await db.execute(stmt)
     await db.commit()
     return {"ok": True}
@@ -259,11 +279,12 @@ async def mark_notifications_read(req: MarkReadRequest, db: AsyncSession = Depen
 
 @router.delete("/logs")
 async def clear_notification_logs(
-    farmer_id: Optional[str] = Query(None), db: AsyncSession = Depends(get_db)
+    farmer_id: Optional[str] = Query(None),
+    current_farmer: Farmer = Depends(require_current_farmer),
+    db: AsyncSession = Depends(get_db),
 ):
-    stmt = delete(NotificationLog)
-    if farmer_id:
-        stmt = stmt.where(NotificationLog.farmer_id == farmer_id)
+    assert_same_farmer(current_farmer, farmer_id)
+    stmt = delete(NotificationLog).where(NotificationLog.farmer_id == current_farmer.id)
     await db.execute(stmt)
     await db.commit()
     return {"cleared": True}
@@ -324,7 +345,7 @@ async def receive_whatsapp_or_sms_webhook(request: Request, db: AsyncSession = D
         channel=ch,
         from_phone=str(sender),
         message_text=str(body),
-        farmer_id=payload.get("farmer_id"),
+        farmer_id=None,
         live_reply=True,
     )
     return {"status": "ok", "processed": 1, "event": res}
@@ -332,28 +353,39 @@ async def receive_whatsapp_or_sms_webhook(request: Request, db: AsyncSession = D
 
 @router.post("/inbound/simulate")
 async def simulate_inbound_notification(
-    req: SimulateInboundRequest, db: AsyncSession = Depends(get_db)
+    req: SimulateInboundRequest,
+    current_farmer: Farmer = Depends(require_current_farmer),
+    db: AsyncSession = Depends(get_db),
 ):
-    """Simulates receiving an incoming farmer reply from test phone 9382657200 via WhatsApp or SMS."""
+    """Simulates receiving an incoming farmer reply strictly scoped to the authenticated farmer."""
+    assert_same_farmer(current_farmer, req.farmer_id)
     res = await messaging_service.process_inbound_message(
         db=db,
         channel=req.channel,
         from_phone=req.phone_number,
         message_text=req.message_text,
-        farmer_id=req.farmer_id,
+        farmer_id=current_farmer.id,
         live_reply=req.live_reply,
     )
     return res
 
 
 @router.get("/stream")
-async def notifications_sse_stream(farmer_id: Optional[str] = Query(None)):
-    """Zero-cost Server-Sent Events stream for real-time incoming WhatsApp/SMS notifications."""
-    queue = broadcaster.subscribe(farmer_id)
+async def notifications_sse_stream(
+    farmer_id: Optional[str] = Query(None),
+    token: Optional[str] = Query(None),
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_db),
+):
+    """Authenticated Server-Sent Events stream strictly scoped to the token owner's farmer_id."""
+    verified_fid = verify_auth_token(authorization) if authorization else verify_raw_token(token)
+    current_farmer = await load_verified_farmer(db, verified_fid)
+    assert_same_farmer(current_farmer, farmer_id)
+    queue = broadcaster.subscribe(current_farmer.id)
 
     async def event_generator():
         try:
-            yield f"data: {json.dumps({'type': 'connected', 'farmer_id': farmer_id})}\n\n"
+            yield f"data: {json.dumps({'type': 'connected', 'farmer_id': current_farmer.id})}\n\n"
             while True:
                 try:
                     event = await asyncio.wait_for(queue.get(), timeout=20.0)
@@ -369,27 +401,39 @@ async def notifications_sse_stream(farmer_id: Optional[str] = Query(None)):
 
 
 @router.get("/hourly-digest/status")
-async def get_hourly_digest_status(db: AsyncSession = Depends(get_db)):
+async def get_hourly_digest_status(
+    current_farmer: Farmer = Depends(require_current_farmer),
+    db: AsyncSession = Depends(get_db),
+):
     """Returns status of the automated hourly WhatsApp field briefing."""
-    cfg = await messaging_service.get_or_create_config(db, "global")
+    cfg = await messaging_service.get_or_create_config(db, current_farmer.id)
     st = messaging_service.get_hourly_digest_status()
     st["enabled"] = bool(cfg.notify_on_weather_alert)
     return st
 
 
 @router.post("/hourly-digest/run")
-async def trigger_hourly_digest(force: bool = Query(False)):
+async def trigger_hourly_digest(
+    force: bool = Query(False),
+    current_farmer: Farmer = Depends(require_current_farmer),
+):
     """Runs this hour's WhatsApp briefing immediately (idempotent unless force=true)."""
     return await messaging_service.run_hourly_automated_notifications(force=force)
 
 
 @router.get("/daily-digest/status")
-async def get_daily_digest_status(db: AsyncSession = Depends(get_db)):
+async def get_daily_digest_status(
+    current_farmer: Farmer = Depends(require_current_farmer),
+    db: AsyncSession = Depends(get_db),
+):
     """Alias returning hourly automated notification status for backward compatibility."""
-    return await get_hourly_digest_status(db)
+    return await get_hourly_digest_status(current_farmer=current_farmer, db=db)
 
 
 @router.post("/daily-digest/run")
-async def trigger_daily_digest(force: bool = Query(False)):
+async def trigger_daily_digest(
+    force: bool = Query(False),
+    current_farmer: Farmer = Depends(require_current_farmer),
+):
     """Alias running hourly automated notification dispatch for backward compatibility."""
     return await messaging_service.run_hourly_automated_notifications(force=force)

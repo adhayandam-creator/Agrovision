@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.database import get_db
+from app.models.farmer import Farmer
 from app.models.report import DiseaseReport, ImageScan, Prediction, RiskAssessment, Advisory
 from app.schemas.predict import (
     DiagnosisReportOut,
@@ -14,17 +15,29 @@ from app.schemas.predict import (
     AdvisoryOut,
     ImageScanOut,
 )
+from app.services.farmer_auth import (
+    assert_same_farmer,
+    build_signed_upload_url,
+    get_owned_farm,
+    get_owned_report,
+    require_current_farmer,
+)
 
 router = APIRouter(prefix="/api/reports", tags=["Disease Reports & History"])
 
 @router.get("", response_model=List[DiagnosisReportOut])
 async def list_recent_reports(
     limit: int = 15,
-    farmer_id: Optional[str] = Query(None, description="Filter diagnostic reports by farmer_id"),
-    farm_id: Optional[str] = Query(None, description="Filter diagnostic reports by farm_id"),
+    farmer_id: Optional[str] = Query(None, description="Optional farmer_id (must match authenticated session)"),
+    farm_id: Optional[str] = Query(None, description="Filter diagnostic reports by owned farm_id"),
+    current_farmer: Farmer = Depends(require_current_farmer),
     db: AsyncSession = Depends(get_db),
 ):
-    """Fetches recent crop diagnosis reports for the farmer dashboard."""
+    """Fetches recent crop diagnosis reports strictly scoped to the authenticated farmer."""
+    assert_same_farmer(current_farmer, farmer_id)
+    if farm_id:
+        await get_owned_farm(db, farm_id, current_farmer)
+
     query = (
         select(DiseaseReport)
         .options(
@@ -33,9 +46,8 @@ async def list_recent_reports(
             selectinload(DiseaseReport.risk_assessment),
             selectinload(DiseaseReport.advisory),
         )
+        .where(DiseaseReport.farmer_id == current_farmer.id)
     )
-    if farmer_id:
-        query = query.where(DiseaseReport.farmer_id == farmer_id)
     if farm_id:
         query = query.where(DiseaseReport.farm_id == farm_id)
     query = query.order_by(DiseaseReport.created_at.desc()).limit(limit)
@@ -50,7 +62,7 @@ async def list_recent_reports(
         images = [
             ImageScanOut(
                 id=img.id,
-                image_url=f"/uploads/{img.image_path}",
+                image_url=build_signed_upload_url(current_farmer.id, img.image_path),
                 original_filename=img.original_filename,
             )
             for img in r.images
@@ -117,26 +129,17 @@ async def list_recent_reports(
     return output
 
 @router.get("/{report_id}", response_model=DiagnosisReportOut)
-async def get_report_detail(report_id: str, db: AsyncSession = Depends(get_db)):
-    query = (
-        select(DiseaseReport)
-        .options(
-            selectinload(DiseaseReport.images),
-            selectinload(DiseaseReport.prediction),
-            selectinload(DiseaseReport.risk_assessment),
-            selectinload(DiseaseReport.advisory),
-        )
-        .where(DiseaseReport.id == report_id)
-    )
-    result = await db.execute(query)
-    r = result.scalar_one_or_none()
-    if not r:
-        raise HTTPException(status_code=404, detail="Report not found.")
+async def get_report_detail(
+    report_id: str,
+    current_farmer: Farmer = Depends(require_current_farmer),
+    db: AsyncSession = Depends(get_db),
+):
+    r = await get_owned_report(db, report_id, current_farmer, load_relations=True)
 
     images = [
         ImageScanOut(
             id=img.id,
-            image_url=f"/uploads/{img.image_path}",
+            image_url=build_signed_upload_url(current_farmer.id, img.image_path),
             original_filename=img.original_filename,
         )
         for img in r.images

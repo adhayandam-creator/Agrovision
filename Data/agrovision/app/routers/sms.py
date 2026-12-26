@@ -7,7 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.database import get_db
-from app.models.report import SMSNotification, DiseaseReport
+from app.models.farmer import Farmer
+from app.models.report import SMSNotification
+from app.services.farmer_auth import get_owned_report, require_current_farmer
 from app.services.sms_service import sms_service
 from app.services.messaging_service import messaging_service
 
@@ -29,12 +31,17 @@ class ResendSMSRequest(BaseModel):
     phone_number: str
 
 @router.get("", response_model=List[SMSOut])
-async def list_recent_sms(limit: int = 10, db: AsyncSession = Depends(get_db)):
+async def list_recent_sms(
+    limit: int = 10,
+    current_farmer: Farmer = Depends(require_current_farmer),
+    db: AsyncSession = Depends(get_db),
+):
     """
-    Retrieves recent SMS dispatches showing NPK, pH, and disease telemetry.
+    Retrieves recent SMS dispatches strictly scoped to the authenticated farmer.
     """
     query = (
         select(SMSNotification)
+        .where(SMSNotification.farmer_id == current_farmer.id)
         .order_by(SMSNotification.sent_at.desc())
         .limit(limit)
     )
@@ -43,24 +50,17 @@ async def list_recent_sms(limit: int = 10, db: AsyncSession = Depends(get_db)):
     return records
 
 @router.post("/send", response_model=SMSOut)
-async def resend_sms(req: ResendSMSRequest, db: AsyncSession = Depends(get_db)):
+async def resend_sms(
+    req: ResendSMSRequest,
+    current_farmer: Farmer = Depends(require_current_farmer),
+    db: AsyncSession = Depends(get_db),
+):
     """
-    Manually triggers or resends diagnosis SMS to a farmer's mobile number.
+    Manually triggers or resends diagnosis SMS for an owned report.
     """
-    # Fetch report with relationships
-    query = (
-        select(DiseaseReport)
-        .options(
-            selectinload(DiseaseReport.prediction),
-            selectinload(DiseaseReport.risk_assessment),
-            selectinload(DiseaseReport.advisory),
-        )
-        .where(DiseaseReport.id == req.report_id)
-    )
-    result = await db.execute(query)
-    report = result.scalar_one_or_none()
+    report = await get_owned_report(db, req.report_id, current_farmer, load_relations=True)
 
-    if not report or not report.prediction or not report.risk_assessment or not report.advisory:
+    if not report.prediction or not report.risk_assessment or not report.advisory:
         raise HTTPException(status_code=404, detail="Diagnosis report not found or incomplete.")
 
     sms_text = sms_service.compose_diagnosis_sms(

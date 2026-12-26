@@ -38,9 +38,16 @@ def test_api_chat():
     print(f"Chat reply: {data['reply'][:60]}...")
     print("[PASS] test_api_chat passed.")
 
+def _demo_headers():
+    r = client.post("/api/auth/login", json={"phone": "9382657200", "demo_login": True})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['auth_token']}"}
+
 def test_api_farms():
+    hdrs = _demo_headers()
     resp = client.post(
         "/api/farms",
+        headers=hdrs,
         json={
             "farm_name": "Test Greenfield Farm",
             "latitude": 28.6139,
@@ -56,14 +63,16 @@ def test_api_farms():
     assert "id" in farm_data
     farm_id = farm_data["id"]
 
-    get_resp = client.get("/api/farms")
+    get_resp = client.get("/api/farms", headers=hdrs)
     assert get_resp.status_code == 200
     farms = get_resp.json()
     assert any(f["id"] == farm_id for f in farms)
+    client.delete(f"/api/farms/{farm_id}", headers=hdrs)
     print(f"Registered farm ID: {farm_id}")
     print("[PASS] test_api_farms passed.")
 
 def test_api_predict_flow():
+    hdrs = _demo_headers()
     # Find a real image in dataset
     dataset_dir = DATA_ROOT / "dataset"
     sample_img = next(dataset_dir.glob("*/*.jpg"), None)
@@ -82,7 +91,7 @@ def test_api_predict_flow():
         "language": "en",
     }
 
-    resp = client.post("/api/predict", files=files, data=form_data)
+    resp = client.post("/api/predict", files=files, data=form_data, headers=hdrs)
     assert resp.status_code == 200, f"Error: {resp.text}"
     report = resp.json()
     assert "report_id" in report
@@ -100,6 +109,7 @@ def test_api_predict_flow():
     # Test feedback on this report
     fb_resp = client.post(
         "/api/feedback",
+        headers=hdrs,
         json={
             "report_id": report_id,
             "outcome": "Yes",
@@ -112,7 +122,7 @@ def test_api_predict_flow():
     print("Feedback submitted successfully.")
 
     # Test reports history retrieval
-    rep_resp = client.get("/api/reports")
+    rep_resp = client.get("/api/reports", headers=hdrs)
     assert rep_resp.status_code == 200
     reports = rep_resp.json()
     assert len(reports) > 0

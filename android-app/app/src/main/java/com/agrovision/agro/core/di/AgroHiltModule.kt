@@ -49,14 +49,20 @@ object AgroHiltModule {
     @Provides
     @Singleton
     @Named("api")
-    fun provideApiOkHttpClient(baseUrlProvider: BaseUrlProvider): OkHttpClient =
-        NetworkModule.createOkHttpClient(baseUrlProvider)
+    fun provideApiOkHttpClient(
+        baseUrlProvider: BaseUrlProvider,
+        sessionManager: SessionManager,
+    ): OkHttpClient =
+        NetworkModule.createOkHttpClient(baseUrlProvider) { sessionManager.currentAuthTokenSync() }
 
     @Provides
     @Singleton
     @Named("sse")
-    fun provideSseOkHttpClient(baseUrlProvider: BaseUrlProvider): OkHttpClient =
-        NetworkModule.createSseOkHttpClient(baseUrlProvider)
+    fun provideSseOkHttpClient(
+        baseUrlProvider: BaseUrlProvider,
+        sessionManager: SessionManager,
+    ): OkHttpClient =
+        NetworkModule.createSseOkHttpClient(baseUrlProvider) { sessionManager.currentAuthTokenSync() }
 
     @Provides
     @Singleton
