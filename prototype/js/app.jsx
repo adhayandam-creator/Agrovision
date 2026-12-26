@@ -5543,9 +5543,20 @@ function App() {
 function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpenParcelModal, onDeleteParcel, deletingParcelId, reports, onOpenReport, onNavigate, currentUser, liveForecast, dailyPrediction, onRefreshDaily, onToast, lang }) {
   const t = (k, d) => (window.t ? window.t(k, d) : (d || k));
   const [curveMode, setCurveMode] = useState("diurnal");
-  const [activeCurveIdx, setActiveCurveIdx] = useState(null);
+  const [hoveredCurveIdx, setHoveredCurveIdx] = useState(null);
+  const [clockTick, setClockTick] = useState(() => Date.now());
 
-  const now = new Date();
+  useEffect(() => {
+    const id = setInterval(() => setClockTick(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    setHoveredCurveIdx(null);
+  }, [curveMode, currentParcelId]);
+
+  const now = new Date(clockTick);
+  const nowClockStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const livePhen = dailyPrediction?.phenology || calcPhenologyProgress(parcel.rawSowingDate || parcel.sowingDate, parcel.crop);
   const effectiveStage = livePhen?.stage_display || livePhen?.stageDisplay || parcel.stage;
@@ -5570,23 +5581,51 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
     ? `Probe ${liveForecast.sensor_node.device_code}`
     : (dailyPrediction?.live || liveForecast?.live ? `Live • ${dailyPrediction?.as_of_date || todayIso}` : `Daily Sync • ${dailyPrediction?.as_of_date || todayIso}`);
 
-  const rawDiurnal = (dailyPrediction?.diurnal_curve && dailyPrediction.diurnal_curve.length >= 5)
+  const baseRawDiurnal = (dailyPrediction?.diurnal_curve && dailyPrediction.diurnal_curve.length >= 5)
     ? dailyPrediction.diurnal_curve
     : (liveForecast?.diurnal_curve && liveForecast.diurnal_curve.length >= 5)
     ? liveForecast.diurnal_curve
     : [
-        { label: "04:00 (Dew)", transpiration_pct: Math.round(60 + ((now.getDate() % 5) - 2)), temp_c: (parcel.tempNum || 24) - 4 },
-        { label: "08:00 (Spray)", transpiration_pct: Math.round(83 + ((now.getDate() % 4) - 1)), temp_c: (parcel.tempNum || 24) - 1 },
-        { label: "12:00 (Peak)", transpiration_pct: Math.round(88 + ((now.getDate() % 5) - 2)), temp_c: (parcel.tempNum || 24) + 3 },
-        { label: "16:00 (Assimil.)", transpiration_pct: Math.round(80 + ((now.getDate() % 4) - 1)), temp_c: (parcel.tempNum || 24) + 1 },
-        { label: "20:00 (Rest)", transpiration_pct: Math.round(69 + ((now.getDate() % 4) - 1)), temp_c: (parcel.tempNum || 24) - 2 },
+        { hour: 0, label: "00:00 (Midnight)", transpiration_pct: Math.round(64 + ((now.getDate() % 4) - 1)), temp_c: (parcel.tempNum || 24) - 3.8 },
+        { hour: 4, label: "04:00 (Dew)", transpiration_pct: Math.round(60 + ((now.getDate() % 5) - 2)), temp_c: (parcel.tempNum || 24) - 4 },
+        { hour: 8, label: "08:00 (Spray)", transpiration_pct: Math.round(83 + ((now.getDate() % 4) - 1)), temp_c: (parcel.tempNum || 24) - 1 },
+        { hour: 12, label: "12:00 (Peak)", transpiration_pct: Math.round(88 + ((now.getDate() % 5) - 2)), temp_c: (parcel.tempNum || 24) + 3 },
+        { hour: 16, label: "16:00 (Assimil.)", transpiration_pct: Math.round(80 + ((now.getDate() % 4) - 1)), temp_c: (parcel.tempNum || 24) + 1 },
+        { hour: 20, label: "20:00 (Rest)", transpiration_pct: Math.round(69 + ((now.getDate() % 4) - 1)), temp_c: (parcel.tempNum || 24) - 2 },
       ];
+  const hasMidnightSlot = baseRawDiurnal.some((pt) => Number(pt?.hour) === 0 || String(pt?.label || "").startsWith("00:"));
+  const rawDiurnal = hasMidnightSlot
+    ? baseRawDiurnal
+    : (() => {
+        const first04 = baseRawDiurnal[0];
+        const last20 = baseRawDiurnal[baseRawDiurnal.length - 1];
+        const nightTemp = (first04?.temp_c != null && last20?.temp_c != null)
+          ? Number(((Number(first04.temp_c) + Number(last20.temp_c)) / 2).toFixed(1))
+          : Number(((parcel.tempNum || 24) - 3.5).toFixed(1));
+        const nightRh = (first04?.humidity_pct != null && last20?.humidity_pct != null)
+          ? Number(((Number(first04.humidity_pct) + Number(last20.humidity_pct)) / 2).toFixed(1))
+          : Number(Math.min(94, (parseFloat(humStr) || 72) + 8).toFixed(1));
+        const nightTransp = (first04?.transpiration_pct != null && last20?.transpiration_pct != null)
+          ? Number(((Number(first04.transpiration_pct) + Number(last20.transpiration_pct)) / 2).toFixed(1))
+          : Math.round(64 + ((now.getDate() % 4) - 1));
+        return [
+          {
+            hour: 0,
+            label: "00:00 (Midnight)",
+            transpiration_pct: nightTransp,
+            temp_c: nightTemp,
+            humidity_pct: nightRh,
+          },
+          ...baseRawDiurnal,
+        ];
+      })();
   const trackedHistoryPts = (Array.isArray(dailyPrediction?.history_series) && dailyPrediction.history_series.length >= 3)
     ? dailyPrediction.history_series.slice(-7).map((h) => ({
         label: h.short_day === "Today" ? "Today" : (h.day_label || h.date).slice(0, 6),
         transpiration_pct: Number(h.canopy_health || 85),
         temp_c: Number(h.temp_c || 24),
         sgi: Number(h.sgi || 0),
+        isToday: h.short_day === "Today",
       }))
     : rawDiurnal;
   const diurnalPoints = curveMode === "7day" ? trackedHistoryPts : rawDiurnal;
@@ -5598,10 +5637,33 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
   const axisMid = Math.round((axisMax + axisMin) / 2);
   const axisSpan = Math.max(8, axisMax - axisMin);
   const peakIdx = numericVals.indexOf(Math.max(...numericVals));
-  const focusedIdx = (activeCurveIdx != null && activeCurveIdx >= 0 && activeCurveIdx < diurnalPoints.length)
-    ? activeCurveIdx
-    : (peakIdx >= 0 ? peakIdx : Math.floor(diurnalPoints.length / 2));
-  const focusedPoint = diurnalPoints[focusedIdx] || diurnalPoints[0];
+
+  // Pin primary blob strictly to the current local time (in diurnal mode) or Today (in 7-day mode)
+  const pinnedIdx = (() => {
+    if (!diurnalPoints.length) return 0;
+    if (curveMode === "7day") {
+      const todayI = diurnalPoints.findIndex((pt) => pt?.isToday || String(pt?.label || "").toLowerCase() === "today");
+      return todayI >= 0 ? todayI : diurnalPoints.length - 1;
+    }
+    const nowDec = now.getHours() + now.getMinutes() / 60;
+    let bestI = 0;
+    let bestDist = Infinity;
+    diurnalPoints.forEach((pt, idx) => {
+      let slotH = pt?.hour != null ? Number(pt.hour) : NaN;
+      if (!Number.isFinite(slotH)) {
+        const m = String(pt?.label || "").match(/^(\d{1,2})/);
+        slotH = m ? parseInt(m[1], 10) : idx * 4;
+      }
+      const normH = ((slotH % 24) + 24) % 24;
+      const diff = Math.abs(nowDec - normH);
+      const circDist = Math.min(diff, 24 - diff);
+      if (circDist < bestDist) {
+        bestDist = circDist;
+        bestI = idx;
+      }
+    });
+    return bestI;
+  })();
   const peakPhoto = Math.max(...numericVals).toFixed(1);
 
   const svgCoords = diurnalPoints.map((pt, idx) => {
@@ -5643,7 +5705,14 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
   const lastCoord = svgCoords[svgCoords.length - 1] || { x: 386, y: 80 };
   const firstCoord = svgCoords[0] || { x: 14, y: 80 };
   const areaPath = svgCoords.length ? `${linePath} L${lastCoord.x.toFixed(1)},94 L${firstCoord.x.toFixed(1)},94 Z` : "";
-  const activeCoord = svgCoords[focusedIdx] || svgCoords[0];
+  const pinnedCoord = svgCoords[pinnedIdx] || svgCoords[0];
+  const hoveredCoord = (hoveredCurveIdx != null && hoveredCurveIdx >= 0 && hoveredCurveIdx < svgCoords.length)
+    ? svgCoords[hoveredCurveIdx]
+    : null;
+  const showHoverBand = Boolean(hoveredCoord && hoveredCurveIdx !== pinnedIdx);
+  const colStep = 372 / Math.max(1, svgCoords.length - 1);
+  const hoverBandW = Math.min(62, Math.max(42, colStep * 0.78));
+  const hoverBandX = hoveredCoord ? Math.max(2, Math.min(398 - hoverBandW, hoveredCoord.x - hoverBandW / 2)) : 0;
 
   // Dynamic 7-Day Trailing Nutrient Uptake series ending on Today
   const nutrientSeries = (Array.isArray(dailyPrediction?.nutrient_uptake_7d) && dailyPrediction.nutrient_uptake_7d.length > 0)
@@ -6093,18 +6162,41 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
             </div>
 
             {/* Smooth SVG Area Graph matching Mobile Diurnal Transpiration Efficiency */}
-            <div className="relative w-full rounded-2xl bg-[#FFFDF4] border border-[#DCE0C2] p-3.5 flex flex-col gap-3 overflow-hidden">
-              {/* Active Point Metric Banner */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#EFF1DC] border border-[#D8DDBF] text-xs">
-                <span className="font-bold text-[#3E4F47]">
-                  {activeCoord?.label || (curveMode === "7day" ? "Peak Canopy Index" : "12:00 (Solar Peak)")}
-                </span>
-                <span className="font-mono font-extrabold text-[#252525] tabular-nums">
-                  {Number(activeCoord?.val ?? peakPhoto).toFixed(1)}% • {activeCoord?.temp || parseFloat(tempStr) || 24.0}°C • {humStr} RH
-                </span>
+            <div
+              className="canopy-curve-wrap relative w-full rounded-2xl bg-[#FFFDF4] border border-[#DCE0C2] p-3.5 flex flex-col gap-3 overflow-hidden"
+              onMouseLeave={() => setHoveredCurveIdx(null)}
+            >
+              {/* Pinned Current Time Banner + Separate-Hue Hover Preview Pill */}
+              <div
+                data-testid="canopy-curve-banner"
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#EFF1DC] border border-[#D8DDBF] text-xs"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="canopy-now-tag text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 tabular-nums">
+                    {curveMode === "7day"
+                      ? agroTr(lang, "Today", "आज", "ਅੱਜ")
+                      : `${agroTr(lang, "Now", "अभी", "ਹੁਣ")} ${nowClockStr}`}
+                  </span>
+                  <span className="font-bold text-[#3E4F47] truncate">
+                    {pinnedCoord?.label || (curveMode === "7day" ? "Today" : "00:00 (Midnight)")}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap justify-end">
+                  <span className="font-mono font-extrabold text-[#252525] tabular-nums">
+                    {Number(pinnedCoord?.val ?? peakPhoto).toFixed(1)}% • {pinnedCoord?.temp || parseFloat(tempStr) || 24.0}°C • {humStr} RH
+                  </span>
+                  {showHoverBand && hoveredCoord && (
+                    <span
+                      data-testid="canopy-hover-pill"
+                      className="canopy-hover-pill text-[10px] font-bold px-2 py-0.5 rounded-full font-mono tabular-nums"
+                    >
+                      {hoveredCoord.shortSlot}: {Number(hoveredCoord.val).toFixed(1)}% • {hoveredCoord.temp}°C
+                    </span>
+                  )}
+                </div>
               </div>
 
-              {/* Smooth Curve SVG with Y-axis Percentage Scale & Earth Crosshair */}
+              {/* Smooth Curve SVG with Pinned Current-Time Blob & Separate-Hue Hover Highlight Area */}
               <div className="flex items-stretch gap-2 h-32">
                 <div className="flex flex-col justify-between text-[10px] font-mono font-semibold text-[#646E62] py-1 pr-1 select-none shrink-0">
                   <span>{axisMax}%</span>
@@ -6122,11 +6214,41 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
                     <line x1="0" y1="14" x2="400" y2="14" stroke="#DCE0C2" strokeDasharray="3,4" strokeWidth="1" />
                     <line x1="0" y1="50" x2="400" y2="50" stroke="#DCE0C2" strokeDasharray="3,4" strokeWidth="1" />
                     <line x1="0" y1="86" x2="400" y2="86" stroke="#DCE0C2" strokeDasharray="3,4" strokeWidth="1" />
-                    {activeCoord && (
+
+                    {/* Hovered Time Region Highlight in Separate Cool Slate-Teal Hue (Blob Does NOT Move) */}
+                    {showHoverBand && hoveredCoord && (
+                      <g data-testid="canopy-hover-region" className="pointer-events-none">
+                        <rect
+                          x={hoverBandX}
+                          y="6"
+                          width={hoverBandW}
+                          height="88"
+                          rx="8"
+                          style={{
+                            fill: "var(--canopy-hover-fill)",
+                            stroke: "var(--canopy-hover-stroke)",
+                          }}
+                          strokeWidth="1"
+                        />
+                        <line
+                          x1={hoveredCoord.x}
+                          y1="8"
+                          x2={hoveredCoord.x}
+                          y2="92"
+                          style={{ stroke: "var(--canopy-hover-line)" }}
+                          strokeDasharray="3,3"
+                          strokeWidth="1.3"
+                        />
+                      </g>
+                    )}
+
+                    {/* Pinned Current-Time Dashed Guide */}
+                    {pinnedCoord && (
                       <line
-                        x1={activeCoord.x}
+                        data-testid="canopy-pinned-line"
+                        x1={pinnedCoord.x}
                         y1="8"
-                        x2={activeCoord.x}
+                        x2={pinnedCoord.x}
                         y2="92"
                         stroke="#C69C72"
                         strokeDasharray="4,4"
@@ -6135,24 +6257,58 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
                     )}
                     <path d={areaPath} fill="url(#canopyCurveGrad)" />
                     <path d={linePath} fill="none" stroke="#6A7E4B" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+
+                    {/* Invisible Column Hit Zones so hovering anywhere in a time region previews that area */}
                     {svgCoords.map((pt, i) => {
-                      const isActive = i === focusedIdx;
+                      const hitW = Math.max(36, colStep);
+                      const hitX = Math.max(0, Math.min(400 - hitW, pt.x - hitW / 2));
+                      return (
+                        <rect
+                          key={`hit-${i}`}
+                          x={hitX}
+                          y="0"
+                          width={hitW}
+                          height="100"
+                          fill="transparent"
+                          className="cursor-pointer"
+                          onMouseEnter={() => setHoveredCurveIdx(i)}
+                          onClick={() => setHoveredCurveIdx((prev) => (prev === i ? null : i))}
+                        />
+                      );
+                    })}
+
+                    {svgCoords.map((pt, i) => {
+                      const isPinned = i === pinnedIdx;
+                      const isHovered = showHoverBand && i === hoveredCurveIdx;
                       return (
                         <g
                           key={i}
                           className="cursor-pointer"
-                          onMouseEnter={() => setActiveCurveIdx(i)}
-                          onClick={() => setActiveCurveIdx(i)}
+                          onMouseEnter={() => setHoveredCurveIdx(i)}
+                          onClick={() => setHoveredCurveIdx((prev) => (prev === i ? null : i))}
                         >
-                          {isActive && (
-                            <circle cx={pt.x} cy={pt.y} r="10" fill="#B98456" fillOpacity="0.24" />
+                          {isPinned && (
+                            <circle cx={pt.x} cy={pt.y} r="10.5" fill="#B98456" fillOpacity="0.26" />
+                          )}
+                          {isHovered && (
+                            <circle
+                              data-testid="canopy-hover-marker"
+                              cx={pt.x}
+                              cy={pt.y}
+                              r="8.5"
+                              style={{ fill: "var(--canopy-hover-color)" }}
+                              fillOpacity="0.22"
+                            />
                           )}
                           <circle
+                            data-testid={isPinned ? "canopy-pinned-blob" : undefined}
                             cx={pt.x}
                             cy={pt.y}
-                            r={isActive ? "4.5" : "3.2"}
-                            fill={isActive ? "#B98456" : "#6A7E4B"}
-                            stroke="#FFFDF4"
+                            r={isPinned ? "4.8" : isHovered ? "4.2" : "3.2"}
+                            style={{
+                              fill: isPinned ? "#B98456" : isHovered ? "var(--canopy-hover-color)" : "#6A7E4B",
+                              stroke: "var(--canopy-dot-halo)",
+                            }}
                             strokeWidth="2"
                           >
                             <title>{`${pt.label}: ${pt.val}%`}</title>
@@ -6165,23 +6321,34 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
               </div>
 
               {/* Interactive Time / Day Readout Chips */}
-              <div className="grid grid-cols-5 sm:grid-cols-5 md:flex md:justify-between gap-1.5 pt-1">
+              <div className={`grid ${svgCoords.length >= 6 ? "grid-cols-3 sm:grid-cols-6" : "grid-cols-5"} md:flex md:justify-between gap-1.5 pt-1`}>
                 {svgCoords.map((pt, idx) => {
-                  const isActive = idx === focusedIdx;
+                  const isPinned = idx === pinnedIdx;
+                  const isHovered = showHoverBand && idx === hoveredCurveIdx;
                   return (
                     <button
                       key={idx}
                       type="button"
-                      onMouseEnter={() => setActiveCurveIdx(idx)}
-                      onClick={() => setActiveCurveIdx(idx)}
-                      className={`flex-1 py-1.5 px-1.5 rounded-lg text-center transition border ${
-                        isActive
-                          ? "bg-[#E6E8C8] border-[#C6C9A2] text-[#282D18]"
-                          : "bg-transparent border-transparent hover:bg-[#EFF1DC] text-[#646E62]"
+                      data-testid={`canopy-slot-chip-${idx}`}
+                      data-pinned={isPinned ? "true" : "false"}
+                      data-hovered={isHovered ? "true" : "false"}
+                      onMouseEnter={() => setHoveredCurveIdx(idx)}
+                      onFocus={() => setHoveredCurveIdx(idx)}
+                      onBlur={() => setHoveredCurveIdx((prev) => (prev === idx ? null : prev))}
+                      onClick={() => setHoveredCurveIdx((prev) => (prev === idx ? null : idx))}
+                      className={`canopy-slot-chip flex-1 py-1.5 px-1.5 rounded-lg text-center transition ${
+                        isPinned
+                          ? "canopy-slot-chip--pinned"
+                          : isHovered
+                          ? "canopy-slot-chip--hovered"
+                          : ""
                       }`}
                     >
-                      <div className="text-[11px] font-bold leading-tight truncate">{pt.shortSlot}</div>
-                      <div className={`text-[10px] font-mono tabular-nums ${isActive ? "text-[#835A32] font-bold" : "text-[#646E62]"}`}>
+                      <div className="text-[11px] font-bold leading-tight truncate flex items-center justify-center gap-1">
+                        {isPinned && <span className="w-1.5 h-1.5 rounded-full bg-[#B98456] shrink-0" aria-hidden="true" />}
+                        <span>{pt.shortSlot}</span>
+                      </div>
+                      <div className="canopy-slot-chip__val text-[10px] font-mono tabular-nums">
                         {Math.round(pt.val)}%
                       </div>
                     </button>

@@ -64,9 +64,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -107,9 +110,13 @@ import com.agrovision.agro.ui.components.AgroStatusBadge
 import com.agrovision.agro.ui.components.SectionHeader
 import com.agrovision.agro.ui.components.rememberGpsFetcher
 import java.time.LocalDate
+import java.time.LocalTime
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 @Composable
 fun DashboardScreen(
@@ -556,14 +563,53 @@ private fun KpiCard(
 @Composable
 private fun DiurnalTranspirationCard(slots: List<DiurnalSlot>) {
     val colors = AgroThemeTokens.colors
-    val defaultPeakIdx = remember(slots) {
-        slots.indices.maxByOrNull { slots[it].transpirationPct } ?: 0
+    val normalizedSlots = remember(slots) {
+        if (slots.any { it.hour == 0 || it.label.startsWith("00:") }) {
+            slots
+        } else if (slots.isEmpty()) {
+            slots
+        } else {
+            val first04 = slots.first()
+            val last20 = slots.last()
+            listOf(
+                DiurnalSlot(
+                    hour = 0,
+                    label = "00:00 (Midnight)",
+                    tempC = ((first04.tempC + last20.tempC) / 2.0),
+                    humidityPct = ((first04.humidityPct + last20.humidityPct) / 2.0),
+                    rainProbPct = ((first04.rainProbPct + last20.rainProbPct) / 2),
+                    transpirationPct = ((first04.transpirationPct + last20.transpirationPct) / 2.0),
+                )
+            ) + slots
+        }
     }
-    var selectedIndex by remember(slots) { mutableIntStateOf(defaultPeakIdx) }
-    val activeSlot = slots.getOrElse(selectedIndex) { slots.first() }
+    var nowTime by remember { mutableStateOf(LocalTime.now()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            nowTime = LocalTime.now()
+        }
+    }
+    val pinnedIndex = remember(normalizedSlots, nowTime.hour, nowTime.minute) {
+        if (normalizedSlots.isEmpty()) 0
+        else {
+            val nowDec = nowTime.hour + nowTime.minute / 60.0
+            normalizedSlots.indices.minByOrNull { idx ->
+                val normH = ((normalizedSlots[idx].hour % 24) + 24) % 24
+                val d = abs(nowDec - normH)
+                min(d, 24.0 - d)
+            } ?: 0
+        }
+    }
+    var inspectedIndex by remember(normalizedSlots) { mutableStateOf<Int?>(null) }
+    val pinnedSlot = normalizedSlots.getOrElse(pinnedIndex) { normalizedSlots.first() }
+    val inspectedSlot = inspectedIndex?.takeIf { it != pinnedIndex }?.let { normalizedSlots.getOrNull(it) }
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val hoverHue = if (isDark) Color(0xFF5CC6D9) else Color(0xFF2A7B88)
+    val hoverBg = if (isDark) Color(0xFF142B32) else Color(0xFFE2F1F4)
 
-    val rawMin = slots.minOfOrNull { it.transpirationPct.toFloat() } ?: 40f
-    val rawMax = slots.maxOfOrNull { it.transpirationPct.toFloat() } ?: 90f
+    val rawMin = normalizedSlots.minOfOrNull { it.transpirationPct.toFloat() } ?: 40f
+    val rawMax = normalizedSlots.maxOfOrNull { it.transpirationPct.toFloat() } ?: 90f
     val rawSpan = (rawMax - rawMin).coerceAtLeast(10f)
     val plotMin = floor((rawMin - rawSpan * 0.28f).coerceAtLeast(0f))
     val plotMax = ceil((rawMax + rawSpan * 0.24f).coerceAtMost(100f))
@@ -571,8 +617,8 @@ private fun DiurnalTranspirationCard(slots: List<DiurnalSlot>) {
     val plotRange = (plotMax - plotMin).coerceAtLeast(1f)
     val midTick = ((plotMin + plotMax) / 2f).roundToInt()
 
-    var chartRevealed by remember(slots) { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(slots) {
+    var chartRevealed by remember(normalizedSlots) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(normalizedSlots) {
         chartRevealed = true
     }
     val revealProgress by animateFloatAsState(
@@ -616,26 +662,46 @@ private fun DiurnalTranspirationCard(slots: List<DiurnalSlot>) {
                 color = colors.statusInfoBg,
                 border = BorderStroke(1.dp, colors.borderDefault),
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = activeSlot.label.ifBlank { "${"%02d".format(activeSlot.hour)}:00" },
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.oliveDeep,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = "${"%.1f".format(activeSlot.transpirationPct)}% • ${"%.1f".format(activeSlot.tempC)}°C • ${"%.0f".format(activeSlot.humidityPct)}% RH",
-                        style = AgroMonoMetricStyle,
-                        color = colors.textPrimary,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val nowStr = "${"%02d".format(nowTime.hour)}:${"%02d".format(nowTime.minute)}"
+                        Text(
+                            text = "Now $nowStr • ${pinnedSlot.label.ifBlank { "${"%02d".format(pinnedSlot.hour)}:00" }}",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.oliveDeep,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "${"%.1f".format(pinnedSlot.transpirationPct)}% • ${"%.1f".format(pinnedSlot.tempC)}°C • ${"%.0f".format(pinnedSlot.humidityPct)}% RH",
+                            style = AgroMonoMetricStyle,
+                            color = colors.textPrimary,
+                        )
+                    }
+                    if (inspectedSlot != null) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = hoverBg,
+                            border = BorderStroke(1.dp, hoverHue.copy(alpha = 0.4f)),
+                        ) {
+                            Text(
+                                text = "Preview ${"%02d".format(inspectedSlot.hour)}h: ${"%.1f".format(inspectedSlot.transpirationPct)}% • ${"%.1f".format(inspectedSlot.tempC)}°C",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = hoverHue,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -678,15 +744,15 @@ private fun DiurnalTranspirationCard(slots: List<DiurnalSlot>) {
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .pointerInput(slots) {
+                        .pointerInput(normalizedSlots) {
                             detectTapGestures { tapOffset ->
                                 val hPad = 14.dp.toPx()
                                 val usableW = (size.width - 2f * hPad).coerceAtLeast(1f)
-                                val count = slots.size.coerceAtLeast(1)
+                                val count = normalizedSlots.size.coerceAtLeast(1)
                                 val step = if (count > 1) usableW / (count - 1) else usableW
                                 val nearest = (((tapOffset.x - hPad) / step).roundToInt())
-                                    .coerceIn(0, slots.lastIndex)
-                                selectedIndex = nearest
+                                    .coerceIn(0, normalizedSlots.lastIndex)
+                                inspectedIndex = if (nearest == pinnedIndex || inspectedIndex == nearest) null else nearest
                             }
                         },
                 ) {
@@ -709,8 +775,8 @@ private fun DiurnalTranspirationCard(slots: List<DiurnalSlot>) {
                         )
                     }
 
-                    val count = slots.size
-                    val points = slots.mapIndexed { idx, slot ->
+                    val count = normalizedSlots.size
+                    val points = normalizedSlots.mapIndexed { idx, slot ->
                         val x = if (count == 1) hPad + plotW / 2f else hPad + idx * (plotW / (count - 1))
                         val norm = ((slot.transpirationPct.toFloat() - plotMin) / plotRange).coerceIn(0f, 1f)
                         val y = bottomY - (norm * plotH)
@@ -718,6 +784,28 @@ private fun DiurnalTranspirationCard(slots: List<DiurnalSlot>) {
                     }
 
                     if (points.isNotEmpty()) {
+                        // Separate-hue highlight region when inspecting another slot (pinned blob never moves)
+                        val inspIdx = inspectedIndex?.takeIf { it != pinnedIndex }
+                        if (inspIdx != null && inspIdx in points.indices) {
+                            val inspPt = points[inspIdx]
+                            val colStep = if (count > 1) plotW / (count - 1) else plotW
+                            val bandW = (colStep * 0.78f).coerceIn(28.dp.toPx(), 48.dp.toPx())
+                            val bandX = (inspPt.x - bandW / 2f).coerceIn(0f, (size.width - bandW).coerceAtLeast(0f))
+                            drawRoundRect(
+                                color = hoverHue.copy(alpha = 0.14f),
+                                topLeft = Offset(bandX, vPadTop - 4.dp.toPx()),
+                                size = Size(bandW, plotH + 8.dp.toPx()),
+                                cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
+                            )
+                            drawLine(
+                                color = hoverHue.copy(alpha = 0.6f),
+                                start = Offset(inspPt.x, vPadTop),
+                                end = Offset(inspPt.x, bottomY),
+                                strokeWidth = 1.3.dp.toPx(),
+                                pathEffect = gridDash,
+                            )
+                        }
+
                         val linePath = Path().apply {
                             moveTo(points.first().x, points.first().y)
                             for (i in 0 until points.lastIndex) {
@@ -758,7 +846,7 @@ private fun DiurnalTranspirationCard(slots: List<DiurnalSlot>) {
                             )
                         }
 
-                        val activePt = points.getOrElse(selectedIndex) { points.first() }
+                        val activePt = points.getOrElse(pinnedIndex) { points.first() }
                         drawLine(
                             color = AgroEarth.copy(alpha = 0.65f),
                             start = Offset(activePt.x, vPadTop),
@@ -768,8 +856,9 @@ private fun DiurnalTranspirationCard(slots: List<DiurnalSlot>) {
                         )
 
                         points.forEachIndexed { idx, pt ->
-                            val isSelected = idx == selectedIndex
-                            if (isSelected) {
+                            val isPinned = idx == pinnedIndex
+                            val isInspected = idx == inspectedIndex && idx != pinnedIndex
+                            if (isPinned) {
                                 drawCircle(
                                     color = AgroEarth.copy(alpha = 0.24f + 0.16f * dotPulse),
                                     radius = (11.dp + 3.dp * dotPulse).toPx(),
@@ -783,6 +872,22 @@ private fun DiurnalTranspirationCard(slots: List<DiurnalSlot>) {
                                 drawCircle(
                                     color = AgroEarth,
                                     radius = 4.5.dp.toPx(),
+                                    center = pt,
+                                )
+                            } else if (isInspected) {
+                                drawCircle(
+                                    color = hoverHue.copy(alpha = 0.24f),
+                                    radius = 8.5.dp.toPx(),
+                                    center = pt,
+                                )
+                                drawCircle(
+                                    color = AgroCream,
+                                    radius = 5.5.dp.toPx(),
+                                    center = pt,
+                                )
+                                drawCircle(
+                                    color = hoverHue,
+                                    radius = 3.8.dp.toPx(),
                                     center = pt,
                                 )
                             } else {
@@ -807,27 +912,44 @@ private fun DiurnalTranspirationCard(slots: List<DiurnalSlot>) {
                 modifier = Modifier.fillMaxWidth().padding(start = 40.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                slots.forEachIndexed { idx, slot ->
-                    val isSelected = idx == selectedIndex
+                normalizedSlots.forEachIndexed { idx, slot ->
+                    val isPinned = idx == pinnedIndex
+                    val isInspected = idx == inspectedIndex && idx != pinnedIndex
                     Column(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSelected) AgroSage.copy(alpha = 0.42f) else Color.Transparent)
-                            .clickable { selectedIndex = idx }
+                            .background(
+                                when {
+                                    isPinned -> AgroSage.copy(alpha = 0.42f)
+                                    isInspected -> hoverBg
+                                    else -> Color.Transparent
+                                }
+                            )
+                            .clickable {
+                                inspectedIndex = if (idx == pinnedIndex || inspectedIndex == idx) null else idx
+                            }
                             .padding(horizontal = 6.dp, vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
                             text = "${"%02d".format(slot.hour)}h",
                             style = AgroMonoMetricStyle.copy(
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (isPinned || isInspected) FontWeight.Bold else FontWeight.Medium,
                             ),
-                            color = if (isSelected) colors.oliveDeep else colors.textPrimary,
+                            color = when {
+                                isPinned -> colors.oliveDeep
+                                isInspected -> hoverHue
+                                else -> colors.textPrimary
+                            },
                         )
                         Text(
                             text = "${slot.transpirationPct.roundToInt()}%",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (isSelected) colors.earthDark else colors.textMuted,
+                            color = when {
+                                isPinned -> colors.earthDark
+                                isInspected -> hoverHue
+                                else -> colors.textMuted
+                            },
                         )
                     }
                 }

@@ -1637,3 +1637,115 @@ html[data-layout="compact"] main .rounded-2xl {
   }
 }
 
+/* Canopy Transpiration Curve: Pinned Current Time vs Separate-Hue Hover Band */
+.canopy-curve-wrap {
+  --canopy-dot-halo: #FFFDF4;
+  --canopy-hover-color: #2A7B88;
+  --canopy-hover-fill: rgba(42, 123, 136, 0.13);
+  --canopy-hover-stroke: rgba(42, 123, 136, 0.34);
+  --canopy-hover-line: rgba(42, 123, 136, 0.62);
+}
+
+html[data-theme="dark"] .canopy-curve-wrap {
+  --canopy-dot-halo: #151D17;
+  --canopy-hover-color: #5CC6D9;
+  --canopy-hover-fill: rgba(92, 198, 217, 0.15);
+  --canopy-hover-stroke: rgba(92, 198, 217, 0.36);
+  --canopy-hover-line: rgba(92, 198, 217, 0.65);
+}
+
+.canopy-hover-pill {
+  background-color: #E2F1F4;
+  border: 1px solid #96C7D1;
+  color: #164954;
+}
+
+html[data-theme="dark"] .canopy-hover-pill {
+  background-color: #142B32 !important;
+  border-color: #2F7180 !important;
+  color: #9EE3F0 !important;
+}
+
+.canopy-now-tag {
+  background-color: #7A4E27;
+  color: #FFFDF4;
+}
+
+html[data-theme="dark"] .canopy-now-tag {
+  background-color: #D09A6A !important;
+  color: #151D17 !important;
+}
+
+.canopy-slot-chip {
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: #646E62;
+}
+
+.canopy-slot-chip:hover:not(.canopy-slot-chip--pinned) {
+  background-color: #E2F1F4;
+  border-color: #96C7D1;
+  color: #164954;
+}
+
+.canopy-slot-chip--pinned {
+  background-color: #E6E8C8;
+  border-color: #C6C9A2;
+  color: #282D18;
+}
+
+.canopy-slot-chip--hovered {
+  background-color: #E2F1F4 !important;
+  border-color: #88C0CC !important;
+  color: #164954 !important;
+}
+
+.canopy-slot-chip__val {
+  color: #646E62;
+}
+
+.canopy-slot-chip--pinned .canopy-slot-chip__val {
+  color: #835A32;
+  font-weight: 700;
+}
+
+.canopy-slot-chip--hovered .canopy-slot-chip__val {
+  color: #1B5E6B !important;
+  font-weight: 700;
+}
+
+html[data-theme="dark"] .canopy-slot-chip {
+  color: #C7D4C9;
+}
+
+html[data-theme="dark"] .canopy-slot-chip__val {
+  color: #A2B3A6;
+}
+
+html[data-theme="dark"] .canopy-slot-chip:hover:not(.canopy-slot-chip--pinned) {
+  background-color: #142B32 !important;
+  border-color: #2F7180 !important;
+  color: #BCECF5 !important;
+}
+
+html[data-theme="dark"] .canopy-slot-chip--pinned {
+  background-color: #213022 !important;
+  border-color: #546F48 !important;
+  color: #EAF2E7 !important;
+}
+
+html[data-theme="dark"] .canopy-slot-chip--pinned .canopy-slot-chip__val {
+  color: #E7B779 !important;
+}
+
+html[data-theme="dark"] .canopy-slot-chip--hovered {
+  background-color: #142B32 !important;
+  border-color: #388292 !important;
+  color: #BCECF5 !important;
+}
+
+html[data-theme="dark"] .canopy-slot-chip--hovered .canopy-slot-chip__val {
+  color: #7AD6E6 !important;
+}
+
+

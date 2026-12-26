@@ -188,6 +188,77 @@ async function main() {
       console.log('[PASS] Stranded skip-to-main-content banner removed.');
     }
 
+    // Verify Canopy Transpiration & Health Curve pins to current local time & hover does NOT move the blob
+    await page.waitForSelector('[data-testid="canopy-pinned-blob"]', { timeout: 5000 });
+    const curveCheckBefore = await page.evaluate(() => {
+      const now = new Date();
+      const nowDec = now.getHours() + now.getMinutes() / 60;
+      const slots = [0, 4, 8, 12, 16, 20];
+      let expectedIdx = 0;
+      let bestDist = Infinity;
+      slots.forEach((h, i) => {
+        const d = Math.abs(nowDec - h);
+        const circ = Math.min(d, 24 - d);
+        if (circ < bestDist) {
+          bestDist = circ;
+          expectedIdx = i;
+        }
+      });
+      const blob = document.querySelector('[data-testid="canopy-pinned-blob"]');
+      const chips = Array.from(document.querySelectorAll('[data-testid^="canopy-slot-chip-"]'));
+      const pinnedIdx = chips.findIndex((c) => c.getAttribute('data-pinned') === 'true');
+      return {
+        expectedIdx,
+        pinnedIdx,
+        cx: blob?.getAttribute('cx'),
+        cy: blob?.getAttribute('cy'),
+        chipCount: chips.length,
+        bannerText: document.querySelector('[data-testid="canopy-curve-banner"]')?.textContent || '',
+      };
+    });
+    if (curveCheckBefore.pinnedIdx !== curveCheckBefore.expectedIdx || !curveCheckBefore.cx) {
+      console.error('[FAIL] Canopy curve blob not pinned to current local time slot:', curveCheckBefore);
+      totalFailures++;
+    } else {
+      console.log('[PASS] Canopy curve pinned to current local time slot:', curveCheckBefore);
+    }
+    const hoverTargetIdx = curveCheckBefore.pinnedIdx === 3 ? 1 : 3;
+    const hoverChip = page.locator(`[data-testid="canopy-slot-chip-${hoverTargetIdx}"]`);
+    await hoverChip.hover();
+    await page.waitForTimeout(150);
+    const curveCheckHover = await page.evaluate((targetIdx) => {
+      const blob = document.querySelector('[data-testid="canopy-pinned-blob"]');
+      const regionRect = document.querySelector('[data-testid="canopy-hover-region"] rect');
+      const hoverPill = document.querySelector('[data-testid="canopy-hover-pill"]');
+      const chip = document.querySelector(`[data-testid="canopy-slot-chip-${targetIdx}"]`);
+      return {
+        cxAfter: blob?.getAttribute('cx'),
+        cyAfter: blob?.getAttribute('cy'),
+        hasHoverRegion: Boolean(regionRect),
+        hoverRegionFill: regionRect ? getComputedStyle(regionRect).fill : null,
+        hasHoverPill: Boolean(hoverPill),
+        chipHovered: chip?.getAttribute('data-hovered'),
+      };
+    }, hoverTargetIdx);
+    if (
+      curveCheckHover.cxAfter !== curveCheckBefore.cx ||
+      curveCheckHover.cyAfter !== curveCheckBefore.cy ||
+      !curveCheckHover.hasHoverRegion ||
+      !curveCheckHover.hasHoverPill ||
+      curveCheckHover.chipHovered !== 'true'
+    ) {
+      console.error('[FAIL] Hovering another time moved pinned blob or missed separate-hue highlight:', {
+        before: curveCheckBefore,
+        hover: curveCheckHover,
+      });
+      totalFailures++;
+    } else {
+      console.log('[PASS] Hover highlighted another time in separate hue without moving pinned blob:', curveCheckHover);
+    }
+    // Move mouse away to clear hover state before further tests
+    await page.locator('header').hover();
+    await page.waitForTimeout(150);
+
     // Verify 1-click Header Theme Toggle actually transforms Dashboard colors immediately & passes Axe Dark
     const headerThemeBtn = page.locator('header').getByRole('button', { name: /Theme:/i });
     await headerThemeBtn.click();

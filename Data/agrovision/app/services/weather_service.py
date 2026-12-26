@@ -202,8 +202,9 @@ class WeatherService:
                     else f"Avoid Spray (Wind {wind:.1f} km/h, Rain prob {rain_prob}%)"
                 )
 
-                # Build 5 key diurnal slots from today's 24h hours (04, 08, 12, 16, 20)
+                # Build 6 key diurnal slots across the full 24h cycle (00, 04, 08, 12, 16, 20)
                 slot_hours = [
+                    (0, "00:00 (Midnight)"),
                     (4, "04:00 (Dew)"),
                     (8, "08:00 (Spray Window)"),
                     (12, "12:00 (Solar Peak)"),
@@ -314,6 +315,7 @@ class WeatherService:
                 "spray_verdict": "Optimal Spray Day" if ok else "Hold Spray (Rain/Wind)",
             })
         slots_fb = [
+            (0, "00:00 (Midnight)", -3.8, 9.5, 10),
             (4, "04:00 (Dew)", -4.5, 11.0, 10),
             (8, "08:00 (Spray Window)", -1.0, 1.0, 5),
             (12, "12:00 (Solar Peak)", 3.2, -13.0, 5),
