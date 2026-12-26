@@ -7,7 +7,7 @@ import secrets
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse
@@ -36,6 +36,12 @@ from app.services.admin_security import (
     verify_admin_google_token,
     verify_admin_token,
     verify_vault_secret,
+)
+from app.services.db_catalog import (
+    ALLOWED_DOMAINS,
+    ALLOWED_SENSITIVITY_TIERS,
+    build_database_catalog,
+    update_database_classification,
 )
 from app.services.messaging_service import messaging_service
 from app.services.vision_service import vision_ai_service
@@ -724,3 +730,62 @@ async def admin_resolve_unblock_request(
         ip_address=session.get("ip"),
     )
     return {"resolved": True, "request_id": req_id, "status": row.status}
+
+
+class DatabaseClassifyRequest(BaseModel):
+    item_id: str = Field(..., min_length=2, max_length=160)
+    label: Optional[str] = Field(None, max_length=120)
+    domain: Optional[str] = Field(None, max_length=60)
+    sensitivity: Optional[str] = Field(None, max_length=60)
+    description: Optional[str] = Field(None, max_length=300)
+    tags: Optional[List[str]] = None
+    reset: bool = False
+
+
+@router.get("/databases")
+async def admin_list_databases(
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    """Returns live inventory and classification of all SQL tables, agronomic files, runtime JSON stores, secrets, and ML corpora."""
+    return await build_database_catalog(db)
+
+
+@router.post("/databases/classify")
+async def admin_classify_database(
+    body: DatabaseClassifyRequest,
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    """Updates custom label, domain, sensitivity tier, tags, or notes for any cataloged database/store."""
+    if not body.reset:
+        if body.domain is not None and body.domain.strip() and body.domain.strip() not in ALLOWED_DOMAINS:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid classification domain.")
+        if body.sensitivity is not None and body.sensitivity.strip() and body.sensitivity.strip() not in ALLOWED_SENSITIVITY_TIERS:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid sensitivity tier.")
+
+    actor = session["claims"].get("sub", "admin")
+    result = update_database_classification(
+        body.item_id.strip(),
+        actor_label=actor,
+        label=body.label,
+        domain=body.domain,
+        sensitivity=body.sensitivity,
+        description=body.description,
+        tags=body.tags,
+        reset=body.reset,
+    )
+    await log_admin_event(
+        db,
+        event_type="db_classification_updated",
+        actor_label=actor,
+        success=True,
+        detail=(
+            f"Reset classification for {body.item_id}"
+            if body.reset
+            else f"Updated label/classification for {body.item_id} (domain={body.domain}, sensitivity={body.sensitivity})"
+        ),
+        ip_address=session.get("ip"),
+    )
+    catalog = await build_database_catalog(db)
+    return {"updated": True, **result, "catalog": catalog}

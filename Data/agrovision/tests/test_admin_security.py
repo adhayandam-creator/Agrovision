@@ -17,14 +17,16 @@ from app.main import app
 from app.models.farmer import AdminMfaChallenge, Farmer, PhoneOtpChallenge
 from app.routers.admin import _hash_admin_otp
 from app.routers.auth import _hash_otp, _issue_auth_token
-from app.services import admin_security
+from app.services import admin_security, db_catalog
 
 
 def test_admin_vault_stealth_and_mfa_isolation():
     orig_vault_path = admin_security._ADMIN_VAULT_PATH
+    orig_class_path = db_catalog.CLASSIFICATIONS_PATH
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp_vault = Path(tmpdir) / ".admin_vault.json"
         admin_security._ADMIN_VAULT_PATH = tmp_vault
+        db_catalog.CLASSIFICATIONS_PATH = Path(tmpdir) / "db_classifications.json"
 
         try:
             gate_key = "AGV-GATE-TestKey9988"
@@ -174,6 +176,44 @@ def test_admin_vault_stealth_and_mfa_isolation():
                 au = client.get("/api/_vault_9k4m/audit-logs", headers=hdrs)
                 assert au.status_code == 200 and len(au.json()["audit_logs"]) >= 4
 
+                # 7a. Database catalog & editable classification checks + stealth 404
+                assert client.get("/api/_vault_9k4m/databases").status_code == 404
+                dbc = client.get("/api/_vault_9k4m/databases", headers=hdrs)
+                assert dbc.status_code == 200
+                db_json = dbc.json()
+                assert db_json["sql_table_count"] >= 17
+                assert db_json["total_stores"] >= 30
+                item_ids = {x["id"]: x for x in db_json["items"]}
+                assert "sql:farmers" in item_ids and item_ids["sql:farmers"]["sensitivity"] == "Restricted (PII / Auth)"
+                assert "data:crop.csv" in item_ids and item_ids["data:crop.csv"]["domain"] == "Agronomic Reference"
+                assert "secret:.admin_vault.json" in item_ids
+
+                upd = client.post(
+                    "/api/_vault_9k4m/databases/classify",
+                    headers=hdrs,
+                    json={
+                        "item_id": "sql:farmers",
+                        "label": "Verified Farmer Accounts Ledger",
+                        "domain": "User & Auth",
+                        "sensitivity": "Restricted (PII / Auth)",
+                        "tags": ["core", "pii", "verified"],
+                    },
+                )
+                assert upd.status_code == 200
+                upd_items = {x["id"]: x for x in upd.json()["catalog"]["items"]}
+                assert upd_items["sql:farmers"]["label"] == "Verified Farmer Accounts Ledger"
+                assert upd_items["sql:farmers"]["is_customized"] is True
+                assert "verified" in upd_items["sql:farmers"]["tags"]
+
+                rst = client.post(
+                    "/api/_vault_9k4m/databases/classify",
+                    headers=hdrs,
+                    json={"item_id": "sql:farmers", "reset": True},
+                )
+                assert rst.status_code == 200
+                rst_items = {x["id"]: x for x in rst.json()["catalog"]["items"]}
+                assert rst_items["sql:farmers"]["is_customized"] is False
+
                 # Even with valid admin_token, omitting X-Vault-Gate MUST fail closed with 404
                 assert (
                     client.get("/api/_vault_9k4m/overview", headers={"Authorization": f"Bearer {admin_token}"}).status_code
@@ -292,6 +332,7 @@ def test_admin_vault_stealth_and_mfa_isolation():
             print("[PASS] test_admin_vault_stealth_and_mfa_isolation passed all security assertions.")
         finally:
             admin_security._ADMIN_VAULT_PATH = orig_vault_path
+            db_catalog.CLASSIFICATIONS_PATH = orig_class_path
 
 
 if __name__ == "__main__":
