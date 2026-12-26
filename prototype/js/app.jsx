@@ -3920,6 +3920,17 @@ function App() {
             lang={lang}
             parcel={currentParcel}
             parcels={parcels}
+            currentParcelId={currentParcelId}
+            onSelectParcel={(id) => {
+              setCurrentParcelId(id);
+              const picked = parcels.find((p) => p.id === id);
+              if (picked) {
+                showToast(
+                  t("parcel_switched", "Active Parcel Switched"),
+                  `${picked.name} (${picked.crop})`
+                );
+              }
+            }}
             reports={reports}
             currentUser={currentUser}
             onOpenParcelModal={(mode, parcelObj = null) => setParcelModal({ mode, parcel: parcelObj })}
@@ -4223,64 +4234,23 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
   return (
     <div className="space-y-6">
       
-      {/* ACTIVE MULTI-PARCEL SELECTOR & QUICK ACTIONS BAR */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white p-3 rounded-2xl border border-[#DCE2D5] shadow-xs">
-        <div className="flex items-start sm:items-center gap-2 flex-wrap min-w-0">
-          <span className="text-[11px] font-extrabold text-[#646E62] uppercase tracking-wider pl-1 pt-1 sm:pt-0">
+      {/* ACTIVE PARCEL SUMMARY & QUICK ACTIONS BAR */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white px-4 py-3 rounded-2xl border border-[#DCE2D5] shadow-xs">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="text-[11px] font-extrabold text-[#646E62] uppercase tracking-wider shrink-0">
             {t("active_parcel", "Active Parcel")}:
           </span>
-          <div className="flex flex-wrap gap-1.5 items-center flex-1 min-w-0">
-            {(parcels || []).map((p) => {
-              const isSel = p.id === (parcel?.id || currentParcelId);
-              return (
-                <div
-                  key={p.id}
-                  className={`rounded-xl text-xs font-bold transition flex items-center overflow-hidden ${
-                    isSel
-                      ? "bg-[#5E7F47] text-white shadow-xs"
-                      : "bg-[#F3F5F0] text-[#3E4F47] hover:bg-[#DCE2D5]/60 border border-[#DCE2D5]"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onSelectParcel(p.id)}
-                    className="pl-3 pr-1.5 py-1.5 flex items-center gap-1.5 text-left"
-                  >
-                    <span>{p.shortName || p.name}</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${isSel ? "bg-white/25 text-white" : "bg-black/5 text-[#646E62]"}`}>
-                      {p.crop}
-                    </span>
-                  </button>
-                  {onDeleteParcel && (
-                    <button
-                      type="button"
-                      disabled={deletingParcelId === p.id}
-                      onClick={(e) => { e.stopPropagation(); onDeleteParcel(p); }}
-                      aria-label={`Delete ${p.shortName || p.name}`}
-                      title={t("parcel_remove_btn", "Remove parcel")}
-                      className={`pr-2 pl-1 py-1.5 text-[11px] font-extrabold leading-none transition ${
-                        isSel
-                          ? "text-white/85 hover:text-white hover:bg-black/10"
-                          : "text-[#646E62] hover:text-[#96473A] hover:bg-[#FAF0ED]"
-                      } disabled:opacity-40`}
-                    >
-                      {deletingParcelId === p.id ? "…" : "×"}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-            {(!parcels || parcels.length === 0) && (
-              <span className="text-xs text-[#646E62] italic px-1">{t("parcel_none", "No parcels added yet")}</span>
-            )}
-            {onOpenParcelModal && (
-              <button
-                type="button"
-                onClick={() => onOpenParcelModal("add")}
-                className="px-2.5 py-1.5 rounded-xl text-xs font-bold border border-dashed border-[#B8CFA6] text-[#425C31] hover:bg-[#EBF2E4] transition"
-              >
-                {t("parcel_add_btn", "+ Add Parcel")}
-              </button>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-sm font-extrabold text-[#252525] truncate">
+              {parcel?.name || parcel?.shortName || "Primary Farm"}
+            </span>
+            <span className="px-2 py-0.5 rounded-lg bg-[#EBF2E4] border border-[#B8CFA6] text-[11px] font-bold text-[#425C31] shrink-0">
+              {parcel?.crop || "Wheat"}
+            </span>
+            {parcel?.block && (
+              <span className="hidden md:inline text-xs text-[#646E62] truncate">
+                · {parcel.block}
+              </span>
             )}
           </div>
         </div>
@@ -7516,9 +7486,17 @@ function OverviewView({ onNavigate, lang }) {
 // =========================================================================
 // 10. FARM PROFILE VIEW
 // =========================================================================
-function ProfileView({ parcel, parcels = [], reports, currentUser, onOpenParcelModal, onDeleteParcel, deletingParcelId, onDeleteAccountRequest, onTelemetryUpdated, onToast, lang }) {
+function ProfileView({ parcel, parcels = [], currentParcelId, onSelectParcel, reports, currentUser, onOpenParcelModal, onDeleteParcel, deletingParcelId, onDeleteAccountRequest, onTelemetryUpdated, onToast, lang }) {
   const t = (k, d) => (window.t ? window.t(k, d) : (d || k));
   const [soilProfile, setSoilProfile] = useState(null);
+  const [manageParcels, setManageParcels] = useState(false);
+  const parcelTilePalettes = [
+    { bg: "from-[#5E7F47] to-[#3E5830]", accent: "#EBF2E4" },
+    { bg: "from-[#C98842] to-[#986228]", accent: "#FDF4E7" },
+    { bg: "from-[#3E6B7A] to-[#274954]", accent: "#E8F3F6" },
+    { bg: "from-[#7E639B] to-[#56406E]", accent: "#F2EDF7" },
+    { bg: "from-[#8F6547] to-[#63422B]", accent: "#F6ECE4" },
+  ];
   const user = currentUser || {
     name: "AGROVISION Farmer",
     phone: "",
@@ -7585,56 +7563,147 @@ function ProfileView({ parcel, parcels = [], reports, currentUser, onOpenParcelM
           </div>
         </div>
 
-        {/* Registered Farm Parcels */}
-        <div className="space-y-3 pt-2 border-t border-[#DCE2D5]">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-[#252525]">My Registered Farm Parcels ({parcels.length})</h3>
-            {onOpenParcelModal && (
-              <button
-                onClick={() => onOpenParcelModal("add")}
-                className="text-xs font-bold px-3 py-1.5 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white transition"
-              >
-                {t("parcel_add_btn", "+ Add Parcel")}
-              </button>
-            )}
+        {/* Registered Farm Parcels (Netflix-Style Switcher Grid) */}
+        <div className="space-y-5 pt-4 border-t border-[#DCE2D5]">
+          <div className="text-center space-y-1">
+            <h3 className="text-base sm:text-lg font-extrabold text-[#252525]">
+              My Registered Farm Parcels ({parcels.length})
+            </h3>
+            <p className="text-xs text-[#646E62]">
+              {manageParcels
+                ? "Select a parcel tile to edit details or remove it from your farm."
+                : "Choose which farm parcel you want to monitor across your dashboard."}
+            </p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {parcels.length === 0 ? (
-              <div className="sm:col-span-2 p-4 bg-[#F3F5F0] rounded-xl border border-dashed border-[#DCE2D5] text-xs text-[#646E62] text-center">
-                No farm parcels registered yet. Use <b>+ Add Parcel</b> to add your field.
-              </div>
-            ) : (
-              parcels.map((p) => (
-                <div key={p.id} className="p-3.5 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-[#252525] truncate">{p.name}</div>
-                    <div className="text-[11px] text-[#646E62]">{p.block} • {p.crop} ({p.acreage})</div>
-                    <div className="text-[10px] text-[#3E4F47] font-mono mt-0.5">{Number(p.lat).toFixed(4)}°N, {Number(p.lon).toFixed(4)}°E</div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {onOpenParcelModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenParcelModal("edit", p)}
-                        className="px-2.5 py-1 rounded-lg bg-white border border-[#DCE2D5] text-[11px] font-bold text-[#3E4F47] hover:border-[#88A76E] transition"
-                      >
-                        Edit
-                      </button>
-                    )}
-                    {onDeleteParcel && (
+
+          <div className="flex flex-wrap items-start justify-center gap-5 sm:gap-7 py-2">
+            {parcels.map((p, idx) => {
+              const isActive = p.id === (parcel?.id || currentParcelId);
+              const palette = parcelTilePalettes[idx % parcelTilePalettes.length];
+              const initials = (p.shortName || p.name || "FP")
+                .split(/\s+/)
+                .map((w) => w[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase();
+              return (
+                <div key={p.id} className="group flex flex-col items-center w-28 sm:w-32">
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (manageParcels) {
+                          if (onOpenParcelModal) onOpenParcelModal("edit", p);
+                        } else if (onSelectParcel) {
+                          onSelectParcel(p.id);
+                        }
+                      }}
+                      className={`relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-br ${palette.bg} text-white flex flex-col items-center justify-center shadow-md transition-all duration-200 group-hover:scale-105 ${
+                        isActive
+                          ? "ring-4 ring-[#5E7F47] ring-offset-2 ring-offset-[#FFFDF5]"
+                          : "opacity-90 group-hover:opacity-100 ring-1 ring-black/10"
+                      }`}
+                    >
+                      {/* Netflix-style minimalist profile avatar face inside parcel tile */}
+                      <svg viewBox="0 0 64 64" className="w-16 h-16 sm:w-20 sm:h-20" aria-hidden="true">
+                        <circle cx="22" cy="24" r="3.4" fill="rgba(255,255,255,0.95)" />
+                        <circle cx="42" cy="24" r="3.4" fill="rgba(255,255,255,0.95)" />
+                        <path
+                          d="M19 37 C26 44, 38 44, 46 35"
+                          fill="none"
+                          stroke="rgba(255,255,255,0.95)"
+                          strokeWidth="3.6"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                      <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-black/25 text-white/95 backdrop-blur-xs max-w-[82px] truncate">
+                        {p.crop}
+                      </span>
+
+                      {isActive && !manageParcels && (
+                        <span className="absolute -top-2 -right-2 px-2 py-0.5 rounded-full bg-[#14281F] text-[#EBF2E4] text-[9px] font-extrabold tracking-wide uppercase shadow-sm border border-[#B8CFA6]/60">
+                          Active
+                        </span>
+                      )}
+
+                      {manageParcels && (
+                        <div className="absolute inset-0 rounded-2xl bg-black/45 flex items-center justify-center gap-2 backdrop-blur-[1px]">
+                          <span className="w-8 h-8 rounded-full bg-white/90 text-[#252525] flex items-center justify-center shadow-sm" title="Edit Parcel">
+                            <AgroIcon name="edit" className="w-3.5 h-3.5" />
+                          </span>
+                        </div>
+                      )}
+                    </button>
+
+                    {manageParcels && onDeleteParcel && (
                       <button
                         type="button"
                         disabled={deletingParcelId === p.id}
-                        onClick={() => onDeleteParcel(p)}
-                        className="px-2.5 py-1 rounded-lg bg-[#FAF0ED] border border-[#E8C4BE] text-[11px] font-bold text-[#96473A] hover:bg-[#F5DFDA] transition disabled:opacity-40"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteParcel(p);
+                        }}
+                        aria-label={`Delete ${p.name}`}
+                        title="Delete Parcel"
+                        className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-[#96473A] hover:bg-[#7A382D] text-white flex items-center justify-center shadow-md border-2 border-white text-xs font-extrabold transition disabled:opacity-40 z-10"
                       >
-                        {deletingParcelId === p.id ? "..." : t("delete_btn", "Delete")}
+                        {deletingParcelId === p.id ? "…" : "×"}
                       </button>
                     )}
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (manageParcels) {
+                        if (onOpenParcelModal) onOpenParcelModal("edit", p);
+                      } else if (onSelectParcel) {
+                        onSelectParcel(p.id);
+                      }
+                    }}
+                    className={`mt-2.5 text-center w-full transition ${
+                      isActive ? "text-[#252525]" : "text-[#3E4F47] group-hover:text-[#252525]"
+                    }`}
+                  >
+                    <div className="text-xs sm:text-sm font-extrabold truncate">{p.shortName || p.name}</div>
+                    <div className="text-[10px] text-[#646E62] truncate mt-0.5">
+                      {p.acreage} • {p.block || p.district || "India"}
+                    </div>
+                  </button>
                 </div>
-              ))
+              );
+            })}
+
+            {onOpenParcelModal && (
+              <div className="group flex flex-col items-center w-28 sm:w-32">
+                <button
+                  type="button"
+                  onClick={() => onOpenParcelModal("add")}
+                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-[#F3F5F0] hover:bg-[#EBF2E4] border-2 border-dashed border-[#B8CFA6] text-[#5E7F47] flex items-center justify-center transition-all duration-200 group-hover:scale-105 shadow-xs"
+                >
+                  <span className="w-11 h-11 rounded-full bg-white border border-[#DCE2D5] flex items-center justify-center text-2xl font-bold text-[#5E7F47] shadow-xs">
+                    +
+                  </span>
+                </button>
+                <span className="mt-2.5 text-xs sm:text-sm font-bold text-[#646E62] group-hover:text-[#252525] text-center">
+                  {t("parcel_add_btn", "Add Parcel")}
+                </span>
+              </div>
             )}
+          </div>
+
+          <div className="flex justify-center pt-1">
+            <button
+              type="button"
+              onClick={() => setManageParcels((v) => !v)}
+              className={`px-5 py-2 rounded-lg text-xs font-extrabold tracking-wider uppercase border transition ${
+                manageParcels
+                  ? "bg-[#5E7F47] text-white border-[#5E7F47]"
+                  : "bg-transparent text-[#646E62] hover:text-[#252525] border-[#B5BE98] hover:border-[#5E7F47]"
+              }`}
+            >
+              {manageParcels ? "Done Managing" : "Manage Parcels"}
+            </button>
           </div>
         </div>
 
