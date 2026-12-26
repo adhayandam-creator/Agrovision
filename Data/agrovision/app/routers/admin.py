@@ -351,7 +351,11 @@ async def admin_overview(
     audit_cnt = (await db.execute(select(func.count(AdminAuditLog.id)))).scalar_one()
     now_utc = datetime.now(timezone.utc)
     locked_farmers = (
-        await db.execute(select(func.count(Farmer.id)).where(Farmer.locked_until != None, Farmer.locked_until > now_utc))
+        await db.execute(
+            select(func.count(Farmer.id)).where(
+                (Farmer.admin_locked == True) | ((Farmer.locked_until != None) & (Farmer.locked_until > now_utc))  # noqa: E712
+            )
+        )
     ).scalar_one()
 
     hourly_status = messaging_service.get_hourly_digest_status()
@@ -396,7 +400,9 @@ async def admin_list_farmers(
     items = []
     for f in farmers:
         locked_until = _as_utc(f.locked_until)
-        is_locked = bool(locked_until and locked_until > now_utc)
+        pin_locked = bool(locked_until and locked_until > now_utc)
+        admin_locked = bool(getattr(f, "admin_locked", False))
+        is_locked = bool(admin_locked or pin_locked)
         items.append({
             "id": f.id,
             "name": f.name,
@@ -406,6 +412,9 @@ async def admin_list_farmers(
             "has_pin": bool(f.pin_hash),
             "onboarded": bool(f.onboarded),
             "failed_login_attempts": int(f.failed_login_attempts or 0),
+            "admin_locked": admin_locked,
+            "pin_locked": pin_locked,
+            "admin_lock_reason": getattr(f, "admin_lock_reason", None),
             "is_locked": is_locked,
             "farms_count": len(f.farms or []),
             "farms_preview": [
@@ -418,6 +427,35 @@ async def admin_list_farmers(
     return {"farmers": items, "total": len(items)}
 
 
+class LockFarmerRequest(BaseModel):
+    reason: Optional[str] = Field("Locked by system administrator", max_length=256)
+
+
+@router.post("/farmers/{farmer_id}/lock")
+async def admin_lock_farmer(
+    farmer_id: str,
+    req: Optional[LockFarmerRequest] = None,
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    farmer = (await db.execute(select(Farmer).where(Farmer.id == farmer_id))).scalar_one_or_none()
+    if not farmer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farmer not found.")
+    reason = ((req.reason if req else None) or "Locked by system administrator").strip()[:256]
+    farmer.admin_locked = True
+    farmer.admin_lock_reason = reason
+    await db.commit()
+    await log_admin_event(
+        db,
+        event_type="farmer_locked",
+        actor_label=session["claims"].get("sub", "admin"),
+        success=True,
+        detail=f"Locked farmer {farmer.name} ({farmer.id}): {reason}",
+        ip_address=session.get("ip"),
+    )
+    return {"locked": True, "farmer_id": farmer_id, "reason": reason}
+
+
 @router.post("/farmers/{farmer_id}/unlock")
 async def admin_unlock_farmer(
     farmer_id: str,
@@ -427,6 +465,8 @@ async def admin_unlock_farmer(
     farmer = (await db.execute(select(Farmer).where(Farmer.id == farmer_id))).scalar_one_or_none()
     if not farmer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farmer not found.")
+    farmer.admin_locked = False
+    farmer.admin_lock_reason = None
     farmer.failed_login_attempts = 0
     farmer.locked_until = None
     await db.commit()

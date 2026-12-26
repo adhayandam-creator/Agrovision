@@ -121,6 +121,20 @@ def _as_utc(dt: Optional[datetime]) -> Optional[datetime]:
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
 
 
+def _raise_if_admin_locked(farmer: Optional[Farmer]) -> None:
+    if farmer and bool(getattr(farmer, "admin_locked", False)):
+        raise HTTPException(
+            status_code=423,
+            detail={
+                "code": "ACCOUNT_LOCKED",
+                "message": "Your AGROVISION account has been locked by an administrator.",
+                "reason": getattr(farmer, "admin_lock_reason", None) or "Administrative security review",
+                "farmer_name": farmer.name,
+                "phone": farmer.phone,
+            },
+        )
+
+
 class PhoneOtpSendRequest(BaseModel):
     phone: str = Field(..., description="10-digit mobile number")
     purpose: str = Field("login", description="OTP purpose: login, signup, or reset_pin")
@@ -296,6 +310,7 @@ async def send_phone_otp(req: PhoneOtpSendRequest, db: AsyncSession = Depends(ge
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No account is registered with this mobile number. Switch to Register Farm first.",
         )
+    _raise_if_admin_locked(existing)
 
     now = datetime.now(timezone.utc)
     recent = (
@@ -502,6 +517,7 @@ async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
             if changed:
                 await db.commit()
                 await db.refresh(farmer)
+        _raise_if_admin_locked(farmer)
         farm_obj = (await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).limit(1))).scalar_one_or_none()
         return _build_auth_response(farmer, farm_obj, "Demo session ready (Adhayan Dam).")
 
@@ -511,6 +527,7 @@ async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No account found for this mobile number. Switch to 'Register Farm' to create an account.",
         )
+    _raise_if_admin_locked(farmer)
 
     using_otp = bool((req.otp or "").strip() and (req.challenge_id or "").strip())
     using_pin = bool((req.pin or "").strip())
@@ -577,6 +594,7 @@ async def get_current_user(
     farmer = (await db.execute(select(Farmer).where(Farmer.id == farmer_id))).scalar_one_or_none()
     if not farmer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Authenticated farmer account not found.")
+    _raise_if_admin_locked(farmer)
     farm_obj = (await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).limit(1))).scalar_one_or_none()
     return _build_auth_response(farmer, farm_obj, "Current session verified.")
 
@@ -634,6 +652,7 @@ async def google_login(req: GoogleAuthRequest, db: AsyncSession = Depends(get_db
         farmer = res.scalar_one_or_none()
 
     if farmer:
+        _raise_if_admin_locked(farmer)
         farmer.firebase_uid = uid or farmer.firebase_uid
         farmer.email = email or farmer.email
         farmer.name = display_name or farmer.name
@@ -691,6 +710,7 @@ async def complete_onboarding(
     farmer = res.scalar_one_or_none()
     if not farmer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farmer account not found.")
+    _raise_if_admin_locked(farmer)
 
     prev_phone = farmer.phone
     farmer.name = req.name.strip() or farmer.name

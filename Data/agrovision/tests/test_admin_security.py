@@ -14,9 +14,9 @@ from fastapi.testclient import TestClient
 
 from app.database import SyncSessionLocal
 from app.main import app
-from app.models.farmer import AdminMfaChallenge
+from app.models.farmer import AdminMfaChallenge, Farmer, PhoneOtpChallenge
 from app.routers.admin import _hash_admin_otp
-from app.routers.auth import _issue_auth_token
+from app.routers.auth import _hash_otp, _issue_auth_token
 from app.services import admin_security
 
 
@@ -179,6 +179,53 @@ def test_admin_vault_stealth_and_mfa_isolation():
                     client.get("/api/_vault_9k4m/overview", headers={"Authorization": f"Bearer {admin_token}"}).status_code
                     == 404
                 )
+
+                # 7b. Admin Lock / Unlock Farmer Account & verify HTTP 423 ACCOUNT_LOCKED enforcement
+                temp_phone = f"93{secrets.randbelow(89999999) + 10000000}"
+                otp_r = client.post("/api/auth/phone/send-otp", json={"phone": temp_phone, "purpose": "signup"})
+                assert otp_r.status_code == 200
+                cid_f = otp_r.json()["challenge_id"]
+                with SyncSessionLocal() as db:
+                    fch = db.query(PhoneOtpChallenge).filter(PhoneOtpChallenge.id == cid_f).first()
+                    fch.otp_hash = _hash_otp(cid_f, temp_phone, "445566")
+                    db.commit()
+                sup = client.post(
+                    "/api/auth/signup",
+                    json={"phone": temp_phone, "name": "Lock Test Farmer", "pin": "9876", "otp": "445566", "challenge_id": cid_f},
+                )
+                assert sup.status_code == 200
+                test_fid = sup.json()["farmer_id"]
+                test_ftoken = sup.json()["auth_token"]
+
+                lock_res = client.post(
+                    f"/api/_vault_9k4m/farmers/{test_fid}/lock",
+                    headers=hdrs,
+                    json={"reason": "Suspected credential sharing"},
+                )
+                assert lock_res.status_code == 200 and lock_res.json()["locked"] is True
+
+                fm_after = client.get("/api/_vault_9k4m/farmers", headers=hdrs).json()["farmers"]
+                locked_row = next(x for x in fm_after if x["id"] == test_fid)
+                assert locked_row["admin_locked"] is True
+                assert locked_row["admin_lock_reason"] == "Suspected credential sharing"
+
+                # Farmer login, OTP, and /me MUST all fail with 423 ACCOUNT_LOCKED
+                locked_login = client.post("/api/auth/login", json={"phone": temp_phone, "pin": "9876"})
+                assert locked_login.status_code == 423
+                assert locked_login.json()["detail"]["code"] == "ACCOUNT_LOCKED"
+                assert locked_login.json()["detail"]["reason"] == "Suspected credential sharing"
+
+                locked_otp = client.post("/api/auth/phone/send-otp", json={"phone": temp_phone, "purpose": "login"})
+                assert locked_otp.status_code == 423
+
+                locked_me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {test_ftoken}"})
+                assert locked_me.status_code == 423
+
+                # Admin unlocks farmer -> login & /me work again, then delete test farmer via admin
+                unlk_res = client.post(f"/api/_vault_9k4m/farmers/{test_fid}/unlock", headers=hdrs)
+                assert unlk_res.status_code == 200 and unlk_res.json()["unlocked"] is True
+                assert client.post("/api/auth/login", json={"phone": temp_phone, "pin": "9876"}).status_code == 200
+                assert client.delete(f"/api/_vault_9k4m/farmers/{test_fid}", headers=hdrs).status_code == 200
 
                 # 8. Logout revokes session JTI immediately
                 out = client.post("/api/_vault_9k4m/auth/logout", headers=hdrs)

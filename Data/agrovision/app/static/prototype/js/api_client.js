@@ -28,6 +28,34 @@ window.AgriAPI = {
     return headers;
   },
 
+  async _parseAuthError(res, fallbackMsg) {
+    const data = await res.json().catch(() => ({ detail: fallbackMsg }));
+    const detail = data && data.detail;
+    if (res.status === 423 || (detail && typeof detail === "object" && detail.code === "ACCOUNT_LOCKED")) {
+      const info = detail && typeof detail === "object" ? detail : { message: String(detail || fallbackMsg) };
+      const err = new Error(info.message || "Your AGROVISION account has been locked by an administrator.");
+      err.code = "ACCOUNT_LOCKED";
+      err.status = 423;
+      err.lockInfo = info;
+      return err;
+    }
+    const msg = typeof detail === "string" ? detail : (detail && detail.message) || fallbackMsg;
+    const err = new Error(msg || fallbackMsg);
+    err.status = res.status;
+    return err;
+  },
+
+  async checkSession() {
+    const res = await fetch(`${this.baseUrl}/api/auth/me`, {
+      method: "GET",
+      headers: this._authHeaders(),
+    });
+    if (!res.ok) {
+      throw await this._parseAuthError(res, "Session verification failed.");
+    }
+    return await res.json();
+  },
+
   // 1. Authentication
   async sendPhoneOtp(phone, purpose = "login") {
     const res = await fetch(`${this.baseUrl}/api/auth/phone/send-otp`, {
@@ -36,8 +64,7 @@ window.AgriAPI = {
       body: JSON.stringify({ phone, purpose }),
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: "Failed to send WhatsApp verification OTP." }));
-      throw new Error(err.detail || "Failed to send WhatsApp verification OTP.");
+      throw await this._parseAuthError(res, "Failed to send WhatsApp verification OTP.");
     }
     return await res.json();
   },
@@ -51,8 +78,7 @@ window.AgriAPI = {
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: "Authentication failed" }));
-        throw new Error(err.detail || "Authentication failed");
+        throw await this._parseAuthError(res, "Authentication failed");
       }
       return await res.json();
     } catch (err) {
@@ -98,8 +124,7 @@ window.AgriAPI = {
         body: JSON.stringify({ id_token: idToken, preferred_language: preferredLanguage }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: "Google login verification failed" }));
-        throw new Error(err.detail || "Google login verification failed");
+        throw await this._parseAuthError(res, "Google login verification failed");
       }
       return await res.json();
     } catch (err) {
@@ -134,8 +159,7 @@ window.AgriAPI = {
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: "Onboarding save failed" }));
-        throw new Error(err.detail || "Onboarding save failed");
+        throw await this._parseAuthError(res, "Onboarding save failed");
       }
       return await res.json();
     } catch (err) {

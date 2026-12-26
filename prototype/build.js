@@ -55,11 +55,26 @@ async function build() {
     fs.writeFileSync(jsPath, output, 'utf-8');
     console.log(`[SUCCESS] Compiled app.js (${output.length} bytes)`);
 
+    // Cache-bust js/api_client.js and js/app.js in index.html & sync static/prototype
+    const stamp = Date.now().toString(36);
+    const indexPath = path.join(__dirname, 'index.html');
+    if (fs.existsSync(indexPath)) {
+      let html = fs.readFileSync(indexPath, 'utf-8');
+      html = html
+        .replace(/js\/api_client\.js(\?v=[a-z0-9_]+)?/g, `js/api_client.js?v=${stamp}`)
+        .replace(/js\/app\.js(\?v=[a-z0-9_]+)?/g, `js/app.js?v=${stamp}`);
+      fs.writeFileSync(indexPath, html, 'utf-8');
+    }
+
     // Sync to static/prototype if present
-    const staticJsPath = path.join(__dirname, '..', 'Data', 'agrovision', 'app', 'static', 'prototype', 'js', 'app.js');
+    const staticRoot = path.join(__dirname, '..', 'Data', 'agrovision', 'app', 'static', 'prototype');
+    const staticJsPath = path.join(staticRoot, 'js', 'app.js');
     if (fs.existsSync(path.dirname(staticJsPath))) {
       fs.writeFileSync(staticJsPath, output, 'utf-8');
-      console.log(`[SUCCESS] Synced to static/prototype/js/app.js`);
+      const srcApi = path.join(__dirname, 'js', 'api_client.js');
+      if (fs.existsSync(srcApi)) fs.copyFileSync(srcApi, path.join(staticRoot, 'js', 'api_client.js'));
+      if (fs.existsSync(indexPath)) fs.copyFileSync(indexPath, path.join(staticRoot, 'index.html'));
+      console.log(`[SUCCESS] Synced app.js, api_client.js & index.html (v=${stamp})`);
     }
     process.exit(0);
   } catch (err) {

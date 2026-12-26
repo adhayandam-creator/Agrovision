@@ -3459,6 +3459,7 @@ function App() {
   const [currentUser, setCurrentUser] = useState(() => {
     return null;
   });
+  const [lockedAccountInfo, setLockedAccountInfo] = useState(null);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [liveForecast, setLiveForecast] = useState(null);
   const [dailyPrediction, setDailyPrediction] = useState(null);
@@ -3657,6 +3658,41 @@ function App() {
     setActiveTab("auth");
     showToast(lang === "hi" ? "लॉग आउट" : lang === "pa" ? "ਲਾਗ ਆਉਟ" : "Logged Out", lang === "hi" ? "आप सफलतापूर्वक साइन आउट हो गए हैं।" : lang === "pa" ? "ਤੁਸੀਂ ਸਫਲਤਾਪੂਰਵਕ ਸਾਈਨ ਆਉਟ ਹੋ ਗਏ ਹੋ।" : "You have been signed out.", "info");
   };
+  const handleAccountLocked = info => {
+    setCurrentUser(null);
+    setParcels([]);
+    setReports([]);
+    setSelectedReport(null);
+    setLiveForecast(null);
+    setShowProfileMenu(false);
+    setShowNotifications(false);
+    try {
+      localStorage.removeItem("agrovision_user");
+    } catch (e) {}
+    setLockedAccountInfo(info || {
+      message: "Your AGROVISION account has been locked by an administrator.",
+      reason: "Administrative security review"
+    });
+  };
+  useEffect(() => {
+    if (!currentUser?.auth_token || !window.AgriAPI?.checkSession) return;
+    let cancelled = false;
+    const verifyActiveSession = () => {
+      window.AgriAPI.checkSession().catch(err => {
+        if (!cancelled && err?.code === "ACCOUNT_LOCKED") {
+          handleAccountLocked(err.lockInfo);
+        }
+      });
+    };
+    verifyActiveSession();
+    const timer = setInterval(verifyActiveSession, 25000);
+    window.addEventListener("focus", verifyActiveSession);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener("focus", verifyActiveSession);
+    };
+  }, [currentUser?.auth_token]);
   const handleDeleteAccount = async () => {
     if (!currentUser) return;
     setDeletingAccount(true);
@@ -3724,8 +3760,8 @@ function App() {
       setDeletingParcelId(null);
     }
   };
-  const isAuthScreen = activeTab === "auth" || !currentUser;
-  const needsOnboarding = Boolean(currentUser && !currentUser.onboarded);
+  const isAuthScreen = activeTab === "auth" || !currentUser || Boolean(lockedAccountInfo);
+  const needsOnboarding = Boolean(currentUser && !currentUser.onboarded && !lockedAccountInfo);
   useEffect(() => {
     if (!currentUser && activeTab !== "auth") {
       setActiveTab("auth");
@@ -4130,11 +4166,22 @@ function App() {
     onTelemetryUpdated: () => setTelemetryTick(n => n + 1),
     onToast: showToast,
     onNavigate: tab => setActiveTab(tab)
-  }), isAuthScreen && /*#__PURE__*/React.createElement(AuthView, {
+  }), Boolean(lockedAccountInfo) && /*#__PURE__*/React.createElement(LockedAccountView, {
+    lockInfo: lockedAccountInfo,
+    lang: lang,
+    onSetLang: handleSetLang,
+    onBackToLogin: () => {
+      setLockedAccountInfo(null);
+      setCurrentUser(null);
+      setActiveTab("auth");
+    }
+  }), !lockedAccountInfo && isAuthScreen && /*#__PURE__*/React.createElement(AuthView, {
     lang: lang,
     onSetLang: handleSetLang,
     currentUser: currentUser,
+    onAccountLocked: handleAccountLocked,
     onLogin: user => {
+      setLockedAccountInfo(null);
       setCurrentUser(user);
       try {
         localStorage.setItem("agrovision_user", JSON.stringify(user));
@@ -7654,6 +7701,87 @@ function ProfileView({
 
 // =========================================================================
 // =========================================================================
+// 11. ACCOUNT LOCKED SCREEN (Admin Suspension / Security Lockout)
+// =========================================================================
+function LockedAccountView({
+  lockInfo,
+  lang,
+  onSetLang,
+  onBackToLogin
+}) {
+  const maskedPhone = lockInfo?.phone ? `+91 ******${String(lockInfo.phone).slice(-4)}` : null;
+  const farmerName = lockInfo?.farmer_name || null;
+  const reason = lockInfo?.reason || "Administrative security review";
+  const copy = lang === "hi" ? {
+    title: "खाता अस्थायी रूप से लॉक किया गया है",
+    subtitle: "प्रशासक द्वारा इस AGROVISION खाते तक पहुँच निलंबित कर दी गई है।",
+    reasonLabel: "लॉक करने का कारण",
+    detail: "जब तक सिस्टम प्रशासक आपका खाता अनलॉक नहीं कर देते, तब तक लॉगिन, OTP और खेत की जानकारी उपलब्ध नहीं होगी।",
+    backBtn: "साइन इन स्क्रीन पर लौटें"
+  } : lang === "pa" ? {
+    title: "ਖਾਤਾ ਅਸਥਾਈ ਤੌਰ 'ਤੇ ਲੌਕ ਕੀਤਾ ਗਿਆ ਹੈ",
+    subtitle: "ਪ੍ਰਸ਼ਾਸਕ ਵੱਲੋਂ ਇਸ AGROVISION ਖਾਤੇ ਦੀ ਪਹੁੰਚ ਰੋਕ ਦਿੱਤੀ ਗਈ ਹੈ।",
+    reasonLabel: "ਲੌਕ ਕਰਨ ਦਾ ਕਾਰਨ",
+    detail: "ਜਦੋਂ ਤੱਕ ਸਿਸਟਮ ਪ੍ਰਸ਼ਾਸਕ ਤੁਹਾਡੇ ਖਾਤੇ ਨੂੰ ਅਨਲੌਕ ਨਹੀਂ ਕਰਦੇ, ਲੌਗਇਨ, OTP ਅਤੇ ਖੇਤ ਡੇਟਾ ਉਪਲਬਧ ਨਹੀਂ ਹੋਵੇਗਾ।",
+    backBtn: "ਸਾਈਨ ਇਨ ਸਕ੍ਰੀਨ 'ਤੇ ਵਾਪਸ ਜਾਓ"
+  } : {
+    title: "Account Locked by Administrator",
+    subtitle: "Access to this AGROVISION farmer account has been temporarily suspended.",
+    reasonLabel: "Suspension Reason",
+    detail: "Sign-in, WhatsApp OTP recovery, and field telemetry are disabled until an administrator reviews and unlocks your account.",
+    backBtn: "Back to Sign In"
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    className: "min-h-screen w-full bg-[#F5F6E0] flex flex-col items-center justify-center p-4 sm:p-6"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-full max-w-md bg-white border border-[#E8C4BE] rounded-3xl shadow-xl p-6 sm:p-8 space-y-5 text-center"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-end"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "inline-flex items-center bg-[#EBF2E4] p-1 rounded-xl border border-[#B8CFA6]/80 text-[11px] font-bold"
+  }, [["en", "English"], ["hi", "हिन्दी"], ["pa", "ਪੰਜਾਬੀ"]].map(([code, lbl]) => /*#__PURE__*/React.createElement("button", {
+    key: code,
+    type: "button",
+    onClick: () => onSetLang && onSetLang(code),
+    className: `px-2 py-1 rounded-lg transition ${lang === code ? "bg-[#5E7F47] text-white" : "text-[#3E4F47] hover:bg-white/70"}`
+  }, lbl)))), /*#__PURE__*/React.createElement("div", {
+    className: "w-16 h-16 mx-auto rounded-2xl bg-[#FAF0ED] border border-[#E8C4BE] flex items-center justify-center text-[#96473A]"
+  }, /*#__PURE__*/React.createElement("svg", {
+    className: "w-8 h-8",
+    fill: "none",
+    stroke: "currentColor",
+    viewBox: "0 0 24 24"
+  }, /*#__PURE__*/React.createElement("path", {
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    strokeWidth: "2",
+    d: "M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "space-y-1.5"
+  }, /*#__PURE__*/React.createElement("h1", {
+    className: "text-xl font-extrabold text-[#252525]"
+  }, copy.title), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62]"
+  }, copy.subtitle)), (farmerName || maskedPhone) && /*#__PURE__*/React.createElement("div", {
+    className: "inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F3F5F0] border border-[#DCE2D5] text-xs font-bold text-[#3E4F47]"
+  }, farmerName && /*#__PURE__*/React.createElement("span", null, farmerName), farmerName && maskedPhone && /*#__PURE__*/React.createElement("span", null, "·"), maskedPhone && /*#__PURE__*/React.createElement("span", {
+    className: "font-mono"
+  }, maskedPhone)), /*#__PURE__*/React.createElement("div", {
+    className: "p-4 rounded-2xl bg-[#FAF0ED] border border-[#E8C4BE] text-left space-y-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-extrabold uppercase tracking-wider text-[#96473A]"
+  }, copy.reasonLabel), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-[#252525]"
+  }, reason)), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-[#646E62] leading-relaxed"
+  }, copy.detail), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: onBackToLogin,
+    className: "w-full py-2.5 px-4 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white text-xs font-extrabold transition shadow-xs"
+  }, copy.backBtn)));
+}
+
+// =========================================================================
 // 11. AUTHENTICATION VIEW (Dedicated Standalone Portal with Language Support)
 // =========================================================================
 function AuthView({
@@ -7661,6 +7789,7 @@ function AuthView({
   onLogin,
   onLogout,
   onNavigate,
+  onAccountLocked,
   lang,
   onSetLang
 }) {
@@ -7722,6 +7851,10 @@ function AuthView({
       setOtpCooldown(30);
       return true;
     } catch (err) {
+      if (err?.code === "ACCOUNT_LOCKED" && onAccountLocked) {
+        onAccountLocked(err.lockInfo);
+        return false;
+      }
       setError(err?.message || "Unable to send WhatsApp verification OTP.");
       return false;
     } finally {
@@ -7761,6 +7894,10 @@ function AuthView({
       onLogin(loggedUser);
       onNavigate("dashboard");
     } catch (err) {
+      if (err?.code === "ACCOUNT_LOCKED" && onAccountLocked) {
+        onAccountLocked(err.lockInfo);
+        return;
+      }
       if (err && err.code === "auth/popup-closed-by-user") {
         setError(lang === "hi" ? "Google साइन-इन पॉपअप बंद हो गया था।" : lang === "pa" ? "Google ਸਾਈਨ-ਇਨ ਪੌਪਅੱਪ ਬੰਦ ਹੋ ਗਿਆ ਸੀ।" : "Google Sign-In popup was closed before completing login.");
       } else if (err && err.code === "auth/unauthorized-domain") {
@@ -7837,6 +7974,10 @@ function AuthView({
       onLogin(loggedUser);
       onNavigate("dashboard");
     } catch (err) {
+      if (err?.code === "ACCOUNT_LOCKED" && onAccountLocked) {
+        onAccountLocked(err.lockInfo);
+        return;
+      }
       const msg = err?.message || "Authentication failed. Please check your credentials.";
       setError(msg);
       if (!demoShortcut && loginMethod === "pin" && /does not have a Security PIN|locked|WhatsApp OTP/i.test(msg)) {

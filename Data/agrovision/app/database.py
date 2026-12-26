@@ -77,6 +77,8 @@ def _run_migrations(connection):
         ("pin_hash", "VARCHAR(256)"),
         ("failed_login_attempts", "INTEGER DEFAULT 0"),
         ("locked_until", "DATETIME"),
+        ("admin_locked", "BOOLEAN DEFAULT 0"),
+        ("admin_lock_reason", "VARCHAR(256)"),
         ("onboarded", "BOOLEAN DEFAULT 0"),
     ]
     for col, col_type in farmer_new_cols:

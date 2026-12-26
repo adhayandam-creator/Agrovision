@@ -20,6 +20,8 @@ class Farmer(Base):
     pin_hash = Column(String(256), nullable=True)
     failed_login_attempts = Column(Integer, default=0)
     locked_until = Column(DateTime, nullable=True)
+    admin_locked = Column(Boolean, default=False)
+    admin_lock_reason = Column(String(256), nullable=True)
     preferred_language = Column(String(20), default="en")
     onboarded = Column(Boolean, default=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
