@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Ops Control · Restricted Access</title>
+  <link rel="icon" type="image/jpeg" href="images/agrovision_logo.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="js/vendor/tailwindcss.js"></script>
+  <script>
+    if (!window.tailwind) {
+      document.write('<script src="https://cdn.tailwindcss.com"><\/script>');
+    }
+  </script>
+  <script src="js/vendor/react.min.js"></script>
+  <script>
+    if (typeof React === "undefined") {
+      document.write('<script src="https://unpkg.com/react@18/umd/react.production.min.js"><\/script>');
+    }
+  </script>
+  <script src="js/vendor/react-dom.min.js"></script>
+  <script>
+    if (typeof ReactDOM === "undefined") {
+      document.write('<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"><\/script>');
+    }
+  </script>
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="module" src="js/firebase_auth.js"></script>
+</head>
+<body class="bg-[#F5F6E0] text-[#252525] min-h-screen antialiased">
+  <div id="vault-root"></div>
+
+  <script>
+    const { useState, useEffect, useCallback } = React;
+    const h = React.createElement;
+
+    const API_BASE = (() => {
+      const { origin, protocol, hostname, port } = window.location;
+      if (origin && origin.includes(":8000")) return "";
+      if (protocol === "file:" || hostname === "localhost" || hostname === "127.0.0.1" || port === "3000") {
+        return "http://127.0.0.1:8000";
+      }
+      return "";
+    })();
+
+    const VAULT_PREFIX = "/api/_vault_9k4m";
+
+    async function vaultFetch(path, { method = "GET", gateKey, token, body } = {}) {
+      const headers = { "Content-Type": "application/json" };
+      if (gateKey) headers["X-Vault-Gate"] = gateKey;
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      const res = await fetch(`${API_BASE}${VAULT_PREFIX}${path}`, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = res.status === 404
+          ? "Access denied: invalid vault key or expired session."
+          : (data.detail || `Request failed (${res.status})`);
+        const err = new Error(msg);
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return "—";
+      try {
+        return new Date(iso).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" });
+      } catch (e) {
+        return iso;
+      }
+    }
+
+    function AdminVaultApp() {
+      // Security: hold gateKey and tokens ONLY in memory (never localStorage/sessionStorage)
+      const [stage, setStage] = useState(1); // 1 -> 2 -> 3 -> 4 (unlocked)
+      const [gateKey, setGateKey] = useState("");
+      const [adminId, setAdminId] = useState("");
+      const [passphrase, setPassphrase] = useState("");
+      const [showSecrets, setShowSecrets] = useState(false);
+
+      const [stage1Token, setStage1Token] = useState("");
+      const [totpCode, setTotpCode] = useState("");
+
+      const [stage2Token, setStage2Token] = useState("");
+      const [whatsappHint, setWhatsappHint] = useState("");
+      const [googleEnabled, setGoogleEnabled] = useState(false);
+      const [challengeId, setChallengeId] = useState("");
+      const [whatsappOtp, setWhatsappOtp] = useState("");
+
+      const [adminToken, setAdminToken] = useState("");
+      const [authChain, setAuthChain] = useState([]);
+      const [busy, setBusy] = useState(false);
+      const [error, setError] = useState("");
+      const [notice, setNotice] = useState("");
+
+      // Console data states
+      const [tab, setTab] = useState("overview");
+      const [overview, setOverview] = useState(null);
+      const [farmers, setFarmers] = useState([]);
+      const [reports, setReports] = useState([]);
+      const [notifData, setNotifData] = useState({ hourly_status: null, logs: [] });
+      const [auditLogs, setAuditLogs] = useState([]);
+      const [confirmDeleteId, setConfirmDeleteId] = useState("");
+
+      const lockVault = useCallback(async () => {
+        if (adminToken && gateKey) {
+          try {
+            await vaultFetch("/auth/logout", { method: "POST", gateKey, token: adminToken });
+          } catch (e) {}
+        }
+        setStage(1);
+        setGateKey("");
+        setAdminId("");
+        setPassphrase("");
+        setStage1Token("");
+        setTotpCode("");
+        setStage2Token("");
+        setChallengeId("");
+        setWhatsappOtp("");
+        setAdminToken("");
+        setAuthChain([]);
+        setOverview(null);
+        setFarmers([]);
+        setReports([]);
+        setAuditLogs([]);
+        setError("");
+        setNotice("Admin Vault locked cleanly.");
+      }, [adminToken, gateKey]);
+
+      const loadAllData = useCallback(async () => {
+        if (!adminToken || !gateKey) return;
+        setBusy(true);
+        setError("");
+        try {
+          const [ov, fm, rp, nf, al] = await Promise.all([
+            vaultFetch("/overview", { gateKey, token: adminToken }),
+            vaultFetch("/farmers", { gateKey, token: adminToken }),
+            vaultFetch("/reports?limit=30", { gateKey, token: adminToken }),
+            vaultFetch("/notifications?limit=30", { gateKey, token: adminToken }),
+            vaultFetch("/audit-logs?limit=50", { gateKey, token: adminToken }),
+          ]);
+          setOverview(ov);
+          setFarmers(fm.farmers || []);
+          setReports(rp.reports || []);
+          setNotifData(nf || { hourly_status: null, logs: [] });
+          setAuditLogs(al.audit_logs || []);
+        } catch (err) {
+          setError(err.message);
+          if (err.status === 404 || err.status === 401) {
+            setStage(1);
+            setAdminToken("");
+          }
+        } finally {
+          setBusy(false);
+        }
+      }, [adminToken, gateKey]);
+
+      useEffect(() => {
+        if (stage === 4 && adminToken) {
+          loadAllData();
+        }
+      }, [stage, adminToken, loadAllData]);
+
+      const handleStage1 = async (e) => {
+        e.preventDefault();
+        setError("");
+        setNotice("");
+        setBusy(true);
+        try {
+          const res = await vaultFetch("/auth/stage1", {
+            method: "POST",
+            gateKey: gateKey.trim(),
+            body: { admin_id: adminId.trim(), passphrase },
+          });
+          setStage1Token(res.stage1_token);
+          setPassphrase("");
+          setStage(2);
+          setNotice("Factor 1 verified. Enter your 6-digit Authenticator TOTP code.");
+        } catch (err) {
+          setError(err.message);
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      const handleStage2 = async (e) => {
+        e.preventDefault();
+        setError("");
+        setNotice("");
+        setBusy(true);
+        try {
+          const res = await vaultFetch("/auth/stage2", {
+            method: "POST",
+            gateKey: gateKey.trim(),
+            body: { stage1_token: stage1Token, totp_code: totpCode.trim() },
+          });
+          setStage2Token(res.stage2_token);
+          setWhatsappHint(res.whatsapp_hint || "");
+          setGoogleEnabled(Boolean(res.google_enabled));
+          setStage1Token("");
+          setTotpCode("");
+          setStage(3);
+          setNotice("Factor 2 TOTP verified. Complete Step-3 out-of-band confirmation.");
+        } catch (err) {
+          setError(err.message);
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      const handleSendWhatsappOtp = async () => {
+        setError("");
+        setNotice("");
+        setBusy(true);
+        try {
+          const res = await vaultFetch("/auth/stage3/whatsapp-send", {
+            method: "POST",
+            gateKey: gateKey.trim(),
+            body: { stage2_token: stage2Token },
+          });
+          setChallengeId(res.challenge_id);
+          setNotice(`6-digit Security Code sent to Admin WhatsApp (${res.masked_phone}).`);
+        } catch (err) {
+          setError(err.message);
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      const handleVerifyWhatsappOtp = async (e) => {
+        e.preventDefault();
+        setError("");
+        setBusy(true);
+        try {
+          const res = await vaultFetch("/auth/stage3/whatsapp-verify", {
+            method: "POST",
+            gateKey: gateKey.trim(),
+            body: { stage2_token: stage2Token, challenge_id: challengeId, otp: whatsappOtp.trim() },
+          });
+          setAdminToken(res.admin_token);
+          setAuthChain(res.auth_chain || []);
+          setStage2Token("");
+          setWhatsappOtp("");
+          setStage(4);
+          setNotice("Admin Vault unlocked.");
+        } catch (err) {
+          setError(err.message);
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      const handleVerifyGoogle = async () => {
+        if (!window.AgroFirebaseAuth || !window.AgroFirebaseAuth.isReady) {
+          setError("Firebase Google Sign-In is still initializing.");
+          return;
+        }
+        setError("");
+        setBusy(true);
+        try {
+          const fbUser = await window.AgroFirebaseAuth.signInWithGoogle();
+          const res = await vaultFetch("/auth/stage3/google-verify", {
+            method: "POST",
+            gateKey: gateKey.trim(),
+            body: { stage2_token: stage2Token, id_token: fbUser.idToken },
+          });
+          setAdminToken(res.admin_token);
+          setAuthChain(res.auth_chain || []);
+          setStage2Token("");
+          setStage(4);
+          setNotice(`Admin Vault unlocked via ${res.email}.`);
+        } catch (err) {
+          setError(err.message);
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      const handleUnlockFarmer = async (fid) => {
+        setBusy(true);
+        setError("");
+        try {
+          await vaultFetch(`/farmers/${fid}/unlock`, { method: "POST", gateKey, token: adminToken });
+          setNotice("Farmer login lock cleared.");
+          await loadAllData();
+        } catch (err) {
+          setError(err.message);
+          setBusy(false);
+        }
+      };
+
+      const handleDeleteFarmer = async (fid) => {
+        setBusy(true);
+        setError("");
+        try {
+          await vaultFetch(`/farmers/${fid}`, { method: "DELETE", gateKey, token: adminToken });
+          setConfirmDeleteId("");
+          setNotice("Farmer account permanently deleted.");
+          await loadAllData();
+        } catch (err) {
+          setError(err.message);
+          setBusy(false);
+        }
+      };
+
+      const handleTriggerHourly = async () => {
+        setBusy(true);
+        setError("");
+        try {
+          const res = await vaultFetch("/notifications/trigger-hourly?force=true", {
+            method: "POST",
+            gateKey,
+            token: adminToken,
+          });
+          setNotice(`Hourly briefing dispatched: ${res.delivered || 0}/${res.recipients || 0} delivered.`);
+          await loadAllData();
+        } catch (err) {
+          setError(err.message);
+          setBusy(false);
+        }
+      };
+
+      // ================================================================
+      // UNLOCK WIZARD (STAGES 1 - 3)
+      // ================================================================
+      if (stage < 4) {
+        const steps = [
+          { n: 1, title: "Gate & Key" },
+          { n: 2, title: "Authenticator" },
+          { n: 3, title: "Out-of-Band" },
+        ];
+
+        return h("div", { className: "min-h-screen flex items-center justify-center p-4" },
+          h("div", { className: "w-full max-w-md bg-white border border-[#D5D8B3] rounded-3xl shadow-xl p-6 sm:p-8 space-y-5" },
+            h("div", { className: "text-center space-y-2" },
+              h("div", { className: "w-12 h-12 mx-auto rounded-2xl bg-[#14281F] border border-[#28402D] p-2 flex items-center justify-center shadow-sm" },
+                h("img", { src: "images/agrovision_logo.jpg", alt: "Vault", className: "w-full h-full object-contain" })
+              ),
+              h("h1", { className: "text-lg font-extrabold text-[#252525]" }, "Restricted Command Vault"),
+              h("p", { className: "text-xs text-[#646E62]" }, "Sequential 3-factor cryptographic verification required.")
+            ),
+
+            // Progress indicators
+            h("div", { className: "grid grid-cols-3 gap-2 text-[11px]" },
+              steps.map((s) =>
+                h("div", {
+                  key: s.n,
+                  className: `px-2 py-2 rounded-xl border text-center font-bold ${
+                    stage === s.n
+                      ? "bg-[#5E7F47] text-white border-[#486635]"
+                      : stage > s.n
+                      ? "bg-[#EBF0D9] text-[#425C31] border-[#B8CFA6]"
+                      : "bg-[#F9FAF0] text-[#646E62] border-[#DCE2D5]"
+                  }`,
+                }, `${s.n}. ${s.title}`)
+              )
+            ),
+
+            error && h("div", { className: "p-3 rounded-xl bg-[#FAF0ED] border border-[#E8C4BE] text-xs font-bold text-[#96473A]" }, error),
+            notice && h("div", { className: "p-3 rounded-xl bg-[#EBF2E4] border border-[#B8CFA6] text-xs font-semibold text-[#425C31]" }, notice),
+
+            stage === 1 && h("form", { onSubmit: handleStage1, className: "space-y-3" },
+              h("div", null,
+                h("label", { className: "block text-[11px] font-bold text-[#3E4F47] mb-1" }, "Secret Gate Key"),
+                h("input", {
+                  type: showSecrets ? "text" : "password",
+                  required: true,
+                  autoComplete: "off",
+                  value: gateKey,
+                  onChange: (e) => setGateKey(e.target.value),
+                  placeholder: "AGV-GATE-...",
+                  className: "w-full px-3 py-2.5 bg-[#EFF1DC] border border-[#D5D8B3] rounded-xl text-xs font-mono text-[#252525]",
+                })
+              ),
+              h("div", null,
+                h("label", { className: "block text-[11px] font-bold text-[#3E4F47] mb-1" }, "Admin Identifier"),
+                h("input", {
+                  type: "text",
+                  required: true,
+                  autoComplete: "off",
+                  value: adminId,
+                  onChange: (e) => setAdminId(e.target.value),
+                  placeholder: "Admin ID",
+                  className: "w-full px-3 py-2.5 bg-[#EFF1DC] border border-[#D5D8B3] rounded-xl text-xs font-mono text-[#252525]",
+                })
+              ),
+              h("div", null,
+                h("div", { className: "flex items-center justify-between mb-1" },
+                  h("label", { className: "text-[11px] font-bold text-[#3E4F47]" }, "Master Passphrase"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => setShowSecrets((v) => !v),
+                    className: "text-[10px] font-bold text-[#5E7F47]",
+                  }, showSecrets ? "Hide" : "Show")
+                ),
+                h("input", {
+                  type: showSecrets ? "text" : "password",
+                  required: true,
+                  autoComplete: "off",
+                  value: passphrase,
+                  onChange: (e) => setPassphrase(e.target.value),
+                  placeholder: "Master passphrase",
+                  className: "w-full px-3 py-2.5 bg-[#EFF1DC] border border-[#D5D8B3] rounded-xl text-xs font-mono text-[#252525]",
+                })
+              ),
+              h("button", {
+                type: "submit",
+                disabled: busy,
+                className: "w-full py-2.5 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white text-xs font-extrabold transition disabled:opacity-50",
+              }, busy ? "Verifying Factor 1..." : "Verify Factor 1 →")
+            ),
+
+            stage === 2 && h("form", { onSubmit: handleStage2, className: "space-y-3" },
+              h("div", null,
+                h("label", { className: "block text-[11px] font-bold text-[#3E4F47] mb-1" }, "6-Digit Authenticator App Code (TOTP)"),
+                h("input", {
+                  type: "text",
+                  inputMode: "numeric",
+                  maxLength: 6,
+                  required: true,
+                  autoFocus: true,
+                  value: totpCode,
+                  onChange: (e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6)),
+                  placeholder: "000000",
+                  className: "w-full px-4 py-3 bg-[#EFF1DC] border border-[#D5D8B3] rounded-xl text-center text-lg font-mono font-extrabold tracking-[0.4em] text-[#252525]",
+                })
+              ),
+              h("div", { className: "flex gap-2" },
+                h("button", {
+                  type: "button",
+                  onClick: () => { setStage(1); setStage1Token(""); setTotpCode(""); setError(""); },
+                  className: "px-3 py-2.5 rounded-xl bg-[#F3F5F0] border border-[#D5D8B3] text-xs font-bold text-[#3E4F47]",
+                }, "Reset"),
+                h("button", {
+                  type: "submit",
+                  disabled: busy || totpCode.length !== 6,
+                  className: "flex-1 py-2.5 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white text-xs font-extrabold transition disabled:opacity-50",
+                }, busy ? "Checking TOTP..." : "Verify Authenticator →")
+              )
+            ),
+
+            stage === 3 && h("div", { className: "space-y-4" },
+              h("div", { className: "p-3.5 rounded-2xl bg-[#F9FAF0] border border-[#D5D8B3] space-y-2.5" },
+                h("div", { className: "flex items-center justify-between text-xs font-extrabold text-[#252525]" },
+                  h("span", null, "Option A: Admin WhatsApp OTP"),
+                  h("span", { className: "font-mono text-[10px] text-[#5E7F47]" }, whatsappHint)
+                ),
+                !challengeId
+                  ? h("button", {
+                      type: "button",
+                      disabled: busy,
+                      onClick: handleSendWhatsappOtp,
+                      className: "w-full py-2 rounded-xl bg-[#25D366] hover:bg-[#1EB954] text-white text-xs font-extrabold disabled:opacity-50",
+                    }, busy ? "Dispatching..." : "Send 6-Digit WhatsApp Code")
+                  : h("form", { onSubmit: handleVerifyWhatsappOtp, className: "space-y-2" },
+                      h("input", {
+                        type: "text",
+                        inputMode: "numeric",
+                        maxLength: 6,
+                        required: true,
+                        value: whatsappOtp,
+                        onChange: (e) => setWhatsappOtp(e.target.value.replace(/\D/g, "").slice(0, 6)),
+                        placeholder: "Enter WhatsApp 6-digit OTP",
+                        className: "w-full px-3 py-2 bg-white border border-[#D5D8B3] rounded-xl text-center font-mono font-bold tracking-[0.25em] text-sm",
+                      }),
+                      h("button", {
+                        type: "submit",
+                        disabled: busy || whatsappOtp.length < 6,
+                        className: "w-full py-2 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white text-xs font-extrabold disabled:opacity-50",
+                      }, busy ? "Unlocking..." : "Verify WhatsApp Code & Unlock")
+                    )
+              ),
+              googleEnabled && h("div", { className: "p-3.5 rounded-2xl bg-white border border-[#D5D8B3] space-y-2" },
+                h("div", { className: "text-xs font-extrabold text-[#252525]" }, "Option B: Allowlisted Google Identity"),
+                h("button", {
+                  type: "button",
+                  disabled: busy,
+                  onClick: handleVerifyGoogle,
+                  className: "w-full py-2.5 rounded-xl bg-white hover:bg-[#F3F5F0] border border-[#D5D8B3] text-xs font-extrabold text-[#252525] flex items-center justify-center gap-2",
+                }, "Continue with Allowlisted Google")
+              ),
+              h("button", {
+                type: "button",
+                onClick: lockVault,
+                className: "w-full py-2 text-[11px] font-bold text-[#646E62] hover:text-[#252525]",
+              }, "Cancel & Clear Session")
+            )
+          )
+        );
+      }
+
+      // ================================================================
+      // UNLOCKED ADMIN CONTROL CENTER (STAGE 4)
+      // ================================================================
+      const counts = overview?.counts || {};
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h("header", { className: "sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#D5D8B3] px-4 py-3" },
+          h("div", { className: "max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3" },
+            h("div", { className: "flex items-center gap-2.5" },
+              h("div", { className: "w-9 h-9 rounded-xl bg-[#14281F] p-1 flex items-center justify-center" },
+                h("img", { src: "images/agrovision_logo.jpg", alt: "AGROVISION", className: "w-full h-full object-contain" })
+              ),
+              h("div", null,
+                h("div", { className: "text-sm font-extrabold text-[#252525]" }, "AGROVISION Admin Vault"),
+                h("div", { className: "text-[10px] font-mono text-[#5E7F47]" }, `MFA Verified: ${(authChain || []).join(" + ")}`)
+              )
+            ),
+            h("div", { className: "flex items-center gap-2" },
+              h("button", {
+                type: "button",
+                onClick: loadAllData,
+                disabled: busy,
+                className: "px-3 py-1.5 rounded-xl bg-[#EFF1DC] border border-[#D5D8B3] text-xs font-bold text-[#3E4F47]",
+              }, busy ? "Syncing..." : "Refresh"),
+              h("button", {
+                type: "button",
+                onClick: lockVault,
+                className: "px-3 py-1.5 rounded-xl bg-[#FAF0ED] border border-[#E8C4BE] text-xs font-extrabold text-[#96473A]",
+              }, "Lock Vault")
+            )
+          )
+        ),
+
+        h("main", { className: "flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-5" },
+          error && h("div", { className: "p-3 rounded-xl bg-[#FAF0ED] border border-[#E8C4BE] text-xs font-bold text-[#96473A]" }, error),
+          notice && h("div", { className: "p-3 rounded-xl bg-[#EBF2E4] border border-[#B8CFA6] text-xs font-semibold text-[#425C31]" }, notice),
+
+          // Tab Strip
+          h("div", { className: "flex flex-wrap gap-1.5 bg-white p-1.5 rounded-2xl border border-[#D5D8B3]" },
+            [
+              ["overview", "Overview"],
+              ["farmers", `Farmers (${farmers.length})`],
+              ["reports", `Diagnostic Scans (${reports.length})`],
+              ["notifications", "WhatsApp & Scheduler"],
+              ["audit", `Security Audit (${auditLogs.length})`],
+            ].map(([id, label]) =>
+              h("button", {
+                key: id,
+                type: "button",
+                onClick: () => setTab(id),
+                className: `px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                  tab === id ? "bg-[#5E7F47] text-white" : "text-[#3E4F47] hover:bg-[#EFF1DC]"
+                }`,
+              }, label)
+            )
+          ),
+
+          tab === "overview" && h("div", { className: "space-y-4" },
+            h("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" },
+              [
+                ["Farmers", counts.farmers ?? 0],
+                ["Farm Parcels", counts.farms ?? 0],
+                ["Disease Scans", counts.reports ?? 0],
+                ["WhatsApp Logs", counts.notification_logs ?? 0],
+                ["Locked Accounts", counts.locked_farmers ?? 0],
+                ["Audit Events", counts.audit_events ?? 0],
+              ].map(([k, v]) =>
+                h("div", { key: k, className: "bg-white p-4 rounded-2xl border border-[#D5D8B3]" },
+                  h("div", { className: "text-[11px] font-bold text-[#646E62]" }, k),
+                  h("div", { className: "text-2xl font-extrabold text-[#252525] mt-1 font-mono" }, String(v))
+                )
+              )
+            ),
+            h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-4" },
+              h("div", { className: "bg-white p-5 rounded-2xl border border-[#D5D8B3] space-y-1.5" },
+                h("div", { className: "text-xs font-extrabold text-[#252525]" }, "Vision AI Model"),
+                h("div", { className: "text-xs text-[#3E4F47]" }, `Ready: ${overview?.ai_model?.ready ? "YES" : "NO"} · Classes: ${overview?.ai_model?.classes_count ?? 0}`)
+              ),
+              h("div", { className: "bg-white p-5 rounded-2xl border border-[#D5D8B3] space-y-1.5" },
+                h("div", { className: "text-xs font-extrabold text-[#252525]" }, "WhatsApp Bridge (8005)"),
+                h("div", { className: "text-xs text-[#3E4F47]" }, `Status: ${overview?.whatsapp_bridge?.status || "unknown"} · Phone: ${overview?.whatsapp_bridge?.connectedPhone || "—"}`)
+              ),
+              h("div", { className: "bg-white p-5 rounded-2xl border border-[#D5D8B3] space-y-1.5" },
+                h("div", { className: "text-xs font-extrabold text-[#252525]" }, "Hourly Alert Scheduler"),
+                h("div", { className: "text-xs text-[#3E4F47]" }, `Hour Slot: ${overview?.hourly_automation?.current_hour_ist || "—"} · Delivered: ${overview?.hourly_automation?.delivered_count ?? 0}`)
+              )
+            )
+          ),
+
+          tab === "farmers" && h("div", { className: "bg-white rounded-2xl border border-[#D5D8B3] p-4 space-y-3 overflow-x-auto" },
+            h("table", { className: "w-full text-left text-xs min-w-[680px]" },
+              h("thead", null,
+                h("tr", { className: "border-b border-[#DCE2D5] text-[#646E62]" },
+                  h("th", { className: "pb-2" }, "Farmer"),
+                  h("th", { className: "pb-2" }, "Phone / Email"),
+                  h("th", { className: "pb-2" }, "Security"),
+                  h("th", { className: "pb-2" }, "Parcels / Scans"),
+                  h("th", { className: "pb-2 text-right" }, "Actions")
+                )
+              ),
+              h("tbody", { className: "divide-y divide-[#DCE2D5]/60" },
+                farmers.map((f) =>
+                  h("tr", { key: f.id },
+                    h("td", { className: "py-3 pr-2" },
+                      h("div", { className: "font-bold text-[#252525]" }, f.name),
+                      h("div", { className: "font-mono text-[10px] text-[#646E62]" }, f.id.slice(0, 8))
+                    ),
+                    h("td", { className: "py-3 pr-2" },
+                      h("div", { className: "font-mono" }, f.phone ? `+91 ${f.phone}` : "—"),
+                      h("div", { className: "text-[11px] text-[#646E62]" }, f.email || "—")
+                    ),
+                    h("td", { className: "py-3 pr-2" },
+                      h("div", { className: "flex flex-wrap gap-1" },
+                        h("span", { className: "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EFF1DC] text-[#3E4F47]" }, f.auth_provider || "phone"),
+                        f.has_pin && h("span", { className: "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EBF2E4] text-[#425C31]" }, "PIN"),
+                        f.is_locked && h("span", { className: "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FAF0ED] text-[#96473A]" }, "LOCKED")
+                      )
+                    ),
+                    h("td", { className: "py-3 pr-2 font-mono" }, `${f.farms_count} parcels · ${f.reports_count} scans`),
+                    h("td", { className: "py-3 text-right space-x-1.5" },
+                      f.is_locked && h("button", {
+                        type: "button",
+                        onClick: () => handleUnlockFarmer(f.id),
+                        className: "px-2.5 py-1 rounded-lg bg-[#EBF2E4] text-[#425C31] font-bold",
+                      }, "Unlock"),
+                      confirmDeleteId === f.id
+                        ? h("span", { className: "inline-flex items-center gap-1" },
+                            h("button", {
+                              type: "button",
+                              onClick: () => handleDeleteFarmer(f.id),
+                              className: "px-2.5 py-1 rounded-lg bg-[#96473A] text-white font-bold",
+                            }, "Confirm Delete"),
+                            h("button", {
+                              type: "button",
+                              onClick: () => setConfirmDeleteId(""),
+                              className: "px-2 py-1 rounded-lg bg-[#EFF1DC] text-[#3E4F47] font-bold",
+                            }, "Cancel")
+                          )
+                        : h("button", {
+                            type: "button",
+                            onClick: () => setConfirmDeleteId(f.id),
+                            className: "px-2.5 py-1 rounded-lg bg-[#FAF0ED] text-[#96473A] font-bold",
+                          }, "Delete")
+                    )
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "reports" && h("div", { className: "bg-white rounded-2xl border border-[#D5D8B3] p-4 space-y-2 overflow-x-auto" },
+            h("table", { className: "w-full text-left text-xs min-w-[600px]" },
+              h("thead", null,
+                h("tr", { className: "border-b border-[#DCE2D5] text-[#646E62]" },
+                  h("th", { className: "pb-2" }, "Report"),
+                  h("th", { className: "pb-2" }, "Farmer / Crop"),
+                  h("th", { className: "pb-2" }, "Pathology"),
+                  h("th", { className: "pb-2" }, "Confidence / Risk"),
+                  h("th", { className: "pb-2" }, "Created")
+                )
+              ),
+              h("tbody", { className: "divide-y divide-[#DCE2D5]/60" },
+                reports.map((r) =>
+                  h("tr", { key: r.id },
+                    h("td", { className: "py-2.5 font-mono font-bold" }, `#${String(r.id).slice(0, 8)}`),
+                    h("td", { className: "py-2.5" }, `${r.farmer_name} · ${r.crop}`),
+                    h("td", { className: "py-2.5 font-semibold capitalize" }, r.condition),
+                    h("td", { className: "py-2.5 font-mono" }, `${r.confidence_percent != null ? r.confidence_percent.toFixed(1) + "%" : "—"} · Risk ${r.risk_score ?? "—"}`),
+                    h("td", { className: "py-2.5 text-[#646E62]" }, fmtTime(r.created_at))
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "notifications" && h("div", { className: "space-y-4" },
+            h("div", { className: "bg-white rounded-2xl border border-[#D5D8B3] p-4 flex flex-wrap items-center justify-between gap-3" },
+              h("div", null,
+                h("div", { className: "text-xs font-extrabold text-[#252525]" }, "Hourly Automated WhatsApp Scheduler"),
+                h("div", { className: "text-[11px] text-[#646E62]" }, `${notifData.hourly_status?.schedule || "Hourly"} · Last Sent: ${fmtTime(notifData.hourly_status?.last_sent_at)}`)
+              ),
+              h("button", {
+                type: "button",
+                disabled: busy,
+                onClick: handleTriggerHourly,
+                className: "px-3.5 py-2 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white text-xs font-extrabold disabled:opacity-50",
+              }, "Run Hourly Briefing Now")
+            ),
+            h("div", { className: "bg-white rounded-2xl border border-[#D5D8B3] p-4 space-y-2" },
+              (notifData.logs || []).map((lg) =>
+                h("div", { key: lg.id, className: "p-3 rounded-xl bg-[#FAFBEE] border border-[#DCE2D5] text-xs space-y-1" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "font-mono font-bold text-[#252525]" }, `${lg.channel.toUpperCase()} (${lg.direction}) → +91 ${lg.phone_number}`),
+                    h("span", { className: "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EBF2E4] text-[#425C31]" }, lg.status)
+                  ),
+                  h("div", { className: "text-[#3E4F47] whitespace-pre-wrap" }, lg.message_text),
+                  h("div", { className: "text-[10px] text-[#646E62]" }, fmtTime(lg.created_at))
+                )
+              )
+            )
+          ),
+
+          tab === "audit" && h("div", { className: "bg-white rounded-2xl border border-[#D5D8B3] p-4 space-y-2" },
+            auditLogs.map((a) =>
+              h("div", {
+                key: a.id,
+                className: `p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+                  a.success ? "bg-[#FAFBEE] border-[#DCE2D5]" : "bg-[#FAF0ED] border-[#E8C4BE]"
+                }`,
+              },
+                h("div", { className: "space-y-0.5" },
+                  h("div", { className: "font-mono font-extrabold text-[#252525]" }, `${a.event_type} · ${a.actor_label}`),
+                  h("div", { className: "text-[#3E4F47]" }, a.detail)
+                ),
+                h("div", { className: "text-right font-mono text-[10px] text-[#646E62]" },
+                  h("div", null, a.ip_address || "local"),
+                  h("div", null, fmtTime(a.created_at))
+                )
+              )
+            )
+          )
+        )
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("vault-root")).render(h(AdminVaultApp));
+  </script>
+</body>
+</html>

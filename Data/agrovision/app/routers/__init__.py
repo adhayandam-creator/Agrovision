@@ -10,6 +10,7 @@ from app.routers.voice import router as voice_router
 from app.routers.geospatial import router as geospatial_router
 from app.routers.analytics import router as analytics_router
 from app.routers.notifications import router as notifications_router
+from app.routers.admin import router as admin_router
 
 __all__ = [
     "predict_router",
@@ -24,5 +25,6 @@ __all__ = [
     "geospatial_router",
     "analytics_router",
     "notifications_router",
+    "admin_router",
 ]
 

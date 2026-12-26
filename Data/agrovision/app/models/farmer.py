@@ -60,3 +60,28 @@ class Farm(Base):
 
     farmer = relationship("Farmer", back_populates="farms")
     reports = relationship("DiseaseReport", back_populates="farm")
+
+
+class AdminMfaChallenge(Base):
+    __tablename__ = "admin_mfa_challenges"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    admin_id = Column(String(80), nullable=False, index=True)
+    stage_token_jti = Column(String(64), nullable=False, index=True)
+    otp_hash = Column(String(128), nullable=False)
+    attempts = Column(Integer, default=0)
+    used = Column(Boolean, default=False)
+    expires_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class AdminAuditLog(Base):
+    __tablename__ = "admin_audit_logs"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    event_type = Column(String(64), nullable=False, index=True)
+    actor_label = Column(String(128), nullable=False)
+    ip_address = Column(String(64), nullable=True)
+    success = Column(Boolean, default=False)
+    detail = Column(String(512), nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)

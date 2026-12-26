@@ -24,6 +24,7 @@ from app.routers import (
     geospatial_router,
     analytics_router,
     notifications_router,
+    admin_router,
 )
 from app.services.vision_service import vision_ai_service
 
@@ -90,6 +91,7 @@ app.include_router(voice_router)
 app.include_router(geospatial_router)
 app.include_router(analytics_router)
 app.include_router(notifications_router)
+app.include_router(admin_router)
 
 @app.get("/", response_class=FileResponse)
 async def serve_index():

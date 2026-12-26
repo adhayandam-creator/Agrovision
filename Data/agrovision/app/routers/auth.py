@@ -760,25 +760,13 @@ async def complete_onboarding(
     )
 
 
-@router.delete("/account")
-async def delete_farmer_account(
-    farmer_id: str = Query(..., description="Farmer UUID to permanently delete"),
-    authorization: Optional[str] = Header(None),
-    db: AsyncSession = Depends(get_db),
-):
-    """Permanently deletes the farmer profile, farms, reports, SMS logs, and uploaded scan images."""
-    token_fid = _verify_auth_token(authorization)
-    if token_fid != farmer_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You are not authorized to delete another farmer's account.",
-        )
+async def permanently_delete_farmer(db: AsyncSession, farmer_id: str) -> dict:
+    """Shared permanent farmer cascade deletion helper."""
     res = await db.execute(select(Farmer).where(Farmer.id == farmer_id))
     farmer = res.scalar_one_or_none()
     if not farmer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found.")
 
-    # Gather reports tied to this farmer or any of their farms
     farm_res = await db.execute(select(Farm.id).where(Farm.farmer_id == farmer_id))
     farm_ids = [row[0] for row in farm_res.all()]
 
@@ -793,7 +781,6 @@ async def delete_farmer_account(
     reports = rep_res.scalars().all()
     report_ids = [r.id for r in reports]
 
-    # Remove uploaded image files cleanly
     for r in reports:
         for img in r.images:
             if img.image_path:
@@ -804,7 +791,6 @@ async def delete_farmer_account(
                 except Exception as exc:
                     logger.warning(f"Failed deleting scan image {img_file}: {exc}")
 
-    # Delete SMS logs referencing farmer or reports first to preserve FK integrity
     if report_ids:
         await db.execute(
             delete(SMSNotification).where(
@@ -831,3 +817,19 @@ async def delete_farmer_account(
         "farms_removed": len(farm_ids),
         "message": "Your AGROVISION account and all associated farm and diagnostic data have been permanently deleted.",
     }
+
+
+@router.delete("/account")
+async def delete_farmer_account(
+    farmer_id: str = Query(..., description="Farmer UUID to permanently delete"),
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_db),
+):
+    """Permanently deletes the farmer profile, farms, reports, SMS logs, and uploaded scan images."""
+    token_fid = _verify_auth_token(authorization)
+    if token_fid != farmer_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to delete another farmer's account.",
+        )
+    return await permanently_delete_farmer(db, farmer_id)

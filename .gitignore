@@ -35,6 +35,9 @@ Thumbs.db
 .env
 *.env
 **/.auth_secret
+**/.admin_secret
+**/.admin_vault.json
+**/.admin_*
 whatsapp_bridge/auth_info/
 
 # Large Datasets & Model Weights (exclude raw training sets from Git)

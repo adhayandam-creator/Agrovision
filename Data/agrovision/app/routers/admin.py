@@ -1,0 +1,596 @@
+import hashlib
+import hmac
+import logging
+import os
+import secrets
+import time
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.config import DEFAULT_RECIPIENT_PHONE
+from app.database import get_db
+from app.models.farmer import AdminAuditLog, AdminMfaChallenge, Farm, Farmer
+from app.models.notification import NotificationLog
+from app.models.report import DiseaseReport
+from app.routers.auth import permanently_delete_farmer
+from app.services.admin_security import (
+    _ADMIN_SESSION_TTL_SECONDS,
+    _STAGE_TOKEN_TTL_SECONDS,
+    issue_admin_token,
+    log_admin_event,
+    record_failed_attempt_and_maybe_alert,
+    require_admin_session,
+    require_vault_gate,
+    save_vault_config,
+    verify_admin_google_token,
+    verify_admin_token,
+    verify_totp_with_replay_guard,
+    verify_vault_secret,
+)
+from app.services.messaging_service import messaging_service
+from app.services.vision_service import vision_ai_service
+
+logger = logging.getLogger("agrovision.admin")
+
+# Stealth prefix + include_in_schema=False so normal users never see admin routes in /docs or /openapi.json
+router = APIRouter(prefix="/api/_vault_9k4m", include_in_schema=False)
+
+
+def _hash_admin_otp(challenge_id: str, otp: str) -> str:
+    return hashlib.sha256(f"admin_mfa:{challenge_id}:{(otp or '').strip()}".encode("utf-8")).hexdigest()
+
+
+def _as_utc(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+
+
+def _consume_stage_jti(cfg: dict, jti: str) -> bool:
+    used = list(cfg.get("used_stage_jtis") or [])
+    if jti in used:
+        return False
+    used.append(jti)
+    cfg["used_stage_jtis"] = used[-100:]
+    return True
+
+
+def _register_admin_session(cfg: dict, jti: str, exp: int) -> None:
+    now_ts = int(time.time())
+    existing = [s for s in (cfg.get("active_session_jtis") or []) if int(s.get("exp", 0)) > now_ts]
+    existing.append({"jti": jti, "exp": exp})
+    cfg["active_session_jtis"] = existing[-10:]
+    cfg["failed_attempts"] = 0
+    cfg["locked_until_ts"] = 0
+    save_vault_config(cfg)
+
+
+class Stage1Request(BaseModel):
+    admin_id: str = Field(..., min_length=2, max_length=80)
+    passphrase: str = Field(..., min_length=4, max_length=128)
+
+
+class Stage2Request(BaseModel):
+    stage1_token: str = Field(..., min_length=16)
+    totp_code: str = Field(..., min_length=6, max_length=8)
+
+
+class Stage3SendOtpRequest(BaseModel):
+    stage2_token: str = Field(..., min_length=16)
+
+
+class Stage3VerifyOtpRequest(BaseModel):
+    stage2_token: str = Field(..., min_length=16)
+    challenge_id: str = Field(..., min_length=8)
+    otp: str = Field(..., min_length=4, max_length=8)
+
+
+class Stage3GoogleRequest(BaseModel):
+    stage2_token: str = Field(..., min_length=16)
+    id_token: str = Field(..., min_length=20)
+
+
+@router.post("/auth/stage1")
+async def admin_stage1_passphrase(
+    req: Stage1Request,
+    request: Request,
+    cfg: dict = Depends(require_vault_gate),
+    db: AsyncSession = Depends(get_db),
+):
+    """Factor 1: Verifies X-Vault-Gate + Admin ID + PBKDF2 Master Passphrase."""
+    ip = request.client.host if request.client else None
+    expected_id = (cfg.get("admin_id") or "").strip()
+    id_ok = hmac.compare_digest(req.admin_id.strip(), expected_id)
+    pass_ok = verify_vault_secret(req.passphrase, cfg.get("passphrase_hash"))
+
+    if not id_ok or not pass_ok:
+        await record_failed_attempt_and_maybe_alert(db, cfg, stage="stage1_passphrase", actor=req.admin_id, ip_address=ip)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Admin ID or Master Passphrase.")
+
+    stage1_token, _, exp = issue_admin_token(
+        admin_id=expected_id,
+        scope="admin_stage1",
+        ttl_seconds=_STAGE_TOKEN_TTL_SECONDS,
+    )
+    await log_admin_event(
+        db,
+        event_type="stage1_ok",
+        actor_label=expected_id,
+        success=True,
+        detail="Vault Gate + Master Passphrase verified.",
+        ip_address=ip,
+    )
+    return {
+        "stage": 1,
+        "next": "totp",
+        "stage1_token": stage1_token,
+        "expires_at": exp,
+    }
+
+
+@router.post("/auth/stage2")
+async def admin_stage2_totp(
+    req: Stage2Request,
+    request: Request,
+    cfg: dict = Depends(require_vault_gate),
+    db: AsyncSession = Depends(get_db),
+):
+    """Factor 2: Verifies 6-digit RFC 6238 Authenticator App TOTP with replay protection."""
+    ip = request.client.host if request.client else None
+    claims = verify_admin_token(req.stage1_token, required_scope="admin_stage1")
+    jti = claims.get("jti", "")
+    if jti in (cfg.get("used_stage_jtis") or []):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Stage 1 token already consumed.")
+
+    ok, accepted_step = verify_totp_with_replay_guard(
+        cfg.get("totp_secret", ""),
+        req.totp_code,
+        last_used_step=int(cfg.get("last_totp_step", -1)),
+        window=1,
+    )
+    if not ok:
+        await record_failed_attempt_and_maybe_alert(db, cfg, stage="stage2_totp", actor=claims.get("sub", "admin"), ip_address=ip)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or already-used Authenticator TOTP code.")
+
+    _consume_stage_jti(cfg, jti)
+    cfg["last_totp_step"] = accepted_step
+    save_vault_config(cfg)
+
+    stage2_token, _, exp = issue_admin_token(
+        admin_id=claims["sub"],
+        scope="admin_stage2",
+        ttl_seconds=_STAGE_TOKEN_TTL_SECONDS,
+    )
+    await log_admin_event(
+        db,
+        event_type="stage2_ok",
+        actor_label=claims["sub"],
+        success=True,
+        detail="Authenticator TOTP verified.",
+        ip_address=ip,
+    )
+    masked_phone = str(cfg.get("admin_phone") or DEFAULT_RECIPIENT_PHONE)
+    masked_phone = f"******{masked_phone[-4:]}" if len(masked_phone) >= 4 else "******"
+    return {
+        "stage": 2,
+        "next": "out_of_band",
+        "stage2_token": stage2_token,
+        "expires_at": exp,
+        "whatsapp_hint": masked_phone,
+        "google_enabled": bool(cfg.get("allowed_emails")),
+    }
+
+
+@router.post("/auth/stage3/whatsapp-send")
+async def admin_stage3_send_whatsapp_otp(
+    req: Stage3SendOtpRequest,
+    request: Request,
+    cfg: dict = Depends(require_vault_gate),
+    db: AsyncSession = Depends(get_db),
+):
+    """Factor 3A (step 1): Dispatches a 6-digit MFA code exclusively to the allowlisted Admin WhatsApp."""
+    claims = verify_admin_token(req.stage2_token, required_scope="admin_stage2")
+    jti = claims.get("jti", "")
+    if jti in (cfg.get("used_stage_jtis") or []):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Stage 2 token already consumed.")
+
+    admin_phone = str(cfg.get("admin_phone") or DEFAULT_RECIPIENT_PHONE)
+    otp = f"{secrets.randbelow(900000) + 100000}"
+    challenge_id = secrets.token_hex(12)
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=5)
+
+    ch = AdminMfaChallenge(
+        id=challenge_id,
+        admin_id=claims["sub"],
+        stage_token_jti=jti,
+        otp_hash=_hash_admin_otp(challenge_id, otp),
+        attempts=0,
+        used=False,
+        expires_at=expires_at,
+    )
+    db.add(ch)
+    await db.commit()
+
+    live = os.getenv("AGROVISION_DRY_RUN_NOTIFS") != "1"
+    mcfg = await messaging_service.get_or_create_config(db, "admin_security")
+    log = await messaging_service.dispatch_whatsapp(
+        db=db,
+        phone_number=admin_phone,
+        message_text=f"AGROVISION ADMIN VAULT: Your Step-3 Security Code is {otp}. Valid for 5 minutes. Never share this code.",
+        config=mcfg,
+        farmer_id="admin_security",
+        live=live,
+    )
+
+    if live and log.status == "FAILED":
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Unable to send WhatsApp Security Code. Ensure WhatsApp Bridge (port 8005) is connected, or verify via Google Account.",
+        )
+
+    await log_admin_event(
+        db,
+        event_type="stage3_otp_sent",
+        actor_label=claims["sub"],
+        success=True,
+        detail=f"Admin MFA OTP dispatched ({log.status}).",
+        ip_address=request.client.host if request.client else None,
+    )
+    return {
+        "challenge_id": challenge_id,
+        "expires_in_seconds": 300,
+        "masked_phone": f"******{admin_phone[-4:]}" if len(admin_phone) >= 4 else "******",
+        "delivery_status": log.status,
+    }
+
+
+@router.post("/auth/stage3/whatsapp-verify")
+async def admin_stage3_verify_whatsapp_otp(
+    req: Stage3VerifyOtpRequest,
+    request: Request,
+    cfg: dict = Depends(require_vault_gate),
+    db: AsyncSession = Depends(get_db),
+):
+    """Factor 3A (step 2): Verifies WhatsApp Security Code and unlocks full Admin Session."""
+    ip = request.client.host if request.client else None
+    claims = verify_admin_token(req.stage2_token, required_scope="admin_stage2")
+    jti = claims.get("jti", "")
+    if jti in (cfg.get("used_stage_jtis") or []):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Stage 2 token already consumed.")
+
+    ch = (
+        await db.execute(
+            select(AdminMfaChallenge).where(
+                AdminMfaChallenge.id == req.challenge_id,
+                AdminMfaChallenge.stage_token_jti == jti,
+                AdminMfaChallenge.admin_id == claims["sub"],
+            )
+        )
+    ).scalar_one_or_none()
+    if not ch or ch.used:
+        await record_failed_attempt_and_maybe_alert(db, cfg, stage="stage3_whatsapp", actor=claims["sub"], ip_address=ip)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired verification challenge.")
+
+    now = datetime.now(timezone.utc)
+    if _as_utc(ch.expires_at) < now:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="WhatsApp security code expired.")
+
+    if ch.attempts >= 5:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many incorrect code attempts.")
+
+    if not hmac.compare_digest(_hash_admin_otp(ch.id, req.otp), ch.otp_hash):
+        ch.attempts += 1
+        await db.commit()
+        await record_failed_attempt_and_maybe_alert(db, cfg, stage="stage3_whatsapp", actor=claims["sub"], ip_address=ip)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect WhatsApp security code.")
+
+    ch.used = True
+    await db.commit()
+    _consume_stage_jti(cfg, jti)
+    admin_token, admin_jti, exp = issue_admin_token(
+        admin_id=claims["sub"],
+        scope="admin",
+        ttl_seconds=_ADMIN_SESSION_TTL_SECONDS,
+        extra={"mfa": ["vault_gate", "passphrase", "totp", "whatsapp_otp"]},
+    )
+    _register_admin_session(cfg, admin_jti, exp)
+    await log_admin_event(
+        db,
+        event_type="admin_session_unlocked",
+        actor_label=claims["sub"],
+        success=True,
+        detail="Full 3-factor unlock completed via WhatsApp OTP.",
+        ip_address=ip,
+    )
+    return {
+        "unlocked": True,
+        "admin_id": claims["sub"],
+        "admin_token": admin_token,
+        "expires_at": exp,
+        "auth_chain": ["vault_gate", "passphrase", "totp", "whatsapp_otp"],
+    }
+
+
+@router.post("/auth/stage3/google-verify")
+async def admin_stage3_verify_google(
+    req: Stage3GoogleRequest,
+    request: Request,
+    cfg: dict = Depends(require_vault_gate),
+    db: AsyncSession = Depends(get_db),
+):
+    """Factor 3B: Verifies Firebase Google ID Token strictly against allowlisted admin emails."""
+    ip = request.client.host if request.client else None
+    claims = verify_admin_token(req.stage2_token, required_scope="admin_stage2")
+    jti = claims.get("jti", "")
+    if jti in (cfg.get("used_stage_jtis") or []):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Stage 2 token already consumed.")
+
+    try:
+        ginfo = await verify_admin_google_token(req.id_token, cfg)
+    except HTTPException:
+        await record_failed_attempt_and_maybe_alert(db, cfg, stage="stage3_google", actor=claims["sub"], ip_address=ip)
+        raise
+
+    _consume_stage_jti(cfg, jti)
+    admin_token, admin_jti, exp = issue_admin_token(
+        admin_id=claims["sub"],
+        scope="admin",
+        ttl_seconds=_ADMIN_SESSION_TTL_SECONDS,
+        extra={"mfa": ["vault_gate", "passphrase", "totp", "google_oauth"], "email": ginfo["email"]},
+    )
+    _register_admin_session(cfg, admin_jti, exp)
+    await log_admin_event(
+        db,
+        event_type="admin_session_unlocked",
+        actor_label=f"{claims['sub']} ({ginfo['email']})",
+        success=True,
+        detail="Full 3-factor unlock completed via Google Verified identity.",
+        ip_address=ip,
+    )
+    return {
+        "unlocked": True,
+        "admin_id": claims["sub"],
+        "email": ginfo["email"],
+        "admin_token": admin_token,
+        "expires_at": exp,
+        "auth_chain": ["vault_gate", "passphrase", "totp", "google_oauth"],
+    }
+
+
+@router.post("/auth/logout")
+async def admin_logout(
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    cfg = session["config"]
+    jti = session["claims"].get("jti")
+    cfg["active_session_jtis"] = [s for s in (cfg.get("active_session_jtis") or []) if s.get("jti") != jti]
+    save_vault_config(cfg)
+    await log_admin_event(
+        db,
+        event_type="admin_logout",
+        actor_label=session["claims"].get("sub", "admin"),
+        success=True,
+        detail="Admin Vault session locked & revoked.",
+        ip_address=session.get("ip"),
+    )
+    return {"locked": True}
+
+
+# =========================================================================
+# PROTECTED ADMIN OPERATIONS (ALL REQUIRE X-Vault-Gate + Admin Session Bearer)
+# =========================================================================
+
+@router.get("/overview")
+async def admin_overview(
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    farmers_cnt = (await db.execute(select(func.count(Farmer.id)))).scalar_one()
+    farms_cnt = (await db.execute(select(func.count(Farm.id)))).scalar_one()
+    reports_cnt = (await db.execute(select(func.count(DiseaseReport.id)))).scalar_one()
+    notif_cnt = (await db.execute(select(func.count(NotificationLog.id)))).scalar_one()
+    audit_cnt = (await db.execute(select(func.count(AdminAuditLog.id)))).scalar_one()
+    now_utc = datetime.now(timezone.utc)
+    locked_farmers = (
+        await db.execute(select(func.count(Farmer.id)).where(Farmer.locked_until != None, Farmer.locked_until > now_utc))
+    ).scalar_one()
+
+    hourly_status = messaging_service.get_hourly_digest_status()
+    bridge_status = await messaging_service.get_wa_bridge_status()
+    return {
+        "counts": {
+            "farmers": farmers_cnt,
+            "farms": farms_cnt,
+            "reports": reports_cnt,
+            "notification_logs": notif_cnt,
+            "locked_farmers": locked_farmers,
+            "audit_events": audit_cnt,
+        },
+        "ai_model": {
+            "ready": bool(vision_ai_service.is_ready),
+            "classes_count": len(vision_ai_service.class_names or []),
+        },
+        "hourly_automation": hourly_status,
+        "whatsapp_bridge": bridge_status,
+        "session": {
+            "admin_id": session["claims"].get("sub"),
+            "expires_at": session["claims"].get("exp"),
+            "mfa": session["claims"].get("mfa", []),
+        },
+    }
+
+
+@router.get("/farmers")
+async def admin_list_farmers(
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    farmers = (
+        await db.execute(select(Farmer).options(selectinload(Farmer.farms)).order_by(Farmer.created_at.desc()))
+    ).scalars().all()
+    rep_rows = (
+        await db.execute(select(DiseaseReport.farmer_id, func.count(DiseaseReport.id)).group_by(DiseaseReport.farmer_id))
+    ).all()
+    rep_map = {fid: cnt for fid, cnt in rep_rows}
+    now_utc = datetime.now(timezone.utc)
+
+    items = []
+    for f in farmers:
+        locked_until = _as_utc(f.locked_until)
+        is_locked = bool(locked_until and locked_until > now_utc)
+        items.append({
+            "id": f.id,
+            "name": f.name,
+            "phone": f.phone,
+            "email": f.email,
+            "auth_provider": f.auth_provider,
+            "has_pin": bool(f.pin_hash),
+            "onboarded": bool(f.onboarded),
+            "failed_login_attempts": int(f.failed_login_attempts or 0),
+            "is_locked": is_locked,
+            "farms_count": len(f.farms or []),
+            "farms_preview": [
+                {"id": fm.id, "name": fm.farm_name, "crop": fm.current_crop, "region": fm.region, "acreage": fm.acreage}
+                for fm in (f.farms or [])
+            ],
+            "reports_count": int(rep_map.get(f.id, 0)),
+            "created_at": f.created_at.isoformat() if f.created_at else None,
+        })
+    return {"farmers": items, "total": len(items)}
+
+
+@router.post("/farmers/{farmer_id}/unlock")
+async def admin_unlock_farmer(
+    farmer_id: str,
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    farmer = (await db.execute(select(Farmer).where(Farmer.id == farmer_id))).scalar_one_or_none()
+    if not farmer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farmer not found.")
+    farmer.failed_login_attempts = 0
+    farmer.locked_until = None
+    await db.commit()
+    await log_admin_event(
+        db,
+        event_type="farmer_unlocked",
+        actor_label=session["claims"].get("sub", "admin"),
+        success=True,
+        detail=f"Unlocked farmer {farmer.name} ({farmer.id}).",
+        ip_address=session.get("ip"),
+    )
+    return {"unlocked": True, "farmer_id": farmer_id}
+
+
+@router.delete("/farmers/{farmer_id}")
+async def admin_delete_farmer(
+    farmer_id: str,
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await permanently_delete_farmer(db, farmer_id)
+    await log_admin_event(
+        db,
+        event_type="farmer_deleted",
+        actor_label=session["claims"].get("sub", "admin"),
+        success=True,
+        detail=f"Deleted farmer {farmer_id} ({result.get('farms_removed')} farms, {result.get('reports_removed')} reports).",
+        ip_address=session.get("ip"),
+    )
+    return result
+
+
+@router.get("/reports")
+async def admin_recent_reports(
+    limit: int = Query(30, ge=1, le=100),
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    reps = (
+        await db.execute(
+            select(DiseaseReport)
+            .options(selectinload(DiseaseReport.prediction), selectinload(DiseaseReport.risk_assessment), selectinload(DiseaseReport.farmer))
+            .order_by(DiseaseReport.created_at.desc())
+            .limit(limit)
+        )
+    ).scalars().all()
+    return {
+        "reports": [
+            {
+                "id": r.id,
+                "farmer_name": r.farmer.name if r.farmer else "Guest/Deleted",
+                "crop": r.crop_type,
+                "condition": r.prediction.primary_condition if r.prediction else "Pending",
+                "confidence_percent": r.prediction.confidence_percent if r.prediction else None,
+                "severity": r.prediction.severity if r.prediction else None,
+                "risk_score": r.risk_assessment.risk_score if r.risk_assessment else None,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in reps
+        ]
+    }
+
+
+@router.get("/notifications")
+async def admin_notifications_overview(
+    limit: int = Query(40, ge=1, le=120),
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    logs = (
+        await db.execute(select(NotificationLog).order_by(NotificationLog.created_at.desc()).limit(limit))
+    ).scalars().all()
+    return {
+        "hourly_status": messaging_service.get_hourly_digest_status(),
+        "logs": [messaging_service._serialize_log(l) for l in logs],
+    }
+
+
+@router.post("/notifications/trigger-hourly")
+async def admin_trigger_hourly_digest(
+    force: bool = Query(True),
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await messaging_service.run_hourly_automated_notifications(force=force)
+    await log_admin_event(
+        db,
+        event_type="hourly_digest_manual_trigger",
+        actor_label=session["claims"].get("sub", "admin"),
+        success=True,
+        detail=f"Triggered hourly digest (ran={res.get('ran')}, delivered={res.get('delivered', 0)}).",
+        ip_address=session.get("ip"),
+    )
+    return res
+
+
+@router.get("/audit-logs")
+async def admin_audit_logs(
+    limit: int = Query(50, ge=1, le=150),
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    rows = (
+        await db.execute(select(AdminAuditLog).order_by(AdminAuditLog.created_at.desc()).limit(limit))
+    ).scalars().all()
+    return {
+        "audit_logs": [
+            {
+                "id": r.id,
+                "event_type": r.event_type,
+                "actor_label": r.actor_label,
+                "ip_address": r.ip_address,
+                "success": bool(r.success),
+                "detail": r.detail,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ]
+    }
