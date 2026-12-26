@@ -80,16 +80,13 @@
 
     function AdminVaultApp() {
       // Security: hold gateKey and tokens ONLY in memory (never localStorage/sessionStorage)
-      const [stage, setStage] = useState(1); // 1 -> 2 -> 3 -> 4 (unlocked)
+      const [stage, setStage] = useState(1); // 1 (Gate & Passphrase) -> 2 (WhatsApp/Google) -> 3 (Unlocked)
       const [gateKey, setGateKey] = useState("");
       const [adminId, setAdminId] = useState("");
       const [passphrase, setPassphrase] = useState("");
       const [showSecrets, setShowSecrets] = useState(false);
 
-      const [stage1Token, setStage1Token] = useState("");
-      const [totpCode, setTotpCode] = useState("");
-
-      const [stage2Token, setStage2Token] = useState("");
+      const [stageToken, setStageToken] = useState("");
       const [whatsappHint, setWhatsappHint] = useState("");
       const [googleEnabled, setGoogleEnabled] = useState(false);
       const [challengeId, setChallengeId] = useState("");
@@ -120,9 +117,7 @@
         setGateKey("");
         setAdminId("");
         setPassphrase("");
-        setStage1Token("");
-        setTotpCode("");
-        setStage2Token("");
+        setStageToken("");
         setChallengeId("");
         setWhatsappOtp("");
         setAdminToken("");
@@ -164,7 +159,7 @@
       }, [adminToken, gateKey]);
 
       useEffect(() => {
-        if (stage === 4 && adminToken) {
+        if (stage === 3 && adminToken) {
           loadAllData();
         }
       }, [stage, adminToken, loadAllData]);
@@ -180,35 +175,12 @@
             gateKey: gateKey.trim(),
             body: { admin_id: adminId.trim(), passphrase },
           });
-          setStage1Token(res.stage1_token);
-          setPassphrase("");
-          setStage(2);
-          setNotice("Factor 1 verified. Enter your 6-digit Authenticator TOTP code.");
-        } catch (err) {
-          setError(err.message);
-        } finally {
-          setBusy(false);
-        }
-      };
-
-      const handleStage2 = async (e) => {
-        e.preventDefault();
-        setError("");
-        setNotice("");
-        setBusy(true);
-        try {
-          const res = await vaultFetch("/auth/stage2", {
-            method: "POST",
-            gateKey: gateKey.trim(),
-            body: { stage1_token: stage1Token, totp_code: totpCode.trim() },
-          });
-          setStage2Token(res.stage2_token);
+          setStageToken(res.stage_token || res.stage1_token);
           setWhatsappHint(res.whatsapp_hint || "");
           setGoogleEnabled(Boolean(res.google_enabled));
-          setStage1Token("");
-          setTotpCode("");
-          setStage(3);
-          setNotice("Factor 2 TOTP verified. Complete Step-3 out-of-band confirmation.");
+          setPassphrase("");
+          setStage(2);
+          setNotice("Factor 1 verified. Complete Step-2 out-of-band confirmation.");
         } catch (err) {
           setError(err.message);
         } finally {
@@ -224,7 +196,7 @@
           const res = await vaultFetch("/auth/stage3/whatsapp-send", {
             method: "POST",
             gateKey: gateKey.trim(),
-            body: { stage2_token: stage2Token },
+            body: { stage_token: stageToken },
           });
           setChallengeId(res.challenge_id);
           setNotice(`6-digit Security Code sent to Admin WhatsApp (${res.masked_phone}).`);
@@ -243,13 +215,13 @@
           const res = await vaultFetch("/auth/stage3/whatsapp-verify", {
             method: "POST",
             gateKey: gateKey.trim(),
-            body: { stage2_token: stage2Token, challenge_id: challengeId, otp: whatsappOtp.trim() },
+            body: { stage_token: stageToken, challenge_id: challengeId, otp: whatsappOtp.trim() },
           });
           setAdminToken(res.admin_token);
           setAuthChain(res.auth_chain || []);
-          setStage2Token("");
+          setStageToken("");
           setWhatsappOtp("");
-          setStage(4);
+          setStage(3);
           setNotice("Admin Vault unlocked.");
         } catch (err) {
           setError(err.message);
@@ -270,12 +242,12 @@
           const res = await vaultFetch("/auth/stage3/google-verify", {
             method: "POST",
             gateKey: gateKey.trim(),
-            body: { stage2_token: stage2Token, id_token: fbUser.idToken },
+            body: { stage_token: stageToken, id_token: fbUser.idToken },
           });
           setAdminToken(res.admin_token);
           setAuthChain(res.auth_chain || []);
-          setStage2Token("");
-          setStage(4);
+          setStageToken("");
+          setStage(3);
           setNotice(`Admin Vault unlocked via ${res.email}.`);
         } catch (err) {
           setError(err.message);
@@ -329,13 +301,12 @@
       };
 
       // ================================================================
-      // UNLOCK WIZARD (STAGES 1 - 3)
+      // UNLOCK WIZARD (STAGES 1 - 2)
       // ================================================================
-      if (stage < 4) {
+      if (stage < 3) {
         const steps = [
           { n: 1, title: "Gate & Key" },
-          { n: 2, title: "Authenticator" },
-          { n: 3, title: "Out-of-Band" },
+          { n: 2, title: "WhatsApp / Google Proof" },
         ];
 
         return h("div", { className: "min-h-screen flex items-center justify-center p-4" },
@@ -345,11 +316,11 @@
                 h("img", { src: "images/agrovision_logo.jpg", alt: "Vault", className: "w-full h-full object-contain" })
               ),
               h("h1", { className: "text-lg font-extrabold text-[#252525]" }, "Restricted Command Vault"),
-              h("p", { className: "text-xs text-[#646E62]" }, "Sequential 3-factor cryptographic verification required.")
+              h("p", { className: "text-xs text-[#646E62]" }, "Sequential 2-factor cryptographic verification required.")
             ),
 
             // Progress indicators
-            h("div", { className: "grid grid-cols-3 gap-2 text-[11px]" },
+            h("div", { className: "grid grid-cols-2 gap-2 text-[11px]" },
               steps.map((s) =>
                 h("div", {
                   key: s.n,
@@ -418,36 +389,7 @@
               }, busy ? "Verifying Factor 1..." : "Verify Factor 1 →")
             ),
 
-            stage === 2 && h("form", { onSubmit: handleStage2, className: "space-y-3" },
-              h("div", null,
-                h("label", { className: "block text-[11px] font-bold text-[#3E4F47] mb-1" }, "6-Digit Authenticator App Code (TOTP)"),
-                h("input", {
-                  type: "text",
-                  inputMode: "numeric",
-                  maxLength: 6,
-                  required: true,
-                  autoFocus: true,
-                  value: totpCode,
-                  onChange: (e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6)),
-                  placeholder: "000000",
-                  className: "w-full px-4 py-3 bg-[#EFF1DC] border border-[#D5D8B3] rounded-xl text-center text-lg font-mono font-extrabold tracking-[0.4em] text-[#252525]",
-                })
-              ),
-              h("div", { className: "flex gap-2" },
-                h("button", {
-                  type: "button",
-                  onClick: () => { setStage(1); setStage1Token(""); setTotpCode(""); setError(""); },
-                  className: "px-3 py-2.5 rounded-xl bg-[#F3F5F0] border border-[#D5D8B3] text-xs font-bold text-[#3E4F47]",
-                }, "Reset"),
-                h("button", {
-                  type: "submit",
-                  disabled: busy || totpCode.length !== 6,
-                  className: "flex-1 py-2.5 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white text-xs font-extrabold transition disabled:opacity-50",
-                }, busy ? "Checking TOTP..." : "Verify Authenticator →")
-              )
-            ),
-
-            stage === 3 && h("div", { className: "space-y-4" },
+            stage === 2 && h("div", { className: "space-y-4" },
               h("div", { className: "p-3.5 rounded-2xl bg-[#F9FAF0] border border-[#D5D8B3] space-y-2.5" },
                 h("div", { className: "flex items-center justify-between text-xs font-extrabold text-[#252525]" },
                   h("span", null, "Option A: Admin WhatsApp OTP"),

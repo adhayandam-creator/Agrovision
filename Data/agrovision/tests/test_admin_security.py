@@ -109,59 +109,21 @@ def test_admin_vault_stealth_and_mfa_isolation():
                     == 404
                 )
 
-                # 5. Stage 2 TOTP verification + replay protection
-                bad_s2 = client.post(
-                    "/api/_vault_9k4m/auth/stage2",
-                    headers={"X-Vault-Gate": gate_key},
-                    json={"stage1_token": s1_token, "totp_code": "000000"},
-                )
-                if bad_s2.status_code == 200:
-                    # Extremely rare 1-in-1,000,000 collision guard
-                    bad_s2 = client.post(
-                        "/api/_vault_9k4m/auth/stage2",
-                        headers={"X-Vault-Gate": gate_key},
-                        json={"stage1_token": s1_token, "totp_code": "111111"},
-                    )
-                assert bad_s2.status_code == 401
-
-                now_step = int(time.time() // 30)
-                valid_totp = admin_security.compute_totp(totp_secret, now_step)
-                s2 = client.post(
-                    "/api/_vault_9k4m/auth/stage2",
-                    headers={"X-Vault-Gate": gate_key},
-                    json={"stage1_token": s1_token, "totp_code": valid_totp},
-                )
-                assert s2.status_code == 200, s2.text
-                s2_token = s2.json()["stage2_token"]
-
-                # Reusing consumed s1_token MUST fail
+                # Verify legacy TOTP /stage2 endpoint is removed (404)
                 assert (
                     client.post(
                         "/api/_vault_9k4m/auth/stage2",
                         headers={"X-Vault-Gate": gate_key},
-                        json={"stage1_token": s1_token, "totp_code": valid_totp},
+                        json={"stage1_token": s1_token, "totp_code": "123456"},
                     ).status_code
-                    == 401
+                    == 404
                 )
 
-                # Reusing same TOTP time-step even with a new Stage 1 token MUST fail (anti-replay)
-                s1_again = client.post(
-                    "/api/_vault_9k4m/auth/stage1",
-                    headers={"X-Vault-Gate": gate_key},
-                    json={"admin_id": admin_id, "passphrase": passphrase},
-                ).json()["stage1_token"]
-                replay_totp = client.post(
-                    "/api/_vault_9k4m/auth/stage2",
-                    headers={"X-Vault-Gate": gate_key},
-                    json={"stage1_token": s1_again, "totp_code": valid_totp},
-                )
-                assert replay_totp.status_code == 401
-
-                # 6. Stage 3 WhatsApp OTP verification (OTP never leaked in HTTP response)
+                # 5. Stage 2 WhatsApp OTP verification (OTP never leaked in HTTP response)
                 otp_send = client.post(
                     "/api/_vault_9k4m/auth/stage3/whatsapp-send",
                     headers={"X-Vault-Gate": gate_key},
-                    json={"stage2_token": s2_token},
+                    json={"stage_token": s1_token},
                 )
                 assert otp_send.status_code == 200, otp_send.text
                 send_body = otp_send.json()
@@ -175,21 +137,31 @@ def test_admin_vault_stealth_and_mfa_isolation():
                     ch.otp_hash = _hash_admin_otp(cid, "928374")
                     db.commit()
 
-                bad_s3 = client.post(
+                bad_s2 = client.post(
                     "/api/_vault_9k4m/auth/stage3/whatsapp-verify",
                     headers={"X-Vault-Gate": gate_key},
-                    json={"stage2_token": s2_token, "challenge_id": cid, "otp": "123456"},
+                    json={"stage_token": s1_token, "challenge_id": cid, "otp": "123456"},
                 )
-                assert bad_s3.status_code == 401
+                assert bad_s2.status_code == 401
 
-                s3 = client.post(
+                s2 = client.post(
                     "/api/_vault_9k4m/auth/stage3/whatsapp-verify",
                     headers={"X-Vault-Gate": gate_key},
-                    json={"stage2_token": s2_token, "challenge_id": cid, "otp": "928374"},
+                    json={"stage_token": s1_token, "challenge_id": cid, "otp": "928374"},
                 )
-                assert s3.status_code == 200, s3.text
-                admin_token = s3.json()["admin_token"]
-                assert s3.json()["unlocked"] is True
+                assert s2.status_code == 200, s2.text
+                admin_token = s2.json()["admin_token"]
+                assert s2.json()["unlocked"] is True
+
+                # Reusing consumed stage1 token MUST fail
+                assert (
+                    client.post(
+                        "/api/_vault_9k4m/auth/stage3/whatsapp-send",
+                        headers={"X-Vault-Gate": gate_key},
+                        json={"stage_token": s1_token},
+                    ).status_code
+                    == 401
+                )
 
                 # 7. Access Admin Control Center endpoints with valid Gate + Admin Token
                 hdrs = {"X-Vault-Gate": gate_key, "Authorization": f"Bearer {admin_token}"}

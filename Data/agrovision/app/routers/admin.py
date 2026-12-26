@@ -30,7 +30,6 @@ from app.services.admin_security import (
     save_vault_config,
     verify_admin_google_token,
     verify_admin_token,
-    verify_totp_with_replay_guard,
     verify_vault_secret,
 )
 from app.services.messaging_service import messaging_service
@@ -76,23 +75,21 @@ class Stage1Request(BaseModel):
     passphrase: str = Field(..., min_length=4, max_length=128)
 
 
-class Stage2Request(BaseModel):
-    stage1_token: str = Field(..., min_length=16)
-    totp_code: str = Field(..., min_length=6, max_length=8)
+class Stage2SendOtpRequest(BaseModel):
+    stage1_token: Optional[str] = Field(None, min_length=16)
+    stage_token: Optional[str] = Field(None, min_length=16)
 
 
-class Stage3SendOtpRequest(BaseModel):
-    stage2_token: str = Field(..., min_length=16)
-
-
-class Stage3VerifyOtpRequest(BaseModel):
-    stage2_token: str = Field(..., min_length=16)
+class Stage2VerifyOtpRequest(BaseModel):
+    stage1_token: Optional[str] = Field(None, min_length=16)
+    stage_token: Optional[str] = Field(None, min_length=16)
     challenge_id: str = Field(..., min_length=8)
     otp: str = Field(..., min_length=4, max_length=8)
 
 
-class Stage3GoogleRequest(BaseModel):
-    stage2_token: str = Field(..., min_length=16)
+class Stage2GoogleRequest(BaseModel):
+    stage1_token: Optional[str] = Field(None, min_length=16)
+    stage_token: Optional[str] = Field(None, min_length=16)
     id_token: str = Field(..., min_length=20)
 
 
@@ -103,7 +100,7 @@ async def admin_stage1_passphrase(
     cfg: dict = Depends(require_vault_gate),
     db: AsyncSession = Depends(get_db),
 ):
-    """Factor 1: Verifies X-Vault-Gate + Admin ID + PBKDF2 Master Passphrase."""
+    """Factor 1: Verifies X-Vault-Gate + Admin ID + PBKDF2 Master Passphrase, advancing directly to Out-of-Band proof."""
     ip = request.client.host if request.client else None
     expected_id = (cfg.get("admin_id") or "").strip()
     id_ok = hmac.compare_digest(req.admin_id.strip(), expected_id)
@@ -126,61 +123,13 @@ async def admin_stage1_passphrase(
         detail="Vault Gate + Master Passphrase verified.",
         ip_address=ip,
     )
-    return {
-        "stage": 1,
-        "next": "totp",
-        "stage1_token": stage1_token,
-        "expires_at": exp,
-    }
-
-
-@router.post("/auth/stage2")
-async def admin_stage2_totp(
-    req: Stage2Request,
-    request: Request,
-    cfg: dict = Depends(require_vault_gate),
-    db: AsyncSession = Depends(get_db),
-):
-    """Factor 2: Verifies 6-digit RFC 6238 Authenticator App TOTP with replay protection."""
-    ip = request.client.host if request.client else None
-    claims = verify_admin_token(req.stage1_token, required_scope="admin_stage1")
-    jti = claims.get("jti", "")
-    if jti in (cfg.get("used_stage_jtis") or []):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Stage 1 token already consumed.")
-
-    ok, accepted_step = verify_totp_with_replay_guard(
-        cfg.get("totp_secret", ""),
-        req.totp_code,
-        last_used_step=int(cfg.get("last_totp_step", -1)),
-        window=1,
-    )
-    if not ok:
-        await record_failed_attempt_and_maybe_alert(db, cfg, stage="stage2_totp", actor=claims.get("sub", "admin"), ip_address=ip)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or already-used Authenticator TOTP code.")
-
-    _consume_stage_jti(cfg, jti)
-    cfg["last_totp_step"] = accepted_step
-    save_vault_config(cfg)
-
-    stage2_token, _, exp = issue_admin_token(
-        admin_id=claims["sub"],
-        scope="admin_stage2",
-        ttl_seconds=_STAGE_TOKEN_TTL_SECONDS,
-    )
-    await log_admin_event(
-        db,
-        event_type="stage2_ok",
-        actor_label=claims["sub"],
-        success=True,
-        detail="Authenticator TOTP verified.",
-        ip_address=ip,
-    )
     masked_phone = str(cfg.get("admin_phone") or DEFAULT_RECIPIENT_PHONE)
     masked_phone = f"******{masked_phone[-4:]}" if len(masked_phone) >= 4 else "******"
     return {
-        "stage": 2,
+        "stage": 1,
         "next": "out_of_band",
-        "stage2_token": stage2_token,
+        "stage_token": stage1_token,
+        "stage1_token": stage1_token,
         "expires_at": exp,
         "whatsapp_hint": masked_phone,
         "google_enabled": bool(cfg.get("allowed_emails")),
@@ -189,16 +138,17 @@ async def admin_stage2_totp(
 
 @router.post("/auth/stage3/whatsapp-send")
 async def admin_stage3_send_whatsapp_otp(
-    req: Stage3SendOtpRequest,
+    req: Stage2SendOtpRequest,
     request: Request,
     cfg: dict = Depends(require_vault_gate),
     db: AsyncSession = Depends(get_db),
 ):
-    """Factor 3A (step 1): Dispatches a 6-digit MFA code exclusively to the allowlisted Admin WhatsApp."""
-    claims = verify_admin_token(req.stage2_token, required_scope="admin_stage2")
+    """Factor 2A (step 1): Dispatches a 6-digit MFA code exclusively to the allowlisted Admin WhatsApp."""
+    token_str = req.stage_token or req.stage1_token
+    claims = verify_admin_token(token_str, required_scope="admin_stage1")
     jti = claims.get("jti", "")
     if jti in (cfg.get("used_stage_jtis") or []):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Stage 2 token already consumed.")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Stage 1 token already consumed.")
 
     admin_phone = str(cfg.get("admin_phone") or DEFAULT_RECIPIENT_PHONE)
     otp = f"{secrets.randbelow(900000) + 100000}"
@@ -222,7 +172,7 @@ async def admin_stage3_send_whatsapp_otp(
     log = await messaging_service.dispatch_whatsapp(
         db=db,
         phone_number=admin_phone,
-        message_text=f"AGROVISION ADMIN VAULT: Your Step-3 Security Code is {otp}. Valid for 5 minutes. Never share this code.",
+        message_text=f"AGROVISION ADMIN VAULT: Your Security Code is {otp}. Valid for 5 minutes. Never share this code.",
         config=mcfg,
         farmer_id="admin_security",
         live=live,
@@ -236,7 +186,7 @@ async def admin_stage3_send_whatsapp_otp(
 
     await log_admin_event(
         db,
-        event_type="stage3_otp_sent",
+        event_type="stage2_otp_sent",
         actor_label=claims["sub"],
         success=True,
         detail=f"Admin MFA OTP dispatched ({log.status}).",
@@ -252,17 +202,18 @@ async def admin_stage3_send_whatsapp_otp(
 
 @router.post("/auth/stage3/whatsapp-verify")
 async def admin_stage3_verify_whatsapp_otp(
-    req: Stage3VerifyOtpRequest,
+    req: Stage2VerifyOtpRequest,
     request: Request,
     cfg: dict = Depends(require_vault_gate),
     db: AsyncSession = Depends(get_db),
 ):
-    """Factor 3A (step 2): Verifies WhatsApp Security Code and unlocks full Admin Session."""
+    """Factor 2A (step 2): Verifies WhatsApp Security Code and unlocks full Admin Session."""
     ip = request.client.host if request.client else None
-    claims = verify_admin_token(req.stage2_token, required_scope="admin_stage2")
+    token_str = req.stage_token or req.stage1_token
+    claims = verify_admin_token(token_str, required_scope="admin_stage1")
     jti = claims.get("jti", "")
     if jti in (cfg.get("used_stage_jtis") or []):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Stage 2 token already consumed.")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Stage 1 token already consumed.")
 
     ch = (
         await db.execute(
@@ -274,7 +225,7 @@ async def admin_stage3_verify_whatsapp_otp(
         )
     ).scalar_one_or_none()
     if not ch or ch.used:
-        await record_failed_attempt_and_maybe_alert(db, cfg, stage="stage3_whatsapp", actor=claims["sub"], ip_address=ip)
+        await record_failed_attempt_and_maybe_alert(db, cfg, stage="whatsapp_otp", actor=claims["sub"], ip_address=ip)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired verification challenge.")
 
     now = datetime.now(timezone.utc)
@@ -287,7 +238,7 @@ async def admin_stage3_verify_whatsapp_otp(
     if not hmac.compare_digest(_hash_admin_otp(ch.id, req.otp), ch.otp_hash):
         ch.attempts += 1
         await db.commit()
-        await record_failed_attempt_and_maybe_alert(db, cfg, stage="stage3_whatsapp", actor=claims["sub"], ip_address=ip)
+        await record_failed_attempt_and_maybe_alert(db, cfg, stage="whatsapp_otp", actor=claims["sub"], ip_address=ip)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect WhatsApp security code.")
 
     ch.used = True
@@ -297,7 +248,7 @@ async def admin_stage3_verify_whatsapp_otp(
         admin_id=claims["sub"],
         scope="admin",
         ttl_seconds=_ADMIN_SESSION_TTL_SECONDS,
-        extra={"mfa": ["vault_gate", "passphrase", "totp", "whatsapp_otp"]},
+        extra={"mfa": ["vault_gate", "passphrase", "whatsapp_otp"]},
     )
     _register_admin_session(cfg, admin_jti, exp)
     await log_admin_event(
@@ -305,7 +256,7 @@ async def admin_stage3_verify_whatsapp_otp(
         event_type="admin_session_unlocked",
         actor_label=claims["sub"],
         success=True,
-        detail="Full 3-factor unlock completed via WhatsApp OTP.",
+        detail="Full 2-factor unlock completed via WhatsApp OTP.",
         ip_address=ip,
     )
     return {
@@ -313,28 +264,29 @@ async def admin_stage3_verify_whatsapp_otp(
         "admin_id": claims["sub"],
         "admin_token": admin_token,
         "expires_at": exp,
-        "auth_chain": ["vault_gate", "passphrase", "totp", "whatsapp_otp"],
+        "auth_chain": ["vault_gate", "passphrase", "whatsapp_otp"],
     }
 
 
 @router.post("/auth/stage3/google-verify")
 async def admin_stage3_verify_google(
-    req: Stage3GoogleRequest,
+    req: Stage2GoogleRequest,
     request: Request,
     cfg: dict = Depends(require_vault_gate),
     db: AsyncSession = Depends(get_db),
 ):
-    """Factor 3B: Verifies Firebase Google ID Token strictly against allowlisted admin emails."""
+    """Factor 2B: Verifies Firebase Google ID Token strictly against allowlisted admin emails."""
     ip = request.client.host if request.client else None
-    claims = verify_admin_token(req.stage2_token, required_scope="admin_stage2")
+    token_str = req.stage_token or req.stage1_token
+    claims = verify_admin_token(token_str, required_scope="admin_stage1")
     jti = claims.get("jti", "")
     if jti in (cfg.get("used_stage_jtis") or []):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Stage 2 token already consumed.")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Stage 1 token already consumed.")
 
     try:
         ginfo = await verify_admin_google_token(req.id_token, cfg)
     except HTTPException:
-        await record_failed_attempt_and_maybe_alert(db, cfg, stage="stage3_google", actor=claims["sub"], ip_address=ip)
+        await record_failed_attempt_and_maybe_alert(db, cfg, stage="google_oauth", actor=claims["sub"], ip_address=ip)
         raise
 
     _consume_stage_jti(cfg, jti)
@@ -342,7 +294,7 @@ async def admin_stage3_verify_google(
         admin_id=claims["sub"],
         scope="admin",
         ttl_seconds=_ADMIN_SESSION_TTL_SECONDS,
-        extra={"mfa": ["vault_gate", "passphrase", "totp", "google_oauth"], "email": ginfo["email"]},
+        extra={"mfa": ["vault_gate", "passphrase", "google_oauth"], "email": ginfo["email"]},
     )
     _register_admin_session(cfg, admin_jti, exp)
     await log_admin_event(
@@ -350,7 +302,7 @@ async def admin_stage3_verify_google(
         event_type="admin_session_unlocked",
         actor_label=f"{claims['sub']} ({ginfo['email']})",
         success=True,
-        detail="Full 3-factor unlock completed via Google Verified identity.",
+        detail="Full 2-factor unlock completed via Google Verified identity.",
         ip_address=ip,
     )
     return {
@@ -359,7 +311,7 @@ async def admin_stage3_verify_google(
         "email": ginfo["email"],
         "admin_token": admin_token,
         "expires_at": exp,
-        "auth_chain": ["vault_gate", "passphrase", "totp", "google_oauth"],
+        "auth_chain": ["vault_gate", "passphrase", "google_oauth"],
     }
 
 

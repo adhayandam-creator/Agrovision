@@ -152,14 +152,13 @@ def load_vault_config() -> Optional[Dict[str, Any]]:
             if e.strip()
         ]
 
-    if not cfg.get("gate_key_hash") or not cfg.get("passphrase_hash") or not cfg.get("totp_secret"):
+    if not cfg.get("gate_key_hash") or not cfg.get("passphrase_hash"):
         return None
     cfg.setdefault("admin_id", "admin_adhayan")
     cfg.setdefault("admin_phone", DEFAULT_RECIPIENT_PHONE)
     cfg.setdefault("allowed_emails", [])
     cfg.setdefault("failed_attempts", 0)
     cfg.setdefault("locked_until_ts", 0)
-    cfg.setdefault("last_totp_step", -1)
     cfg.setdefault("active_session_jtis", [])
     cfg.setdefault("used_stage_jtis", [])
     return cfg
