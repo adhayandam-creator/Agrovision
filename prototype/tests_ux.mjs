@@ -95,10 +95,15 @@ async function main() {
     await page.waitForSelector('header nav[aria-label="Primary navigation"]', { timeout: 15000 });
     await page.waitForTimeout(800);
 
-    // Ensure normalized English state after synced preferences load
+    // Ensure normalized English + Light state after synced preferences load
     const enHeaderBtn = page.locator('header').getByTitle('Switch interface to English');
     if (await enHeaderBtn.isVisible()) {
       await enHeaderBtn.click();
+      await page.waitForTimeout(250);
+    }
+    const isCurrentlyDark = await page.evaluate(() => document.documentElement.dataset.theme === 'dark');
+    if (isCurrentlyDark) {
+      await page.locator('header').getByRole('button', { name: /Theme:/i }).click();
       await page.waitForTimeout(250);
     }
 
@@ -199,6 +204,29 @@ async function main() {
       console.log('[PASS] 1-click Header Dark Mode transformed body & SpotlightCards immediately:', darkColors);
     }
     totalFailures += (await runAxe(page, 'Dashboard Dark 1280px')).length;
+
+    // Verify 104 Crops Guide Crop Index AnimatedList contrast in Dark Mode
+    await page.locator('header nav[aria-label="Primary navigation"]').getByRole('button', { name: /104 Crops Guide/i }).click();
+    await page.waitForSelector('.animated-list__item--custom', { timeout: 5000 });
+    await page.waitForTimeout(250);
+    const cropItemStyles = await page.evaluate(() => {
+      const el = document.querySelector('.animated-list__item--custom');
+      const title = el?.querySelector('span');
+      return {
+        bg: el ? getComputedStyle(el).backgroundColor : null,
+        titleColor: title ? getComputedStyle(title).color : null,
+      };
+    });
+    if (cropItemStyles.bg === 'rgb(255, 255, 255)' || !cropItemStyles.bg || cropItemStyles.titleColor !== 'rgb(237, 242, 232)') {
+      console.error('[FAIL] Crop Index AnimatedList row remained light or low contrast in Dark Mode:', cropItemStyles);
+      totalFailures++;
+    } else {
+      console.log('[PASS] Crop Index AnimatedList row uses dark surface & legible light ink:', cropItemStyles);
+    }
+    totalFailures += (await runAxe(page, '104 Crops Dark 1280px')).length;
+    await page.locator('header nav[aria-label="Primary navigation"]').getByRole('button', { name: /Dashboard/i }).click();
+    await page.waitForTimeout(200);
+
     await headerThemeBtn.click();
     await page.waitForTimeout(200);
 

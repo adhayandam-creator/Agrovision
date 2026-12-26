@@ -341,12 +341,30 @@ code, pre, .font-mono {
 
 .animated-list__item--custom {
   display: block;
-  padding: 12px;
-  background: #ffffff;
+  padding: 12px 14px;
+  background: var(--al-tile);
+  border: 1px solid var(--al-tile-edge);
 }
 
 .animated-list__item--custom[data-selected] {
   background: #EBF2E4;
+  border-color: #5E7F47;
+}
+
+html[data-theme="dark"] .animated-list__item--custom {
+  background: #1B251E !important;
+  color: #EDF2E8 !important;
+  border-color: #2E3D31 !important;
+}
+
+html[data-theme="dark"] .animated-list__item--custom:hover {
+  background: #243328 !important;
+  border-color: #557347 !important;
+}
+
+html[data-theme="dark"] .animated-list__item--custom[data-selected] {
+  background: #273A2B !important;
+  border-color: #88A76E !important;
 }
 
 .animated-list[data-animated] .animated-list__item:not([data-state]) {
@@ -1333,6 +1351,7 @@ html[data-theme="dark"] .bg-\[\#FAFBF2\],
 html[data-theme="dark"] .bg-\[\#F7F8EC\],
 html[data-theme="dark"] .bg-\[\#F3F5F0\],
 html[data-theme="dark"] .bg-\[\#F3F5F0\]\/40,
+html[data-theme="dark"] .bg-\[\#F3F5F0\]\/60,
 html[data-theme="dark"] .bg-\[\#F8FAF6\],
 html[data-theme="dark"] .bg-\[\#F9FAF0\] {
   background-color: #1B251E !important;
@@ -1341,12 +1360,17 @@ html[data-theme="dark"] .bg-\[\#F9FAF0\] {
 html[data-theme="dark"] .bg-\[\#EFF1DC\],
 html[data-theme="dark"] .bg-\[\#EBF2E4\],
 html[data-theme="dark"] .bg-\[\#EBF2E4\]\/30,
+html[data-theme="dark"] .bg-\[\#EBF2E4\]\/55,
+html[data-theme="dark"] .bg-\[\#EBF2E4\]\/70,
+html[data-theme="dark"] .bg-\[\#EBF2E4\]\/75,
 html[data-theme="dark"] .bg-\[\#EBF0D9\],
 html[data-theme="dark"] .bg-\[\#E9EFEA\],
 html[data-theme="dark"] .bg-\[\#F4F7EF\],
 html[data-theme="dark"] .bg-\[\#E2E6C5\],
 html[data-theme="dark"] .bg-\[\#E6E8C8\],
 html[data-theme="dark"] .bg-\[\#DCE2D5\],
+html[data-theme="dark"] .bg-\[\#DCE2D5\]\/50,
+html[data-theme="dark"] .bg-\[\#DCE2D5\]\/60,
 html[data-theme="dark"] .bg-\[\#B8CFA6\] {
   background-color: #222F25 !important;
 }
@@ -1358,8 +1382,10 @@ html[data-theme="dark"] .bg-\[\#F6ECE1\] {
 
 html[data-theme="dark"] .bg-\[\#FAF0ED\],
 html[data-theme="dark"] .bg-\[\#FAF0ED\]\/40,
+html[data-theme="dark"] .bg-\[\#FAF0ED\]\/70,
 html[data-theme="dark"] .bg-\[\#F5DFDA\],
-html[data-theme="dark"] .bg-\[\#E8C4BE\] {
+html[data-theme="dark"] .bg-\[\#E8C4BE\],
+html[data-theme="dark"] .bg-\[\#E8C4BE\]\/50 {
   background-color: #2E1F1D !important;
 }
 

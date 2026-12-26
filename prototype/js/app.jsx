@@ -1180,6 +1180,7 @@ function AnimatedList({
   maxHeight = 440,
   className = "",
   itemClassName = "",
+  ariaLabel = "Selectable list",
   style,
 }) {
   const effectiveTheme = useResolvedTheme(theme === "auto" ? "auto" : (theme === "light" ? "auto" : theme));
@@ -1552,6 +1553,7 @@ function AnimatedList({
         ref={viewportRef}
         className={`animated-list__viewport${displayScrollbar ? "" : " animated-list__viewport--bare"}`}
         role="listbox"
+        aria-label={ariaLabel}
         tabIndex={0}
         aria-activedescendant={selected >= 0 && selected < items.length ? `${baseId}-${selected}` : undefined}
         style={{
@@ -7664,8 +7666,8 @@ function GeospatialView({ parcel, parcels = [], lang }) {
                 fadeSize={32}
                 displayScrollbar={true}
                 frame={false}
-                theme="light"
-                accentColor="#5E7F47"
+                theme="auto"
+                accentColor="#88A76E"
                 radius={12}
                 gap={10}
                 width="100%"
@@ -8400,16 +8402,16 @@ function AdvisoryView({ lang, parcel, onNavigate }) {
 
           {/* LEFT DIRECTORY (4 COLS): Searchable AnimatedList of Crops */}
           <div className="lg:col-span-4 th-card p-3 space-y-2.5">
-            <div className="flex items-center justify-between px-1 pb-1 border-b border-[#DCE2D5]">
+            <div className="flex items-center justify-between px-1 pb-1.5 border-b border-[#DCE2D5]">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#646E62]">
-                Crop Index ({filtered.length})
+                {agroTr(lang, "Crop Index", "फसल सूची", "ਫ਼ਸਲ ਸੂਚੀ")} ({filtered.length})
               </span>
-              <span className="text-[10px] text-[#646E62]">Click or ↑↓ arrows</span>
+              <span className="text-[10px] text-[#646E62]">{agroTr(lang, "Click or ↑↓ arrows", "चुनें या ↑↓ तीर दबाएं", "ਚੁਣੋ ਜਾਂ ↑↓ ਤੀਰ ਦਬਾਓ")}</span>
             </div>
 
             {filtered.length === 0 ? (
               <div className="py-12 text-center text-xs text-[#646E62]">
-                No crops matched &ldquo;{filter}&rdquo;. Try another keyword.
+                {agroTr(lang, `No crops matched “${filter}”. Try another keyword.`, `“${filter}” से कोई फसल नहीं मिली।`, `“${filter}” ਨਾਲ ਕੋਈ ਫ਼ਸਲ ਨਹੀਂ ਮਿਲੀ।`)}
               </div>
             ) : (
               <AnimatedList
@@ -8425,24 +8427,26 @@ function AdvisoryView({ lang, parcel, onNavigate }) {
                 fadeSize={28}
                 displayScrollbar={true}
                 frame={false}
-                theme="light"
-                accentColor="#5E7F47"
+                theme="auto"
+                accentColor="#88A76E"
                 radius={12}
                 gap={8}
                 width="100%"
                 maxHeight={560}
                 itemClassName="animated-list__item--custom"
-                renderItem={(c) => (
-                  <div className="space-y-1">
+                renderItem={(c, _idx, isSel) => (
+                  <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-[#252525] truncate">{c.display_name || c.crop_name}</span>
+                      <span className={`text-[13px] font-extrabold truncate ${isSel ? "text-[#425C31]" : "text-[#252525]"}`}>
+                        {c.display_name || c.crop_name}
+                      </span>
                       <span className={`text-[9px] font-bold px-2 py-0.5 rounded-md border shrink-0 ${getCategoryColor(c.category)}`}>
                         {c.category}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] text-[#646E62] tabular-nums">
-                      <span>{c.optimal_temp_c}°C • RH {c.optimal_humidity_pct}%</span>
-                      <span className="font-semibold text-[#3E4F47]">pH {c.optimal_ph}</span>
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#646E62] tabular-nums">
+                      <span className="truncate">{c.optimal_temp_c}°C • RH {c.optimal_humidity_pct}% · NPK {Math.round(c.ideal_n)}-{Math.round(c.ideal_p)}-{Math.round(c.ideal_k)}</span>
+                      <span className="font-bold text-[#3E4F47] shrink-0">pH {c.optimal_ph}</span>
                     </div>
                   </div>
                 )}
