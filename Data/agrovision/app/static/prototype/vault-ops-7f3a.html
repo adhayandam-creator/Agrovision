@@ -585,65 +585,7 @@
                 h("div", { className: "text-xs font-extrabold text-[#252525]" }, "Hourly Alert Scheduler"),
                 h("div", { className: "text-xs text-[#3E4F47]" }, `Hour Slot: ${overview?.hourly_automation?.current_hour_ist || "—"} · Delivered: ${overview?.hourly_automation?.delivered_count ?? 0}`)
               )
-            ),
-            h("datalist", { id: "lock-reason-presets" },
-              h("option", { value: "Suspicious activity detected" }),
-              h("option", { value: "Suspected credential sharing" }),
-              h("option", { value: "Document verification required" }),
-              h("option", { value: "Repeated invalid login attempts" }),
-              h("option", { value: "Temporary account hold" })
             )
-          ),
-
-          tab === "appeals" && h("div", { className: "bg-white rounded-2xl border border-[#D5D8B3] p-4 space-y-3" },
-            unblockRequests.length === 0
-              ? h("div", { className: "p-8 text-center text-xs text-[#646E62]" }, "No farmer voice unblock requests yet.")
-              : unblockRequests.map((req) =>
-                  h("div", { key: req.id, className: "p-4 rounded-2xl bg-[#FAFBEE] border border-[#DCE2D5] space-y-2.5 text-xs" },
-                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
-                      h("div", null,
-                        h("span", { className: "font-extrabold text-[#252525]" }, req.farmer_name),
-                        h("span", { className: "mx-1.5 text-[#646E62]" }, "·"),
-                        h("span", { className: "font-mono text-[#3E4F47]" }, req.phone ? `+91 ${req.phone}` : req.farmer_id.slice(0, 8)),
-                        h("span", { className: "ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EFF1DC] text-[#3E4F47] uppercase" }, req.language || "en")
-                      ),
-                      h("span", {
-                        className: `px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                          req.status === "APPROVED"
-                            ? "bg-[#EBF2E4] text-[#425C31]"
-                            : req.status === "DISMISSED"
-                            ? "bg-[#F3F5F0] text-[#646E62]"
-                            : "bg-[#FDF4E7] text-[#9A6121]"
-                        }`,
-                      }, req.status)
-                    ),
-                    req.note && h("div", { className: "text-[#3E4F47] bg-white px-3 py-2 rounded-xl border border-[#DCE2D5]" }, req.note),
-                    req.has_audio && (
-                      appealAudioUrls[req.id]
-                        ? h("audio", { controls: true, src: appealAudioUrls[req.id], className: "w-full h-9" })
-                        : h("button", {
-                            type: "button",
-                            onClick: () => handleLoadAppealAudio(req.id),
-                            className: "px-3 py-1.5 rounded-xl bg-white border border-[#D5D8B3] text-xs font-bold text-[#3E4F47] hover:bg-[#EFF1DC]",
-                          }, `Play Farmer Voice Note${req.duration_sec ? ` (${req.duration_sec}s)` : ""}`)
-                    ),
-                    req.status === "PENDING" && h("div", { className: "flex flex-wrap items-center gap-2 pt-1" },
-                      h("button", {
-                        type: "button",
-                        disabled: busy,
-                        onClick: () => handleResolveAppeal(req.id, "approve"),
-                        className: "px-3.5 py-1.5 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white font-extrabold",
-                      }, "Approve & Unlock Account"),
-                      h("button", {
-                        type: "button",
-                        disabled: busy,
-                        onClick: () => handleResolveAppeal(req.id, "dismiss"),
-                        className: "px-3 py-1.5 rounded-xl bg-[#FAF0ED] text-[#96473A] font-bold",
-                      }, "Dismiss")
-                    ),
-                    h("div", { className: "text-[10px] text-[#646E62]" }, `Submitted: ${fmtTime(req.created_at)}`)
-                  )
-                )
           ),
 
           tab === "farmers" && h("div", { className: "bg-white rounded-2xl border border-[#D5D8B3] p-4 space-y-3 overflow-x-auto" },
@@ -821,65 +763,7 @@
                   )
                 )
               )
-            ),
-            h("datalist", { id: "lock-reason-presets" },
-              h("option", { value: "Suspicious activity detected" }),
-              h("option", { value: "Suspected credential sharing" }),
-              h("option", { value: "Document verification required" }),
-              h("option", { value: "Repeated invalid login attempts" }),
-              h("option", { value: "Temporary account hold" })
             )
-          ),
-
-          tab === "appeals" && h("div", { className: "bg-white rounded-2xl border border-[#D5D8B3] p-4 space-y-3" },
-            unblockRequests.length === 0
-              ? h("div", { className: "p-8 text-center text-xs text-[#646E62]" }, "No farmer voice unblock requests yet.")
-              : unblockRequests.map((req) =>
-                  h("div", { key: req.id, className: "p-4 rounded-2xl bg-[#FAFBEE] border border-[#DCE2D5] space-y-2.5 text-xs" },
-                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
-                      h("div", null,
-                        h("span", { className: "font-extrabold text-[#252525]" }, req.farmer_name),
-                        h("span", { className: "mx-1.5 text-[#646E62]" }, "·"),
-                        h("span", { className: "font-mono text-[#3E4F47]" }, req.phone ? `+91 ${req.phone}` : req.farmer_id.slice(0, 8)),
-                        h("span", { className: "ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EFF1DC] text-[#3E4F47] uppercase" }, req.language || "en")
-                      ),
-                      h("span", {
-                        className: `px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                          req.status === "APPROVED"
-                            ? "bg-[#EBF2E4] text-[#425C31]"
-                            : req.status === "DISMISSED"
-                            ? "bg-[#F3F5F0] text-[#646E62]"
-                            : "bg-[#FDF4E7] text-[#9A6121]"
-                        }`,
-                      }, req.status)
-                    ),
-                    req.note && h("div", { className: "text-[#3E4F47] bg-white px-3 py-2 rounded-xl border border-[#DCE2D5]" }, req.note),
-                    req.has_audio && (
-                      appealAudioUrls[req.id]
-                        ? h("audio", { controls: true, src: appealAudioUrls[req.id], className: "w-full h-9" })
-                        : h("button", {
-                            type: "button",
-                            onClick: () => handleLoadAppealAudio(req.id),
-                            className: "px-3 py-1.5 rounded-xl bg-white border border-[#D5D8B3] text-xs font-bold text-[#3E4F47] hover:bg-[#EFF1DC]",
-                          }, `Play Farmer Voice Note${req.duration_sec ? ` (${req.duration_sec}s)` : ""}`)
-                    ),
-                    req.status === "PENDING" && h("div", { className: "flex flex-wrap items-center gap-2 pt-1" },
-                      h("button", {
-                        type: "button",
-                        disabled: busy,
-                        onClick: () => handleResolveAppeal(req.id, "approve"),
-                        className: "px-3.5 py-1.5 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white font-extrabold",
-                      }, "Approve & Unlock Account"),
-                      h("button", {
-                        type: "button",
-                        disabled: busy,
-                        onClick: () => handleResolveAppeal(req.id, "dismiss"),
-                        className: "px-3 py-1.5 rounded-xl bg-[#FAF0ED] text-[#96473A] font-bold",
-                      }, "Dismiss")
-                    ),
-                    h("div", { className: "text-[10px] text-[#646E62]" }, `Submitted: ${fmtTime(req.created_at)}`)
-                  )
-                )
           ),
 
           tab === "notifications" && h("div", { className: "space-y-4" },
@@ -906,65 +790,7 @@
                   h("div", { className: "text-[10px] text-[#646E62]" }, fmtTime(lg.created_at))
                 )
               )
-            ),
-            h("datalist", { id: "lock-reason-presets" },
-              h("option", { value: "Suspicious activity detected" }),
-              h("option", { value: "Suspected credential sharing" }),
-              h("option", { value: "Document verification required" }),
-              h("option", { value: "Repeated invalid login attempts" }),
-              h("option", { value: "Temporary account hold" })
             )
-          ),
-
-          tab === "appeals" && h("div", { className: "bg-white rounded-2xl border border-[#D5D8B3] p-4 space-y-3" },
-            unblockRequests.length === 0
-              ? h("div", { className: "p-8 text-center text-xs text-[#646E62]" }, "No farmer voice unblock requests yet.")
-              : unblockRequests.map((req) =>
-                  h("div", { key: req.id, className: "p-4 rounded-2xl bg-[#FAFBEE] border border-[#DCE2D5] space-y-2.5 text-xs" },
-                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
-                      h("div", null,
-                        h("span", { className: "font-extrabold text-[#252525]" }, req.farmer_name),
-                        h("span", { className: "mx-1.5 text-[#646E62]" }, "·"),
-                        h("span", { className: "font-mono text-[#3E4F47]" }, req.phone ? `+91 ${req.phone}` : req.farmer_id.slice(0, 8)),
-                        h("span", { className: "ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EFF1DC] text-[#3E4F47] uppercase" }, req.language || "en")
-                      ),
-                      h("span", {
-                        className: `px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                          req.status === "APPROVED"
-                            ? "bg-[#EBF2E4] text-[#425C31]"
-                            : req.status === "DISMISSED"
-                            ? "bg-[#F3F5F0] text-[#646E62]"
-                            : "bg-[#FDF4E7] text-[#9A6121]"
-                        }`,
-                      }, req.status)
-                    ),
-                    req.note && h("div", { className: "text-[#3E4F47] bg-white px-3 py-2 rounded-xl border border-[#DCE2D5]" }, req.note),
-                    req.has_audio && (
-                      appealAudioUrls[req.id]
-                        ? h("audio", { controls: true, src: appealAudioUrls[req.id], className: "w-full h-9" })
-                        : h("button", {
-                            type: "button",
-                            onClick: () => handleLoadAppealAudio(req.id),
-                            className: "px-3 py-1.5 rounded-xl bg-white border border-[#D5D8B3] text-xs font-bold text-[#3E4F47] hover:bg-[#EFF1DC]",
-                          }, `Play Farmer Voice Note${req.duration_sec ? ` (${req.duration_sec}s)` : ""}`)
-                    ),
-                    req.status === "PENDING" && h("div", { className: "flex flex-wrap items-center gap-2 pt-1" },
-                      h("button", {
-                        type: "button",
-                        disabled: busy,
-                        onClick: () => handleResolveAppeal(req.id, "approve"),
-                        className: "px-3.5 py-1.5 rounded-xl bg-[#5E7F47] hover:bg-[#486635] text-white font-extrabold",
-                      }, "Approve & Unlock Account"),
-                      h("button", {
-                        type: "button",
-                        disabled: busy,
-                        onClick: () => handleResolveAppeal(req.id, "dismiss"),
-                        className: "px-3 py-1.5 rounded-xl bg-[#FAF0ED] text-[#96473A] font-bold",
-                      }, "Dismiss")
-                    ),
-                    h("div", { className: "text-[10px] text-[#646E62]" }, `Submitted: ${fmtTime(req.created_at)}`)
-                  )
-                )
           ),
 
           tab === "audit" && h("div", { className: "bg-white rounded-2xl border border-[#D5D8B3] p-4 space-y-2" },
