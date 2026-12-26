@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Boolean, Text, DateTime
+from sqlalchemy import Column, String, Boolean, Text, DateTime, Integer
 from app.database import Base
 
 
@@ -35,7 +35,9 @@ class NotificationChannelConfig(Base):
     auto_reply_enabled = Column(Boolean, default=True)
     notify_on_diagnosis = Column(Boolean, default=True)
     notify_on_weather_alert = Column(Boolean, default=True)
-    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    channel_preferences_json = Column(Text, nullable=True)
+    version = Column(Integer, nullable=False, default=1)
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
 class NotificationLog(Base):

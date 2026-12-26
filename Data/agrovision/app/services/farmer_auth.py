@@ -170,7 +170,9 @@ def raise_if_admin_locked(farmer: Optional[Farmer]) -> None:
 
 
 async def load_verified_farmer(db: AsyncSession, farmer_id: str) -> Farmer:
-    farmer = (await db.execute(select(Farmer).where(Farmer.id == farmer_id))).scalar_one_or_none()
+    farmer = (
+        await db.execute(select(Farmer).where(Farmer.id == farmer_id, Farmer.deleted_at.is_(None)))
+    ).scalar_one_or_none()
     if not farmer:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authenticated farmer account not found.")
     raise_if_admin_locked(farmer)
@@ -194,8 +196,17 @@ def assert_same_farmer(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
 
 
-async def get_owned_farm(db: AsyncSession, farm_id: str, current_farmer: Farmer) -> Farm:
-    res = await db.execute(select(Farm).where(Farm.id == farm_id))
+async def get_owned_farm(
+    db: AsyncSession,
+    farm_id: str,
+    current_farmer: Farmer,
+    *,
+    include_deleted: bool = False,
+) -> Farm:
+    query = select(Farm).where(Farm.id == farm_id)
+    if not include_deleted:
+        query = query.where(Farm.deleted_at.is_(None))
+    res = await db.execute(query)
     farm = res.scalar_one_or_none()
     if not farm:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm parcel not found.")
@@ -213,8 +224,11 @@ async def get_owned_report(
     current_farmer: Farmer,
     *,
     load_relations: bool = False,
+    include_deleted: bool = False,
 ) -> DiseaseReport:
     query = select(DiseaseReport).where(DiseaseReport.id == report_id)
+    if not include_deleted:
+        query = query.where(DiseaseReport.deleted_at.is_(None))
     if load_relations:
         query = query.options(
             selectinload(DiseaseReport.images),

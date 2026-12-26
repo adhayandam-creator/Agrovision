@@ -11,6 +11,7 @@ from app.routers.geospatial import router as geospatial_router
 from app.routers.analytics import router as analytics_router
 from app.routers.notifications import router as notifications_router
 from app.routers.admin import router as admin_router
+from app.routers.search import router as search_router
 
 __all__ = [
     "predict_router",
@@ -26,5 +27,6 @@ __all__ = [
     "analytics_router",
     "notifications_router",
     "admin_router",
+    "search_router",
 ]
 

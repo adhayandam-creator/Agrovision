@@ -46,6 +46,24 @@ PREDICTIONS_DIR.mkdir(parents=True, exist_ok=True)
 DAILY_PREDICTIONS_PATH = PREDICTIONS_DIR / "daily_predictions.json"
 LIVE_MARKET_PATH = PREDICTIONS_DIR / "live_market_prices.json"
 
+# Separate Encrypted Backups, PITR Snapshots & Account Deletion Tombstones (outside DB dir)
+BACKUP_DIR = Path(os.getenv("AGROVISION_BACKUP_DIR", str(DATA_ROOT / "agrovision_backups")))
+BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+TOMBSTONE_DIR = Path(os.getenv("AGROVISION_TOMBSTONE_DIR", str(DATA_ROOT / "agrovision_tombstones")))
+TOMBSTONE_DIR.mkdir(parents=True, exist_ok=True)
+
+# Configurable Data Management & Retention Defaults (overridable via env)
+BACKUP_RETENTION_DAYS = int(os.getenv("AGROVISION_BACKUP_RETENTION_DAYS", "30"))
+SOFT_DELETE_RECOVERY_DAYS = int(os.getenv("AGROVISION_SOFT_DELETE_DAYS", "30"))
+REPORT_RETENTION_DAYS = int(os.getenv("AGROVISION_REPORT_RETENTION_DAYS", "365"))
+NOTIFICATION_LOG_RETENTION_DAYS = int(os.getenv("AGROVISION_NOTIF_RETENTION_DAYS", "90"))
+APPEAL_RETENTION_DAYS = int(os.getenv("AGROVISION_APPEAL_RETENTION_DAYS", "90"))
+OTP_CHALLENGE_RETENTION_DAYS = int(os.getenv("AGROVISION_OTP_RETENTION_DAYS", "7"))
+AUDIT_LOG_RETENTION_DAYS = int(os.getenv("AGROVISION_AUDIT_RETENTION_DAYS", "365"))
+DEFAULT_PAGE_SIZE = int(os.getenv("AGROVISION_DEFAULT_PAGE_SIZE", "25"))
+MAX_PAGE_SIZE = int(os.getenv("AGROVISION_MAX_PAGE_SIZE", "100"))
+PITR_INTERVAL_MINUTES = int(os.getenv("AGROVISION_PITR_INTERVAL_MINUTES", "60"))
+
 # Database (defaults to local SQLite; set DATABASE_URL to Neon/Supabase Postgres for persistent cloud hosting)
 DB_PATH = AGROVISION_DIR / "agrovision.db"
 _RAW_DB_URL = os.getenv("DATABASE_URL", "").strip()

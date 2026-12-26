@@ -67,13 +67,21 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.agrovision.agro.R
 import com.agrovision.agro.core.theme.AgroThemeTokens
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.material3.FilterChip
+import com.agrovision.agro.core.session.LayoutDensity
+import com.agrovision.agro.core.session.ThemeMode
 import com.agrovision.agro.ui.components.AgroCard
 import com.agrovision.agro.ui.components.AgroErrorBanner
 import com.agrovision.agro.ui.components.AgroHeroCard
+import com.agrovision.agro.ui.components.AgroNotificationMatrixSection
 import com.agrovision.agro.ui.components.AgroProvenanceTag
+import com.agrovision.agro.ui.components.AgroTimeFormatter
 import com.agrovision.agro.ui.components.LanguageSwitcherChips
 import com.agrovision.agro.ui.components.SectionHeader
 import com.agrovision.agro.ui.components.rememberGpsFetcher
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 
 @Composable
 fun ProfileScreen(
@@ -139,16 +147,102 @@ fun ProfileScreen(
 
         item {
             AgroCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(R.string.lang_label),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.textPrimary,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.lang_label),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary,
+                    )
+                    TextButton(onClick = viewModel::replayFeatureTour) {
+                        Text("Replay Tour")
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 LanguageSwitcherChips(
                     selectedCode = state.session.preferredLanguage,
                     onSelectLanguage = viewModel::selectLanguage,
                 )
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = "Color Theme",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemeMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = state.session.themeMode == mode,
+                            onClick = { viewModel.selectThemeMode(mode) },
+                            label = { Text(mode.label) },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Layout Density",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LayoutDensity.entries.forEach { density ->
+                        FilterChip(
+                            selected = state.session.layoutDensity == density,
+                            onClick = { viewModel.selectLayoutDensity(density) },
+                            label = { Text(density.label) },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                AgroNotificationMatrixSection(
+                    matrix = state.notificationMatrix,
+                    isSaving = state.isSavingNotifs,
+                    onToggle = viewModel::updateNotificationChannel,
+                )
+            }
+        }
+
+        if (state.deletedFarms.isNotEmpty()) {
+            item {
+                AgroCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Recently Removed Parcels (30-Day Recovery)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    state.deletedFarms.forEach { df ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(df.farmName, style = MaterialTheme.typography.bodyMedium)
+                                val ts = AgroTimeFormatter.formatUtcToLocal(df.deletedAt)
+                                Text(
+                                    text = "${df.currentCrop} • Removed $ts",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textMuted,
+                                )
+                            }
+                            OutlinedButton(
+                                enabled = !state.isSavingParcel,
+                                onClick = { viewModel.restoreFarm(df.id) },
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            ) {
+                                Text("Restore")
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -206,7 +300,7 @@ fun ProfileScreen(
             },
             onConfirm = { name, crop, stage, st, dist, ac, lat, lon ->
                 if (targetFarm != null) {
-                    viewModel.updateFarm(targetFarm.id, name, crop, stage, st, dist, ac, lat, lon)
+                    viewModel.updateFarm(targetFarm.id, name, crop, stage, st, dist, ac, lat, lon, version = targetFarm.version)
                 } else {
                     viewModel.addFarm(name, crop, stage, st, dist, ac, lat, lon)
                 }
@@ -541,6 +635,12 @@ private fun ParcelEditorDialog(
     var acreage by remember(initialFarm?.id) { mutableStateOf((initialFarm?.acreage ?: 2.5).toString()) }
     var lat by remember(initialFarm?.id) { mutableStateOf(initialFarm?.latitude) }
     var lon by remember(initialFarm?.id) { mutableStateOf(initialFarm?.longitude) }
+    var nameError by remember { mutableStateOf<String?>(null) }
+    var districtError by remember { mutableStateOf<String?>(null) }
+    var acreageError by remember { mutableStateOf<String?>(null) }
+    val nameFocus = remember { FocusRequester() }
+    val districtFocus = remember { FocusRequester() }
+    val acreageFocus = remember { FocusRequester() }
 
     val fetchGps = rememberGpsFetcher(
         onLocation = { la, lo ->
@@ -555,13 +655,34 @@ private fun ParcelEditorDialog(
         title = { Text(if (isEdit) "Edit Farm Parcel" else stringResource(R.string.profile_add_farm)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Farm Name") })
-                OutlinedTextField(value = crop, onValueChange = { crop = it }, label = { Text("Crop") })
-                OutlinedTextField(value = stage, onValueChange = { stage = it }, label = { Text("Stage") })
-                OutlinedTextField(value = stateName, onValueChange = { stateName = it }, label = { Text("State") })
-                OutlinedTextField(value = district, onValueChange = { district = it }, label = { Text("District") })
-                OutlinedTextField(value = acreage, onValueChange = { acreage = it }, label = { Text("Acreage") })
-                OutlinedButton(onClick = fetchGps, modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it; nameError = null },
+                    isError = nameError != null,
+                    supportingText = nameError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                    label = { Text("Farm Name") },
+                    modifier = Modifier.fillMaxWidth().focusRequester(nameFocus),
+                )
+                OutlinedTextField(value = crop, onValueChange = { crop = it }, label = { Text("Crop") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = stage, onValueChange = { stage = it }, label = { Text("Stage") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = stateName, onValueChange = { stateName = it }, label = { Text("State") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = district,
+                    onValueChange = { district = it; districtError = null },
+                    isError = districtError != null,
+                    supportingText = districtError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                    label = { Text("District") },
+                    modifier = Modifier.fillMaxWidth().focusRequester(districtFocus),
+                )
+                OutlinedTextField(
+                    value = acreage,
+                    onValueChange = { acreage = it; acreageError = null },
+                    isError = acreageError != null,
+                    supportingText = acreageError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                    label = { Text("Acreage") },
+                    modifier = Modifier.fillMaxWidth().focusRequester(acreageFocus),
+                )
+                OutlinedButton(onClick = fetchGps, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)) {
                     Icon(Icons.Outlined.MyLocation, contentDescription = null)
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(if (lat != null) "${"%.4f".format(lat)}, ${"%.4f".format(lon)}" else "Attach GPS")
@@ -572,7 +693,16 @@ private fun ParcelEditorDialog(
             Button(
                 enabled = !isSaving,
                 onClick = {
-                    onConfirm(name, crop, stage, stateName, district, acreage.toDoubleOrNull() ?: 2.0, lat, lon)
+                    val parsedAc = acreage.toDoubleOrNull()
+                    nameError = if (name.trim().isEmpty()) "Farm name is required." else null
+                    districtError = if (district.trim().isEmpty()) "District is required." else null
+                    acreageError = if (parsedAc == null || parsedAc <= 0.0 || parsedAc > 100000.0) "Enter acres > 0." else null
+                    when {
+                        nameError != null -> nameFocus.requestFocus()
+                        districtError != null -> districtFocus.requestFocus()
+                        acreageError != null -> acreageFocus.requestFocus()
+                        else -> onConfirm(name.trim(), crop.trim(), stage.trim(), stateName.trim(), district.trim(), parsedAc!!, lat, lon)
+                    }
                 },
             ) {
                 Text(stringResource(R.string.common_save))

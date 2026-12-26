@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Float, DateTime, ForeignKey, Boolean, Integer
+from sqlalchemy import Column, String, Float, DateTime, ForeignKey, Boolean, Integer, Text
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -25,7 +25,12 @@ class Farmer(Base):
     admin_lock_reason_i18n = Column(String, nullable=True)
     preferred_language = Column(String(20), default="en")
     onboarded = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    role = Column(String(32), nullable=False, default="farmer")
+    preferences_json = Column(Text, nullable=True)
+    version = Column(Integer, nullable=False, default=1)
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     farms = relationship("Farm", back_populates="farmer", cascade="all, delete-orphan")
     reports = relationship("DiseaseReport", back_populates="farmer")
@@ -59,7 +64,10 @@ class Farm(Base):
     crop_stage = Column(String(50), default="Vegetative")
     soil_type = Column(String(50), default="Alluvial")
     sowing_date = Column(String(32), nullable=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    version = Column(Integer, nullable=False, default=1)
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
 
     farmer = relationship("Farmer", back_populates="farms")
     reports = relationship("DiseaseReport", back_populates="farm")
@@ -104,5 +112,22 @@ class FarmerUnblockRequest(Base):
     duration_sec = Column(Integer, nullable=True)
     status = Column(String(24), default="PENDING", index=True)
     admin_note = Column(String(256), nullable=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
-    reviewed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class DataAuditLog(Base):
+    """Append-only, admin-only, secret-free entity mutation audit log."""
+    __tablename__ = "data_audit_logs"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    actor_id = Column(String(128), nullable=False, index=True)
+    actor_role = Column(String(32), nullable=False, default="farmer")
+    actor_label = Column(String(128), nullable=False)
+    entity_type = Column(String(64), nullable=False, index=True)
+    entity_id = Column(String(128), nullable=False, index=True)
+    action = Column(String(32), nullable=False, index=True)
+    old_values_json = Column(Text, nullable=True)
+    new_values_json = Column(Text, nullable=True)
+    ip_address = Column(String(64), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)

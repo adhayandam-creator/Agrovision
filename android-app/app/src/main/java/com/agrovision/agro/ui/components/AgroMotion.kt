@@ -31,12 +31,31 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
+
+/**
+ * Honors OS-level "Remove animations" / Animator duration scale = 0 accessibility setting.
+ */
+@Composable
+fun rememberReducedMotion(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) <= 0f
+        }.getOrDefault(false)
+    }
+}
 
 /**
  * Staggered entrance animation (slide + fade + subtle scale), equivalent to React Bits BlurFade / Reveal.
@@ -48,8 +67,13 @@ fun AgroReveal(
     delayStepMs: Int = 45,
     content: @Composable () -> Unit,
 ) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    val reduceMotion = rememberReducedMotion()
+    var visible by remember(reduceMotion) { mutableStateOf(reduceMotion) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            visible = true
+            return@LaunchedEffect
+        }
         val cappedDelay = (index.coerceIn(0, 8) * delayStepMs).toLong()
         if (cappedDelay > 0L) delay(cappedDelay.milliseconds)
         visible = true
@@ -240,6 +264,7 @@ fun Modifier.agroSpotlightGlow(
 fun Modifier.agroHeroSheen(
     sheenColor: Color = Color(0xFFFEFAE0),
 ): Modifier = composed {
+    if (rememberReducedMotion()) return@composed this
     val transition = rememberInfiniteTransition(label = "hero_sheen")
     val phase by transition.animateFloat(
         initialValue = -0.6f,

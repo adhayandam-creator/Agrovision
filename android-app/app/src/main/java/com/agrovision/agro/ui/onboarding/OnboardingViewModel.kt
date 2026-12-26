@@ -12,11 +12,18 @@ import com.agrovision.agro.data.model.OnboardingRequest
 import com.agrovision.agro.data.repository.AuthFarmRepository
 import com.agrovision.agro.data.repository.GeospatialAnalyticsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -42,6 +49,8 @@ data class OnboardingUiState(
     val crops: List<CropSummaryOut> = emptyList(),
     val isSearchingGeocode: Boolean = false,
     val isLoading: Boolean = false,
+    val draftStatus: String = "",
+    val draftError: Boolean = false,
     val errorMessage: String? = null,
     val completed: Boolean = false,
 )
@@ -55,19 +64,31 @@ class OnboardingViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(OnboardingUiState())
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
+    private var autosaveJob: Job? = null
 
     init {
         viewModelScope.launch {
             val session = sessionManager.getCurrentSession()
+            val draft: JsonObject? = runCatching {
+                session.onboardingDraftJson?.let { Json.parseToJsonElement(it).jsonObject }
+            }.getOrNull()
+            fun draftField(key: String): String? =
+                draft?.get(key)?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+
             _uiState.update {
                 it.copy(
                     farmerId = session.farmerId.orEmpty(),
-                    name = session.farmerName.ifBlank { "" },
+                    name = draftField("name") ?: session.farmerName.ifBlank { "" },
                     phone = session.phone.filter { ch -> ch.isDigit() }.takeLast(10),
                     preferredLanguage = session.preferredLanguage,
-                    farmName = session.farmName ?: it.farmName,
-                    state = session.state ?: it.state,
-                    district = session.district ?: it.district,
+                    farmName = draftField("farmName") ?: (session.farmName ?: it.farmName),
+                    state = draftField("state") ?: (session.state ?: it.state),
+                    district = draftField("district") ?: (session.district ?: it.district),
+                    acreage = draftField("acreage") ?: it.acreage,
+                    currentCrop = draftField("currentCrop") ?: it.currentCrop,
+                    cropStage = draftField("cropStage") ?: it.cropStage,
+                    soilType = draftField("soilType") ?: it.soilType,
+                    sowingDate = draftField("sowingDate") ?: it.sowingDate,
                 )
             }
             val cropsRes = geospatialAnalyticsRepository.listCrops()
@@ -86,7 +107,41 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
-    fun updateName(v: String) = _uiState.update { it.copy(name = v, errorMessage = null) }
+    fun scheduleDraftSave() {
+        autosaveJob?.cancel()
+        _uiState.update { it.copy(draftStatus = "Saving draft…", draftError = false) }
+        autosaveJob = viewModelScope.launch {
+            delay(650)
+            persistDraftNow()
+        }
+    }
+
+    fun persistDraftNow() {
+        viewModelScope.launch {
+            val s = _uiState.value
+            val ok = runCatching {
+                sessionManager.saveOnboardingDraft(
+                    mapOf(
+                        "name" to s.name,
+                        "farmName" to s.farmName,
+                        "state" to s.state,
+                        "district" to s.district,
+                        "acreage" to s.acreage,
+                        "currentCrop" to s.currentCrop,
+                        "cropStage" to s.cropStage,
+                        "soilType" to s.soilType,
+                        "sowingDate" to s.sowingDate,
+                    )
+                )
+            }.isSuccess
+            _uiState.update {
+                if (ok) it.copy(draftStatus = "Draft saved locally", draftError = false)
+                else it.copy(draftStatus = "Autosave failed", draftError = true)
+            }
+        }
+    }
+
+    fun updateName(v: String) { _uiState.update { it.copy(name = v, errorMessage = null) }; scheduleDraftSave() }
     fun updatePhone(v: String) {
         val digits = v.filter { it.isDigit() }.take(10)
         _uiState.update { it.copy(phone = digits, errorMessage = null) }
@@ -203,7 +258,11 @@ class OnboardingViewModel @Inject constructor(
                 )
             )
             when (result) {
-                is ApiResult.Success -> _uiState.update { it.copy(isLoading = false, completed = true) }
+                is ApiResult.Success -> {
+                    autosaveJob?.cancel()
+                    sessionManager.clearOnboardingDraft()
+                    _uiState.update { it.copy(isLoading = false, completed = true, draftStatus = "") }
+                }
                 is ApiResult.Error -> _uiState.update { it.copy(isLoading = false, errorMessage = result.message) }
             }
         }

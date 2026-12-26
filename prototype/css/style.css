@@ -1180,5 +1180,237 @@ code, pre, .font-mono {
     background-image: none !important;
     -webkit-text-fill-color: currentColor !important;
   }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ==========================================================================
+   AGROVISION Cross-Cutting UX System (Themes, WCAG 2.2 AA, 320px Responsive)
+   ========================================================================== */
+:root {
+  --agro-bg: #F5F6E0;
+  --agro-surface: #FFFFFF;
+  --agro-surface-soft: #FAFBEE;
+  --agro-surface-subtle: #EFF1DC;
+  --agro-border: #D5D8B3;
+  --agro-border-soft: #DCE2D5;
+  --agro-ink: #252525;
+  --agro-ink-secondary: #3E4F47;
+  --agro-ink-muted: #556154;
+  --agro-accent: #4D6B39;
+  --agro-accent-hover: #3D562C;
+}
+
+.agro-boot-splash {
+  background-color: var(--agro-bg);
+  color: var(--agro-ink);
+}
+
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+  background-color: var(--agro-bg);
+  color: var(--agro-ink);
+}
+
+/* Accessible Skip Link */
+.agro-skip-link {
+  position: fixed;
+  top: -96px;
+  left: 12px;
+  z-index: 9999;
+  padding: 10px 16px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  background: #14281F;
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 0.875rem;
+  border-radius: 0.75rem;
+  border: 2px solid #9CC27B;
+  text-decoration: none;
+  transition: top 120ms ease;
+}
+.agro-skip-link:focus {
+  top: 12px;
+}
+
+/* WCAG 2.2 AA Visible Keyboard Focus */
+:focus-visible {
+  outline: 2.5px solid #4D6B39;
+  outline-offset: 2px;
+}
+html[data-theme="dark"] :focus-visible {
+  outline-color: #9CC27B;
+}
+
+/* 44px Minimum Interactive Target Enforcement (Mobile/Touch + Accessibility) */
+.agro-touch-target,
+header button,
+header a[role="button"],
+nav button,
+main button:not(.agro-inline-micro),
+[role="tab"],
+[role="option"],
+[role="menuitem"] {
+  min-height: 44px;
+}
+
+/* Light Mode WCAG 2.2 AA Contrast Hardening (>= 4.5:1 on cream/white surfaces) */
+html:not([data-theme="dark"]) .text-\[\#5E7F47\],
+html:not([data-theme="dark"]) .text-\[\#6E9356\] {
+  color: #436031 !important;
+}
+html:not([data-theme="dark"]) .bg-\[\#5E7F47\] {
+  background-color: #4A6936 !important;
+}
+html:not([data-theme="dark"]) .text-\[\#646E62\] {
+  color: #4C564A !important;
+}
+html:not([data-theme="dark"]) .text-\[\#B3712C\],
+html:not([data-theme="dark"]) .text-\[\#B98456\],
+html:not([data-theme="dark"]) .text-\[\#C98842\] {
+  color: #8A5218 !important;
+}
+html:not([data-theme="dark"]) .bg-\[\#C98842\] {
+  background-color: #965D1C !important;
+}
+
+/* Dark Theme Surface & Contrast System (WCAG 2.2 AA >= 4.5:1) */
+html[data-theme="dark"] {
+  --agro-bg: #0F1410;
+  --agro-surface: #18201B;
+  --agro-surface-soft: #1E2821;
+  --agro-surface-subtle: #243027;
+  --agro-border: #334337;
+  --agro-border-soft: #2C3A2F;
+  --agro-ink: #EDF2E8;
+  --agro-ink-secondary: #C5D1C5;
+  --agro-ink-muted: #A2B3A4;
+  --agro-accent: #8BB66B;
+  --agro-accent-hover: #9EC77F;
+}
+
+html[data-theme="dark"] body {
+  background-color: #0F1410 !important;
+  color: #EDF2E8 !important;
+}
+
+html[data-theme="dark"] header,
+html[data-theme="dark"] nav[aria-label="Mobile navigation"],
+html[data-theme="dark"] .bg-white,
+html[data-theme="dark"] .bg-white\/95,
+html[data-theme="dark"] .bg-white\/90,
+html[data-theme="dark"] .bg-\[\#FFFDF4\],
+html[data-theme="dark"] .bg-\[\#FFFDF4\]\/95,
+html[data-theme="dark"] .bg-\[\#FCFDFA\],
+html[data-theme="dark"] .bg-\[\#FFFFFF\] {
+  background-color: #18201B !important;
+}
+
+html[data-theme="dark"] .bg-\[\#F5F6E0\],
+html[data-theme="dark"] .bg-\[\#F5F6E0\]\/95 {
+  background-color: #0F1410 !important;
+}
+
+html[data-theme="dark"] .bg-\[\#FAFBEE\],
+html[data-theme="dark"] .bg-\[\#FAFBF2\],
+html[data-theme="dark"] .bg-\[\#F7F8EC\],
+html[data-theme="dark"] .bg-\[\#F3F5F0\],
+html[data-theme="dark"] .bg-\[\#F3F5F0\]\/40,
+html[data-theme="dark"] .bg-\[\#F8FAF6\],
+html[data-theme="dark"] .bg-\[\#F9FAF0\],
+html[data-theme="dark"] .bg-\[\#FAF0ED\]\/40 {
+  background-color: #1E2821 !important;
+}
+
+html[data-theme="dark"] .bg-\[\#EFF1DC\],
+html[data-theme="dark"] .bg-\[\#EBF2E4\],
+html[data-theme="dark"] .bg-\[\#EBF0D9\],
+html[data-theme="dark"] .bg-\[\#E9EFEA\],
+html[data-theme="dark"] .bg-\[\#F4F7EF\] {
+  background-color: #243027 !important;
+}
+
+html[data-theme="dark"] .text-\[\#252525\],
+html[data-theme="dark"] .text-\[\#1E241C\],
+html[data-theme="dark"] .text-gray-900,
+html[data-theme="dark"] .text-slate-900 {
+  color: #EDF2E8 !important;
+}
+
+html[data-theme="dark"] .text-\[\#3E4F47\],
+html[data-theme="dark"] .text-\[\#425C31\],
+html[data-theme="dark"] .text-gray-700,
+html[data-theme="dark"] .text-slate-700 {
+  color: #C7D8C5 !important;
+}
+
+html[data-theme="dark"] .text-\[\#646E62\],
+html[data-theme="dark"] .text-\[\#5E675C\],
+html[data-theme="dark"] .text-\[\#5E7F47\],
+html[data-theme="dark"] .text-gray-600,
+html[data-theme="dark"] .text-gray-500 {
+  color: #A9C29F !important;
+}
+
+html[data-theme="dark"] .text-\[\#96473A\],
+html[data-theme="dark"] .text-\[\#B43C2E\] {
+  color: #F2A399 !important;
+}
+
+html[data-theme="dark"] .border-\[\#D5D8B3\],
+html[data-theme="dark"] .border-\[\#DCE2D5\],
+html[data-theme="dark"] .border-\[\#E2E4CA\],
+html[data-theme="dark"] .border-\[\#B8CFA6\],
+html[data-theme="dark"] .border-\[\#B8CFA6\]\/80,
+html[data-theme="dark"] .border-\[\#C6CEBA\],
+html[data-theme="dark"] .border-\[\#E8C4BE\] {
+  border-color: #334337 !important;
+}
+
+html[data-theme="dark"] .th-card {
+  background-color: #18201B !important;
+  border-color: #334337 !important;
+  color: #EDF2E8 !important;
+}
+
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background-color: #131A15 !important;
+  color: #EDF2E8 !important;
+  border-color: #3B4E40 !important;
+}
+
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: #8EA190 !important;
+}
+
+html[data-theme="dark"] .rb-nav-pill {
+  background: #243027;
+  border-color: #384B3C;
+}
+
+/* Compact Layout Preference */
+html[data-layout="compact"] main .rounded-2xl {
+  padding: 0.875rem;
+}
+
+/* Narrow Mobile (320px+) Safe Wrapping */
+@media (max-width: 420px) {
+  main {
+    padding-left: 0.625rem !important;
+    padding-right: 0.625rem !important;
+  }
+  .agro-card-responsive {
+    padding: 0.875rem !important;
+  }
 }
 

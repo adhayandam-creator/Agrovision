@@ -1,5 +1,6 @@
 package com.agrovision.agro.ui.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -36,7 +37,9 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -80,6 +83,7 @@ import com.agrovision.agro.core.theme.AgroThemeTokens
 import com.agrovision.agro.data.model.CropSummaryOut
 import com.agrovision.agro.data.model.GeocodeItem
 import com.agrovision.agro.ui.components.AgroCard
+import com.agrovision.agro.ui.components.AgroDraftStatusRow
 import com.agrovision.agro.ui.components.AgroErrorBanner
 import com.agrovision.agro.ui.components.AgroHeroCard
 import com.agrovision.agro.ui.components.AgroReveal
@@ -126,6 +130,7 @@ fun OnboardingScreen(
         onNextStep = viewModel::nextStep,
         onPreviousStep = viewModel::previousStep,
         onSaveOnboarding = viewModel::saveOnboarding,
+        onRetryDraft = viewModel::persistDraftNow,
     )
 }
 
@@ -152,10 +157,27 @@ fun OnboardingScreenContent(
     onNextStep: () -> Unit,
     onPreviousStep: () -> Unit,
     onSaveOnboarding: () -> Unit,
+    onRetryDraft: () -> Unit = {},
 ) {
     val colors = AgroThemeTokens.colors
     var cropMenuExpanded by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showLeaveWarning by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = !state.completed && !state.isLoading) {
+        if (state.currentStep > 1) onPreviousStep() else showLeaveWarning = true
+    }
+
+    if (showLeaveWarning) {
+        AlertDialog(
+            onDismissRequest = { showLeaveWarning = false },
+            title = { Text("Unsaved Onboarding Draft") },
+            text = { Text("Your farm setup draft is saved locally. Stay to finish tailoring AGROVISION?") },
+            confirmButton = {
+                Button(onClick = { showLeaveWarning = false }) { Text("Continue Setup") }
+            },
+        )
+    }
 
     val stages = listOf("Seedling", "Vegetative", "Flowering", "Grain Filling", "Maturity")
     val soils = listOf("Alluvial Loam", "Black Cotton", "Red Laterite", "Sandy Loam", "Clay Loam")
@@ -217,6 +239,14 @@ fun OnboardingScreenContent(
                         color = AgroSage,
                         trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.25f),
                     )
+                    if (state.draftStatus.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        AgroDraftStatusRow(
+                            statusLabel = state.draftStatus,
+                            isError = state.draftError,
+                            onRetry = onRetryDraft,
+                        )
+                    }
                 }
             }
 

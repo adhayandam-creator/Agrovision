@@ -19,6 +19,9 @@ import com.agrovision.agro.data.model.FarmCreateRequest
 import com.agrovision.agro.data.model.FarmDeleteResponse
 import com.agrovision.agro.data.model.FarmOut
 import com.agrovision.agro.data.model.FarmUpdateRequest
+import com.agrovision.agro.data.model.FarmerPreferencesDto
+import com.agrovision.agro.data.model.FarmerPreferencesUpdateRequest
+import com.agrovision.agro.data.model.GlobalSearchResponse
 import com.agrovision.agro.data.model.GoogleAuthRequest
 import com.agrovision.agro.data.model.LoginRequest
 import com.agrovision.agro.data.model.OnboardingRequest
@@ -217,6 +220,61 @@ class AuthFarmRepository(
     suspend fun deleteFarm(farmId: String): ApiResult<FarmDeleteResponse> =
         safeApiCall { api.deleteFarm(farmId) }
 
+    suspend fun listDeletedFarms(): ApiResult<List<FarmOut>> =
+        safeApiCall { api.listDeletedFarms() }
+
+    suspend fun restoreFarm(farmId: String): ApiResult<FarmOut> =
+        safeApiCall { api.restoreFarm(farmId) }
+
+    suspend fun fetchPreferences(): ApiResult<FarmerPreferencesDto> {
+        val result = safeApiCall { api.getPreferences() }
+        if (result is ApiResult.Success) {
+            val p = result.data
+            sessionManager.syncPreferences(
+                theme = p.theme,
+                language = p.language,
+                layout = p.layout,
+                tutorialCompleted = p.tutorialCompleted,
+                version = p.version,
+            )
+        }
+        return result
+    }
+
+    suspend fun updatePreferences(
+        theme: String? = null,
+        language: String? = null,
+        layout: String? = null,
+        tutorialCompleted: Boolean? = null,
+        version: Int? = null,
+    ): ApiResult<FarmerPreferencesDto> {
+        val result = safeApiCall {
+            api.updatePreferences(
+                FarmerPreferencesUpdateRequest(
+                    theme = theme,
+                    language = language,
+                    layout = layout,
+                    tutorialCompleted = tutorialCompleted,
+                    version = version,
+                )
+            )
+        }
+        if (result is ApiResult.Success) {
+            val p = result.data
+            sessionManager.syncPreferences(
+                theme = p.theme,
+                language = p.language,
+                layout = p.layout,
+                tutorialCompleted = p.tutorialCompleted,
+                version = p.version,
+            )
+        }
+        return result
+    }
+
+    suspend fun globalSearch(query: String, limit: Int = 6): ApiResult<GlobalSearchResponse> =
+        safeApiCall { api.globalSearch(query.trim(), limit) }
+
     suspend fun setActiveFarm(farm: FarmOut) {
         sessionManager.updateActiveFarm(
             farmId = farm.id,
@@ -247,6 +305,11 @@ class AuthFarmRepository(
             farmName = auth.farmName,
             state = auth.state,
             district = auth.district,
+            role = auth.role,
+            themeMode = auth.preferences.theme,
+            layoutDensity = auth.preferences.layout,
+            tutorialCompleted = auth.preferences.tutorialCompleted,
+            preferencesVersion = auth.preferences.version,
         )
     }
 }

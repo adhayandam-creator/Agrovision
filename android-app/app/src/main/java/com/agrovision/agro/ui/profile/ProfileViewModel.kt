@@ -9,10 +9,15 @@ import com.agrovision.agro.core.auth.GoogleFirebaseAuthHelper
 import com.agrovision.agro.core.i18n.AppLanguage
 import com.agrovision.agro.core.i18n.LocaleManager
 import com.agrovision.agro.core.network.ApiResult
+import com.agrovision.agro.core.session.LayoutDensity
 import com.agrovision.agro.core.session.SessionManager
 import com.agrovision.agro.core.session.SessionState
+import com.agrovision.agro.core.session.ThemeMode
+import com.agrovision.agro.data.model.ChannelConfigUpdateRequest
 import com.agrovision.agro.data.model.FarmCreateRequest
 import com.agrovision.agro.data.model.FarmOut
+import com.agrovision.agro.data.model.NotificationMatrixHelper
+import com.agrovision.agro.data.repository.AssistantNotificationRepository
 import com.agrovision.agro.data.repository.AuthFarmRepository
 import com.agrovision.agro.data.repository.DiagnosisRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,6 +31,10 @@ import javax.inject.Inject
 data class ProfileUiState(
     val session: SessionState = SessionState(),
     val farms: List<FarmOut> = emptyList(),
+    val deletedFarms: List<FarmOut> = emptyList(),
+    val notificationMatrix: Map<String, Map<String, Boolean>> = NotificationMatrixHelper.normalize(null),
+    val notifConfigVersion: Int = 1,
+    val isSavingNotifs: Boolean = false,
     val healthStatus: String? = null,
     val isLoading: Boolean = true,
     val isSavingParcel: Boolean = false,
@@ -39,6 +48,7 @@ data class ProfileUiState(
 class ProfileViewModel @Inject constructor(
     private val authFarmRepository: AuthFarmRepository,
     private val diagnosisRepository: DiagnosisRepository,
+    private val assistantNotificationRepository: AssistantNotificationRepository,
     private val sessionManager: SessionManager,
 ) : ViewModel() {
 
@@ -62,6 +72,19 @@ class ProfileViewModel @Inject constructor(
                 is ApiResult.Success -> _uiState.update { it.copy(farms = farmsRes.data, isLoading = false) }
                 is ApiResult.Error -> _uiState.update { it.copy(isLoading = false, errorMessage = farmsRes.message) }
             }
+            when (val trashRes = authFarmRepository.listDeletedFarms()) {
+                is ApiResult.Success -> _uiState.update { it.copy(deletedFarms = trashRes.data) }
+                is ApiResult.Error -> Unit
+            }
+            when (val cfgRes = assistantNotificationRepository.getNotificationConfig(session.farmerId)) {
+                is ApiResult.Success -> _uiState.update {
+                    it.copy(
+                        notificationMatrix = NotificationMatrixHelper.normalize(cfgRes.data.channelPreferences),
+                        notifConfigVersion = cfgRes.data.version,
+                    )
+                }
+                is ApiResult.Error -> Unit
+            }
             pingHealth()
         }
     }
@@ -70,6 +93,85 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             sessionManager.updatePreferredLanguage(language.code)
             LocaleManager.applyLanguage(language)
+            authFarmRepository.updatePreferences(
+                language = language.code,
+                version = _uiState.value.session.preferencesVersion,
+            )
+        }
+    }
+
+    fun selectThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            sessionManager.updateThemeMode(mode)
+            authFarmRepository.updatePreferences(
+                theme = mode.wire,
+                version = _uiState.value.session.preferencesVersion,
+            )
+        }
+    }
+
+    fun selectLayoutDensity(density: LayoutDensity) {
+        viewModelScope.launch {
+            sessionManager.updateLayoutDensity(density)
+            authFarmRepository.updatePreferences(
+                layout = density.wire,
+                version = _uiState.value.session.preferencesVersion,
+            )
+        }
+    }
+
+    fun replayFeatureTour() {
+        viewModelScope.launch {
+            sessionManager.setTutorialCompleted(false)
+            authFarmRepository.updatePreferences(
+                tutorialCompleted = false,
+                version = _uiState.value.session.preferencesVersion,
+            )
+        }
+    }
+
+    fun updateNotificationChannel(typeKey: String, channelKey: String, enabled: Boolean) {
+        if (typeKey == "security_alerts") return
+        val prev = _uiState.value.notificationMatrix
+        val mut = prev.mapValues { it.value.toMutableMap() }.toMutableMap()
+        mut.getOrPut(typeKey) { mutableMapOf() }[channelKey] = enabled
+        val normalized = NotificationMatrixHelper.normalize(mut)
+        _uiState.update { it.copy(notificationMatrix = normalized, isSavingNotifs = true) }
+        viewModelScope.launch {
+            val fid = _uiState.value.session.farmerId ?: "global"
+            when (
+                val res = assistantNotificationRepository.updateNotificationConfig(
+                    ChannelConfigUpdateRequest(
+                        farmerId = fid,
+                        channelPreferences = normalized,
+                        version = _uiState.value.notifConfigVersion,
+                    )
+                )
+            ) {
+                is ApiResult.Success -> _uiState.update {
+                    it.copy(
+                        notificationMatrix = NotificationMatrixHelper.normalize(res.data.channelPreferences),
+                        notifConfigVersion = res.data.version,
+                        isSavingNotifs = false,
+                    )
+                }
+                is ApiResult.Error -> _uiState.update {
+                    it.copy(notificationMatrix = prev, isSavingNotifs = false, errorMessage = res.message)
+                }
+            }
+        }
+    }
+
+    fun restoreFarm(farmId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavingParcel = true, errorMessage = null) }
+            when (val res = authFarmRepository.restoreFarm(farmId)) {
+                is ApiResult.Success -> {
+                    _uiState.update { it.copy(isSavingParcel = false) }
+                    refresh()
+                }
+                is ApiResult.Error -> _uiState.update { it.copy(isSavingParcel = false, errorMessage = res.message) }
+            }
         }
     }
 
@@ -125,6 +227,7 @@ class ProfileViewModel @Inject constructor(
         acreage: Double,
         lat: Double?,
         lon: Double?,
+        version: Int? = null,
     ) {
         viewModelScope.launch {
             _uiState.update { it.copy(isSavingParcel = true, errorMessage = null) }
@@ -139,6 +242,7 @@ class ProfileViewModel @Inject constructor(
                     acreage = acreage,
                     currentCrop = crop.ifBlank { "Wheat" },
                     cropStage = stage.ifBlank { "Vegetative" },
+                    version = version,
                 ),
             )
             when (res) {

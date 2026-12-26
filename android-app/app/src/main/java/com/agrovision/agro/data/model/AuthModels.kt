@@ -67,6 +67,47 @@ data class OnboardingRequest(
 )
 
 @Serializable
+data class FarmerPreferencesDto(
+    val theme: String = "system",
+    val language: String = "en",
+    val layout: String = "comfortable",
+    @SerialName("tutorial_completed") val tutorialCompleted: Boolean = false,
+    val version: Int = 1,
+)
+
+@Serializable
+data class FarmerPreferencesUpdateRequest(
+    val theme: String? = null,
+    val language: String? = null,
+    val layout: String? = null,
+    @SerialName("tutorial_completed") val tutorialCompleted: Boolean? = null,
+    val version: Int? = null,
+)
+
+@Serializable
+data class SearchHit(
+    val id: String = "",
+    val title: String = "",
+    val subtitle: String = "",
+    val crop: String? = null,
+    val type: String = "",
+)
+
+@Serializable
+data class GlobalSearchGroups(
+    val parcels: List<SearchHit> = emptyList(),
+    val reports: List<SearchHit> = emptyList(),
+    val crops: List<SearchHit> = emptyList(),
+)
+
+@Serializable
+data class GlobalSearchResponse(
+    val query: String = "",
+    val groups: GlobalSearchGroups = GlobalSearchGroups(),
+    val total: Int = 0,
+)
+
+@Serializable
 data class AuthResponse(
     @SerialName("farmer_id") val farmerId: String,
     val phone: String? = null,
@@ -83,6 +124,10 @@ data class AuthResponse(
     @SerialName("farm_name") val farmName: String? = null,
     val state: String? = null,
     val district: String? = null,
+    val role: String = "farmer",
+    val version: Int = 1,
+    val preferences: FarmerPreferencesDto = FarmerPreferencesDto(),
+    @SerialName("duplicate_warnings") val duplicateWarnings: List<String> = emptyList(),
     val message: String = "",
 )
 

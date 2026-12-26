@@ -31,6 +31,7 @@ from app.routers import (
     analytics_router,
     notifications_router,
     admin_router,
+    search_router,
 )
 from app.services.vision_service import vision_ai_service
 
@@ -53,14 +54,24 @@ async def lifespan(app: FastAPI):
         logger.warning("Vision AI model could not be initialized!")
 
     from app.services.prediction_engine import daily_prediction_scheduler_loop
+    from app.services.data_management import apply_deletion_tombstones, data_protection_scheduler_loop
+    from app.database import AsyncSessionLocal
+
+    async with AsyncSessionLocal() as db:
+        await apply_deletion_tombstones(db)
+
     scheduler_task = asyncio.create_task(daily_prediction_scheduler_loop())
-    logger.info("Autonomous Daily Prediction Scheduler started.")
+    protection_task = asyncio.create_task(data_protection_scheduler_loop())
+    logger.info("Autonomous Daily Prediction & Data Protection Schedulers started.")
     try:
         yield
     finally:
         scheduler_task.cancel()
+        protection_task.cancel()
         with suppress(asyncio.CancelledError):
             await scheduler_task
+        with suppress(asyncio.CancelledError):
+            await protection_task
         logger.info("AGROVISION Platform shutting down.")
 
 app = FastAPI(
@@ -132,7 +143,7 @@ async def download_owned_upload(
             await db.execute(
                 select(ImageScan, DiseaseReport.farmer_id)
                 .join(DiseaseReport, ImageScan.report_id == DiseaseReport.id)
-                .where(ImageScan.image_path == filename)
+                .where(ImageScan.image_path == filename, DiseaseReport.deleted_at.is_(None))
                 .limit(1)
             )
         ).first()
@@ -164,6 +175,7 @@ app.include_router(geospatial_router)
 app.include_router(analytics_router)
 app.include_router(notifications_router)
 app.include_router(admin_router)
+app.include_router(search_router)
 
 @app.get("/", response_class=FileResponse)
 async def serve_index():

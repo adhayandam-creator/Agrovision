@@ -72,9 +72,13 @@ async function build() {
     if (fs.existsSync(path.dirname(staticJsPath))) {
       fs.writeFileSync(staticJsPath, output, 'utf-8');
       const srcApi = path.join(__dirname, 'js', 'api_client.js');
+      const srcCss = path.join(__dirname, 'css', 'style.css');
       if (fs.existsSync(srcApi)) fs.copyFileSync(srcApi, path.join(staticRoot, 'js', 'api_client.js'));
+      if (fs.existsSync(srcCss) && fs.existsSync(path.join(staticRoot, 'css'))) {
+        fs.copyFileSync(srcCss, path.join(staticRoot, 'css', 'style.css'));
+      }
       if (fs.existsSync(indexPath)) fs.copyFileSync(indexPath, path.join(staticRoot, 'index.html'));
-      console.log(`[SUCCESS] Synced app.js, api_client.js & index.html (v=${stamp})`);
+      console.log(`[SUCCESS] Synced app.js, api_client.js, style.css & index.html (v=${stamp})`);
     }
     process.exit(0);
   } catch (err) {

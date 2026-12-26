@@ -253,8 +253,16 @@ window.AgriAPI = {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: "Failed to update parcel" }));
-      throw new Error(err.detail || "Failed to update parcel");
+      const errBody = await res.json().catch(() => ({ detail: "Failed to update parcel" }));
+      const detail = errBody.detail;
+      if (res.status === 409 && detail && typeof detail === "object" && detail.code === "VERSION_CONFLICT") {
+        const err = new Error(detail.message || "This parcel changed on another device.");
+        err.code = "VERSION_CONFLICT";
+        err.serverVersion = detail.server_version;
+        err.serverRecord = detail.server_record;
+        throw err;
+      }
+      throw new Error((typeof detail === "string" ? detail : detail?.message) || "Failed to update parcel");
     }
     return await res.json();
   },
@@ -265,6 +273,95 @@ window.AgriAPI = {
       headers: this._authHeaders(),
     });
     if (!res.ok) throw new Error("Failed to remove parcel");
+    return await res.json();
+  },
+
+  async getFarmsPaged(params = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && String(v).trim() !== "") qs.set(k, String(v));
+    });
+    const res = await fetch(`${this.baseUrl}/api/farms/paged?${qs.toString()}`, {
+      headers: this._authHeaders(),
+    });
+    if (!res.ok) throw new Error("Failed to fetch paged parcels");
+    return await res.json();
+  },
+
+  async getDeletedFarms() {
+    const res = await fetch(`${this.baseUrl}/api/farms/trash`, { headers: this._authHeaders() });
+    if (!res.ok) return [];
+    return await res.json();
+  },
+
+  async restoreFarm(farmId) {
+    const res = await fetch(`${this.baseUrl}/api/farms/${encodeURIComponent(farmId)}/restore`, {
+      method: "POST",
+      headers: this._authHeaders(),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Restore failed" }));
+      throw new Error(typeof err.detail === "string" ? err.detail : "Restore failed");
+    }
+    return await res.json();
+  },
+
+  async deleteReport(reportId) {
+    const res = await fetch(`${this.baseUrl}/api/reports/${encodeURIComponent(reportId)}`, {
+      method: "DELETE",
+      headers: this._authHeaders(),
+    });
+    if (!res.ok) throw new Error("Failed to delete report");
+    return await res.json();
+  },
+
+  async getDeletedReports() {
+    const res = await fetch(`${this.baseUrl}/api/reports/trash`, { headers: this._authHeaders() });
+    if (!res.ok) return [];
+    return await res.json();
+  },
+
+  async restoreReport(reportId) {
+    const res = await fetch(`${this.baseUrl}/api/reports/${encodeURIComponent(reportId)}/restore`, {
+      method: "POST",
+      headers: this._authHeaders(),
+    });
+    if (!res.ok) throw new Error("Failed to restore report");
+    return await res.json();
+  },
+
+  async getPreferences() {
+    const res = await fetch(`${this.baseUrl}/api/auth/preferences`, { headers: this._authHeaders() });
+    if (!res.ok) return null;
+    return await res.json();
+  },
+
+  async savePreferences(payload) {
+    const res = await fetch(`${this.baseUrl}/api/auth/preferences`, {
+      method: "PUT",
+      headers: this._authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({ detail: "Failed to save preferences" }));
+      if (res.status === 409 && errBody.detail?.code === "VERSION_CONFLICT") {
+        const err = new Error(errBody.detail.message || "Preferences updated elsewhere.");
+        err.code = "VERSION_CONFLICT";
+        throw err;
+      }
+      throw new Error(typeof errBody.detail === "string" ? errBody.detail : "Failed to save preferences");
+    }
+    return await res.json();
+  },
+
+  async globalSearch(q, limit = 6) {
+    const res = await fetch(`${this.baseUrl}/api/search?q=${encodeURIComponent(q)}&limit=${limit}`, {
+      headers: this._authHeaders(),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Search failed" }));
+      throw new Error(err.detail || "Search failed");
+    }
     return await res.json();
   },
 
@@ -1502,3 +1599,33 @@ window.AgriAPI = {
     return null;
   }
 };
+
+if (typeof window !== "undefined") {
+  window.AgroTime = {
+    formatDateTime(iso, opts = {}) {
+      if (!iso) return "";
+      const s = String(iso).trim();
+      // Ensure UTC interpretation when naive ISO datetime comes back
+      const normalized = /[Zz]|[+-]\d{2}:\d{2}$/.test(s) ? s : (s.includes("T") ? s + "Z" : s.replace(" ", "T") + "Z");
+      const d = new Date(normalized);
+      if (isNaN(d.getTime())) return s;
+      return new Intl.DateTimeFormat(undefined, {
+        dateStyle: opts.dateStyle || "medium",
+        timeStyle: opts.timeStyle || "short",
+      }).format(d);
+    },
+    formatDateOnly(yyyyMmDd) {
+      if (!yyyyMmDd) return "";
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(yyyyMmDd).trim());
+      if (!m) return String(yyyyMmDd);
+      // Format pure calendar date without timezone shift by anchoring at UTC noon and formatting in UTC
+      const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0));
+      return new Intl.DateTimeFormat(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      }).format(dt);
+    },
+  };
+}

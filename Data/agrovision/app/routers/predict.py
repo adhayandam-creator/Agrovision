@@ -5,7 +5,7 @@ import logging
 from typing import List, Optional
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, status
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
@@ -34,6 +34,13 @@ from app.services.farmer_auth import (
     require_current_farmer,
 )
 from app.services.sms_service import sms_service
+from app.services.data_management import (
+    check_report_scan_duplicates,
+    compute_sha256_bytes,
+    publish_farmer_sync,
+    record_data_audit,
+    utc_now,
+)
 
 logger = logging.getLogger("agrovision.routers.predict")
 router = APIRouter(prefix="/api/predict", tags=["Diagnosis & Vision AI"])
@@ -42,6 +49,7 @@ ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
 @router.post("", response_model=DiagnosisReportOut)
 async def analyze_crop(
+    request: Request,
     files: List[UploadFile] = File(..., description="1 to 5 crop/leaf images"),
     crop_type: str = Form("Wheat"),
     crop_stage: str = Form("Vegetative"),
@@ -93,7 +101,8 @@ async def analyze_crop(
     # 2. Save uploaded files
     saved_file_paths = []
     image_records = []
-    
+    seen_hashes = set()
+
     for upload in files:
         ext = Path(upload.filename).suffix.lower()
         if ext not in ALLOWED_EXTENSIONS:
@@ -112,13 +121,33 @@ async def analyze_crop(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"Uploaded file '{upload.filename}' is empty or corrupt.",
                 )
+            file_sha = compute_sha256_bytes(contents)
+            if file_sha in seen_hashes:
+                continue
+            seen_hashes.add(file_sha)
             with open(target_path, "wb") as f:
                 f.write(contents)
             saved_file_paths.append(str(target_path))
-            image_records.append((unique_name, upload.filename))
+            image_records.append((unique_name, upload.filename, file_sha))
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error(f"Failed to save upload {upload.filename}: {e}")
             raise HTTPException(status_code=500, detail="Failed to save image file.")
+
+    if not image_records:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="At least 1 valid crop image must be provided.",
+        )
+
+    dup_warnings = await check_report_scan_duplicates(
+        db,
+        farmer_id=farmer_id,
+        farm_id=farm_id,
+        crop=crop_type,
+        file_sha256=image_records[0][2],
+    )
 
     # 3. Vision AI Inference (SAHI Multi-slice & Multi-image Consensus)
     try:
@@ -265,6 +294,7 @@ async def analyze_crop(
     farmer_phone = farmer_obj.phone or "9382657200"
 
     # 9. Persist to SQLite Database
+    now_naive = utc_now().replace(tzinfo=None)
     report = DiseaseReport(
         farm_id=farm_id,
         farmer_id=farmer_id,
@@ -275,17 +305,21 @@ async def analyze_crop(
         longitude=longitude,
         farmer_symptoms=farmer_symptoms,
         audio_transcript=audio_transcript,
+        version=1,
+        created_at=now_naive,
+        updated_at=now_naive,
     )
     db.add(report)
     await db.flush()  # Populates report.id
 
     # Add ImageScan records
     scan_outs = []
-    for unique_name, orig_name in image_records:
+    for unique_name, orig_name, file_sha in image_records:
         scan = ImageScan(
             report_id=report.id,
             image_path=unique_name,
             original_filename=orig_name,
+            file_sha256=file_sha,
         )
         db.add(scan)
         await db.flush()
@@ -294,6 +328,7 @@ async def analyze_crop(
                 id=scan.id,
                 image_url=build_signed_upload_url(current_farmer.id, unique_name),
                 original_filename=orig_name,
+                file_sha256=file_sha,
             )
         )
 
@@ -377,8 +412,32 @@ async def analyze_crop(
         message_text=sms_text,
     )
 
+    await record_data_audit(
+        db,
+        actor_id=farmer_id,
+        actor_role=getattr(current_farmer, "role", "farmer") or "farmer",
+        action="create",
+        entity_type="disease_report",
+        entity_id=report.id,
+        target_farmer_id=farmer_id,
+        new_values={
+            "crop_type": crop_type,
+            "condition": vision_result["primary_condition"],
+            "risk_score": risk_info["risk_score"],
+            "farm_id": farm_id,
+        },
+        summary=f"Created Vision AI diagnosis {report.id[:8]} ({crop_type})",
+        ip_address=request.client.host if request.client else None,
+    )
     await db.commit()
     await db.refresh(report)
+    await publish_farmer_sync(
+        farmer_id,
+        entity="report",
+        action="create",
+        entity_id=report.id,
+        version=int(getattr(report, "version", 1) or 1),
+    )
 
     # Trigger notification log & auto-dispatch to configured zero-cost gateways
     try:
@@ -469,5 +528,8 @@ async def analyze_crop(
         ),
         sms_dispatched=True,
         sms_text=sms_text,
+        version=int(getattr(report, "version", 1) or 1),
         created_at=report.created_at,
+        updated_at=getattr(report, "updated_at", None),
+        duplicate_warnings=dup_warnings,
     )

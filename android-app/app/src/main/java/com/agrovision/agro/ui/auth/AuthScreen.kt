@@ -88,6 +88,7 @@ import com.agrovision.agro.core.theme.AgroSage
 import com.agrovision.agro.core.theme.AgroTheme
 import com.agrovision.agro.core.theme.AgroThemeTokens
 import com.agrovision.agro.ui.components.AgroCard
+import com.agrovision.agro.ui.components.AgroPasswordField
 import com.agrovision.agro.ui.components.AgroErrorBanner
 import com.agrovision.agro.ui.components.AgroHeroCard
 import com.agrovision.agro.ui.components.AgroReveal
@@ -347,24 +348,12 @@ fun AuthScreenContent(
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
-                            OutlinedTextField(
+                            AgroPasswordField(
                                 value = state.pin,
                                 onValueChange = onPinChange,
-                                placeholder = { Text("Enter your 4+ char Security PIN") },
-                                leadingIcon = {
-                                    Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
-                                },
-                                trailingIcon = {
-                                    IconButton(onClick = onToggleShowPin) {
-                                        Icon(
-                                            imageVector = if (state.showPin) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                            contentDescription = if (state.showPin) "Hide PIN" else "Show PIN",
-                                        )
-                                    }
-                                },
-                                visualTransformation = if (state.showPin) VisualTransformation.None else PasswordVisualTransformation(),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
+                                label = "Security PIN / Password",
+                                placeholder = "Enter your 4+ char Security PIN",
+                                enabled = !state.isLoading,
                             )
                         } else {
                             Surface(
@@ -423,13 +412,12 @@ fun AuthScreenContent(
                                             singleLine = true,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
-                                        OutlinedTextField(
+                                        AgroPasswordField(
                                             value = state.newPin,
                                             onValueChange = onNewPinChange,
-                                            label = { Text("Optional: Set / Update Security PIN (4+ chars)") },
-                                            visualTransformation = PasswordVisualTransformation(),
-                                            singleLine = true,
-                                            modifier = Modifier.fillMaxWidth(),
+                                            label = "Optional: Set / Update Security PIN (4+ chars)",
+                                            isNewPassword = true,
+                                            enabled = !state.isLoading,
                                         )
                                     }
                                 }
@@ -510,24 +498,12 @@ fun AuthScreenContent(
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
-                        OutlinedTextField(
+                        AgroPasswordField(
                             value = state.signupPin,
                             onValueChange = onSignupPinChange,
-                            label = { Text("Create Security PIN (4+ chars)") },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
-                            },
-                            trailingIcon = {
-                                IconButton(onClick = onToggleShowPin) {
-                                    Icon(
-                                        imageVector = if (state.showPin) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                        contentDescription = if (state.showPin) "Hide PIN" else "Show PIN",
-                                    )
-                                }
-                            },
-                            visualTransformation = if (state.showPin) VisualTransformation.None else PasswordVisualTransformation(),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                            label = "Create Security PIN (4+ chars)",
+                            isNewPassword = true,
+                            enabled = !state.isLoading,
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))

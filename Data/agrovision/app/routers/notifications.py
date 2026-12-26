@@ -28,6 +28,11 @@ from app.services.messaging_service import (
     messaging_service,
     normalize_indian_phone,
 )
+from app.services.data_management import (
+    normalize_notification_matrix,
+    publish_farmer_sync,
+    record_data_audit,
+)
 from app.services.weather_service import weather_service
 
 logger = logging.getLogger("agrovision.notifications")
@@ -51,6 +56,8 @@ class ChannelConfigUpdate(BaseModel):
     auto_reply_enabled: Optional[bool] = True
     notify_on_diagnosis: Optional[bool] = True
     notify_on_weather_alert: Optional[bool] = True
+    channel_preferences: Optional[Dict[str, Dict[str, bool]]] = None
+    version: Optional[int] = Field(default=None, ge=1)
 
 
 class SendNotificationRequest(BaseModel):
@@ -101,6 +108,8 @@ def _serialize_config(
         "auto_reply_enabled": bool(cfg.auto_reply_enabled),
         "notify_on_diagnosis": bool(cfg.notify_on_diagnosis),
         "notify_on_weather_alert": bool(cfg.notify_on_weather_alert),
+        "channel_preferences": normalize_notification_matrix(getattr(cfg, "channel_preferences_json", None)),
+        "version": int(getattr(cfg, "version", 1) or 1),
         "bridge_status": br,
         "lan_sms_webhook_url": f"http://{ip}:8000/api/notifications/whatsapp/webhook",
         "whatsapp_live_ready": bool(
@@ -131,19 +140,64 @@ async def get_notification_config(
 @router.put("/config")
 async def update_notification_config(
     req: ChannelConfigUpdate,
+    request: Request,
     current_farmer: Farmer = Depends(require_current_farmer),
     db: AsyncSession = Depends(get_db),
 ):
     if req.farmer_id and req.farmer_id.strip() != "global":
         assert_same_farmer(current_farmer, req.farmer_id)
     cfg = await messaging_service.get_or_create_config(db, current_farmer.id)
-    for field, val in req.model_dump(exclude={"farmer_id"}, exclude_unset=True).items():
+    cur_ver = int(getattr(cfg, "version", 1) or 1)
+    if req.version is not None and req.version != cur_ver:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "VERSION_CONFLICT",
+                "message": "Notification preferences changed elsewhere. Refresh before saving.",
+                "server_version": cur_ver,
+            },
+        )
+    old_matrix = normalize_notification_matrix(getattr(cfg, "channel_preferences_json", None))
+    for field, val in req.model_dump(exclude={"farmer_id", "version", "channel_preferences"}, exclude_unset=True).items():
         if field == "test_phone" and val:
             val = normalize_indian_phone(val)[0]
         setattr(cfg, field, val)
-    cfg.updated_at = datetime.now(timezone.utc)
+    if req.channel_preferences is not None:
+        normalized_matrix = normalize_notification_matrix(req.channel_preferences)
+        cfg.channel_preferences_json = json.dumps(normalized_matrix)
+        cfg.notify_on_diagnosis = bool(
+            normalized_matrix["diagnosis"]["in_app"] or normalized_matrix["diagnosis"]["push"]
+        )
+        cfg.notify_on_weather_alert = bool(
+            normalized_matrix["weather_spray"]["in_app"] or normalized_matrix["weather_spray"]["push"]
+        )
+    cfg.version = cur_ver + 1
+    cfg.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    await record_data_audit(
+        db,
+        actor_id=current_farmer.id,
+        actor_role=getattr(current_farmer, "role", "farmer") or "farmer",
+        action="update",
+        entity_type="notification_preferences",
+        entity_id=cfg.id,
+        target_farmer_id=current_farmer.id,
+        old_values={"channel_preferences": old_matrix, "version": cur_ver},
+        new_values={
+            "channel_preferences": normalize_notification_matrix(getattr(cfg, "channel_preferences_json", None)),
+            "version": cfg.version,
+        },
+        summary="Updated notification channel matrix (security alerts locked ON)",
+        ip_address=request.client.host if request.client else None,
+    )
     await db.commit()
     await db.refresh(cfg)
+    await publish_farmer_sync(
+        current_farmer.id,
+        entity="preferences",
+        action="update",
+        entity_id=cfg.id,
+        version=int(cfg.version or 1),
+    )
     br = await messaging_service.get_wa_bridge_status()
     return _serialize_config(cfg, bridge_status=br)
 

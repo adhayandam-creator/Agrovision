@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CameraAlt
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
@@ -79,11 +82,15 @@ import com.agrovision.agro.core.session.SessionManager
 import com.agrovision.agro.core.session.SessionState
 import com.agrovision.agro.core.theme.AgroThemeTokens
 import com.agrovision.agro.data.repository.AssistantNotificationRepository
+import com.agrovision.agro.data.repository.AuthFarmRepository
 import com.agrovision.agro.ui.advisory.AdvisoryScreen
 import com.agrovision.agro.ui.analytics.AnalyticsScreen
 import com.agrovision.agro.ui.assistant.AssistantScreen
 import com.agrovision.agro.ui.auth.AuthScreen
+import com.agrovision.agro.ui.components.AgroBreadcrumbs
+import com.agrovision.agro.ui.components.AgroGlobalSearchDialog
 import com.agrovision.agro.ui.components.AgroLoadingState
+import com.agrovision.agro.ui.components.AgroOnboardingTourDialog
 import com.agrovision.agro.ui.dashboard.DashboardScreen
 import com.agrovision.agro.ui.diagnosis.DiagnosisScreen
 import com.agrovision.agro.ui.geospatial.GeospatialScreen
@@ -120,6 +127,7 @@ fun AgroAppRoot(
     sessionManager: SessionManager,
     localNotifier: AgroLocalNotifier,
     assistantNotificationRepository: AssistantNotificationRepository,
+    authFarmRepository: AuthFarmRepository? = null,
     openNotificationsOnLaunch: Boolean = false,
 ) {
     val sessionState by sessionManager.sessionFlow.collectAsStateWithLifecycle(
@@ -136,18 +144,25 @@ fun AgroAppRoot(
         mutableStateOf(openNotificationsOnLaunch)
     }
     var showLangMenu by remember { mutableStateOf(false) }
+    var showGlobalSearch by remember { mutableStateOf(false) }
+    var showOnboardingTour by remember { mutableStateOf(false) }
 
     val activeFarmerId = sessionState?.farmerId
     LaunchedEffect(activeFarmerId) {
         if (!activeFarmerId.isNullOrBlank()) {
+            authFarmRepository?.fetchPreferences()
             assistantNotificationRepository
                 .observeNotificationStream(activeFarmerId)
                 .collect { event ->
                     if (event is SseStreamState.EventReceived) {
-                        unreadAlertsCount += 1
-                        val title = "AGROVISION ${event.event.channel?.uppercase() ?: "Alert"}"
-                        val body = event.event.messageText ?: "New agronomic alert received."
-                        localNotifier.showAlert(title = title, body = body)
+                        if (event.event.type == "farmer_sync") {
+                            authFarmRepository?.fetchPreferences()
+                        } else {
+                            unreadAlertsCount += 1
+                            val title = "AGROVISION ${event.event.channel?.uppercase() ?: "Alert"}"
+                            val body = event.event.messageText ?: "New agronomic alert received."
+                            localNotifier.showAlert(title = title, body = body)
+                        }
                     }
                 }
         }
@@ -259,6 +274,14 @@ fun AgroAppRoot(
                             }
                         }
 
+                        IconButton(onClick = { showGlobalSearch = true }) {
+                            Icon(Icons.Outlined.Search, contentDescription = "Global search")
+                        }
+
+                        IconButton(onClick = { showOnboardingTour = true }) {
+                            Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = "Feature tour & help")
+                        }
+
                         IconButton(onClick = { navigateSingleTop(AgroRoutes.ADVISORY) }) {
                             Icon(Icons.Outlined.Eco, contentDescription = stringResource(R.string.nav_advisory))
                         }
@@ -344,10 +367,28 @@ fun AgroAppRoot(
             }
         },
     ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = startDestination,
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            if (showChrome && currentRoute != AgroRoutes.DASHBOARD) {
+                val routeTitle = when (currentRoute) {
+                    AgroRoutes.DIAGNOSIS -> stringResource(R.string.nav_diagnosis)
+                    AgroRoutes.GEOSPATIAL -> stringResource(R.string.nav_geospatial)
+                    AgroRoutes.ANALYTICS -> stringResource(R.string.nav_analytics)
+                    AgroRoutes.ADVISORY -> stringResource(R.string.nav_advisory)
+                    AgroRoutes.ASSISTANT -> stringResource(R.string.nav_assistant)
+                    AgroRoutes.PROFILE -> stringResource(R.string.nav_profile)
+                    else -> "Details"
+                }
+                AgroBreadcrumbs(
+                    items = listOf(
+                        stringResource(R.string.nav_dashboard) to { navigateSingleTop(AgroRoutes.DASHBOARD) },
+                        routeTitle to null,
+                    ),
+                )
+            }
+            NavHost(
+                navController = navController,
+                startDestination = startDestination,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
             enterTransition = {
                 fadeIn(animationSpec = tween(240, easing = FastOutSlowInEasing)) +
                     slideInVertically(
@@ -428,11 +469,57 @@ fun AgroAppRoot(
                 )
             }
         }
+        }
+    }
+
+    LaunchedEffect(loadedSession.farmerId, loadedSession.onboarded, loadedSession.tutorialCompleted) {
+        if (loadedSession.isLoggedIn && loadedSession.onboarded && !loadedSession.tutorialCompleted && showChrome) {
+            showOnboardingTour = true
+        }
     }
 
     if (showChrome && showNotificationsSheet) {
         NotificationBellBottomSheet(
             onDismiss = { showNotificationsSheet = false },
+        )
+    }
+
+    if (showChrome && showGlobalSearch && authFarmRepository != null) {
+        AgroGlobalSearchDialog(
+            onDismiss = { showGlobalSearch = false },
+            onSearch = { q -> authFarmRepository.globalSearch(q) },
+            onSelectHit = { hit ->
+                when (hit.type) {
+                    "parcel" -> navigateSingleTop(AgroRoutes.PROFILE)
+                    "report" -> if (hit.id.isNotBlank()) navController.navigate(AgroRoutes.report(hit.id))
+                    "crop" -> navigateSingleTop(AgroRoutes.ADVISORY)
+                }
+            },
+        )
+    }
+
+    if (showChrome && showOnboardingTour) {
+        AgroOnboardingTourDialog(
+            onSkip = {
+                showOnboardingTour = false
+                scope.launch {
+                    sessionManager.setTutorialCompleted(true)
+                    authFarmRepository?.updatePreferences(
+                        tutorialCompleted = true,
+                        version = loadedSession.preferencesVersion,
+                    )
+                }
+            },
+            onComplete = {
+                showOnboardingTour = false
+                scope.launch {
+                    sessionManager.setTutorialCompleted(true)
+                    authFarmRepository?.updatePreferences(
+                        tutorialCompleted = true,
+                        version = loadedSession.preferencesVersion,
+                    )
+                }
+            },
         )
     }
 }

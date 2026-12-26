@@ -1,6 +1,7 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_serializer
 from typing import Optional, List, Dict, Any
 from datetime import datetime
+from app.services.data_management import to_utc_iso
 
 class PredictionOut(BaseModel):
     primary_condition: str
@@ -56,6 +57,7 @@ class ImageScanOut(BaseModel):
     id: str
     image_url: str
     original_filename: Optional[str] = None
+    file_sha256: Optional[str] = None
 
 class DiagnosisReportOut(BaseModel):
     report_id: str
@@ -72,4 +74,12 @@ class DiagnosisReportOut(BaseModel):
     advisory: AdvisoryOut
     sms_dispatched: bool = True
     sms_text: Optional[str] = None
+    version: int = 1
     created_at: datetime
+    updated_at: Optional[datetime] = None
+    deleted_at: Optional[datetime] = None
+    duplicate_warnings: List[str] = Field(default_factory=list)
+
+    @field_serializer("created_at", "updated_at", "deleted_at")
+    def serialize_dt(self, dt: Optional[datetime]) -> Optional[str]:
+        return to_utc_iso(dt)

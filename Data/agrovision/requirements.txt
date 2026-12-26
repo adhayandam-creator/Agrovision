@@ -17,3 +17,4 @@ scikit-learn>=1.5.0
 scipy>=1.13.0
 gTTS>=2.5.4
 tensorflow>=2.18.0
+cryptography>=43.0.0

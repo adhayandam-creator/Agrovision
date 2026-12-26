@@ -99,6 +99,7 @@ import com.agrovision.agro.ui.components.AgroCard
 import com.agrovision.agro.ui.components.AgroCountUpMetricText
 import com.agrovision.agro.ui.components.AgroErrorBanner
 import com.agrovision.agro.ui.components.AgroHeroCard
+import com.agrovision.agro.ui.components.AgroInfoTooltip
 import com.agrovision.agro.ui.components.AgroLoadingState
 import com.agrovision.agro.ui.components.AgroProvenanceTag
 import com.agrovision.agro.ui.components.AgroReveal
@@ -355,15 +356,28 @@ fun DashboardScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        KpiCard(
-                            title = "Sporulation SGI",
-                            value = "$sgiVal / 10",
-                            numericTarget = sgiVal.toFloat(),
-                            formatter = { "${"%.1f".format(it)} / 10" },
-                            badgeText = cur?.riskLevel ?: if (sgiVal >= 8.0) "High" else "Low",
-                            badgeLevel = cur?.riskLevel ?: if (sgiVal >= 8.0) "High" else "Optimal",
-                            modifier = Modifier.weight(1f),
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Sporulation SGI Explain",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textMuted,
+                                )
+                                AgroInfoTooltip(
+                                    term = "Sporulation Growth Index (SGI)",
+                                    explanation = "0–10 fungal spore germination risk model driven by ambient temperature, relative humidity, and leaf wetness duration.",
+                                )
+                            }
+                            KpiCard(
+                                title = "Sporulation SGI",
+                                value = "$sgiVal / 10",
+                                numericTarget = sgiVal.toFloat(),
+                                formatter = { "${"%.1f".format(it)} / 10" },
+                                badgeText = cur?.riskLevel ?: if (sgiVal >= 8.0) "High" else "Low",
+                                badgeLevel = cur?.riskLevel ?: if (sgiVal >= 8.0) "High" else "Optimal",
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                         KpiCard(
                             title = stringResource(R.string.dash_spray_window),
                             value = if (sprayOk) "Optimal" else "Hold",

@@ -9,10 +9,10 @@ import time
 import logging
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Any, Dict, List, Optional
 import httpx
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile, status
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, update
 
@@ -20,8 +20,17 @@ from app.config import FIREBASE_WEB_API_KEY, PREDICTIONS_DIR, UPLOADS_DIR
 from app.database import get_db
 from app.models.farmer import Farmer, FarmerUnblockRequest, Farm, PhoneOtpChallenge
 from app.models.report import DiseaseReport, SMSNotification
-from app.schemas.farmer import FarmerOut
+from app.schemas.farmer import FarmerOut, FarmerPreferencesOut, FarmerPreferencesUpdate
 from app.services.admin_security import build_fallback_reason_i18n
+from app.services.data_management import (
+    check_farmer_duplicates,
+    normalize_preferences,
+    parse_date_only,
+    publish_farmer_sync,
+    record_data_audit,
+    record_deletion_tombstone,
+    utc_now,
+)
 from app.services.farmer_auth import (
     assert_same_farmer,
     issue_auth_token as _issue_auth_token,
@@ -124,6 +133,10 @@ class AuthResponse(BaseModel):
     farm_name: Optional[str] = None
     state: Optional[str] = None
     district: Optional[str] = None
+    role: str = "farmer"
+    version: int = 1
+    preferences: Dict[str, Any] = Field(default_factory=dict)
+    duplicate_warnings: List[str] = Field(default_factory=list)
     message: str
 
 
@@ -142,6 +155,32 @@ class OnboardingRequest(BaseModel):
     crop_stage: str = "Vegetative"
     soil_type: Optional[str] = "Alluvial Loam"
     sowing_date: Optional[str] = None
+
+    @field_validator("sowing_date")
+    @classmethod
+    def validate_sowing_date(cls, v: Optional[str]) -> Optional[str]:
+        return parse_date_only(v)
+
+    @field_validator("latitude")
+    @classmethod
+    def validate_lat(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and (v < -90 or v > 90):
+            raise ValueError("Latitude must be between -90 and 90.")
+        return v
+
+    @field_validator("longitude")
+    @classmethod
+    def validate_lng(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and (v < -180 or v > 180):
+            raise ValueError("Longitude must be between -180 and 180.")
+        return v
+
+    @field_validator("acreage")
+    @classmethod
+    def validate_acreage(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and (v <= 0 or v > 100_000):
+            raise ValueError("Acreage must be greater than 0 and at most 100,000 acres.")
+        return v
 
 def clean_phone_number(phone: str) -> str:
     cleaned = re.sub(r"[^\d]", "", phone)
@@ -206,6 +245,7 @@ def _build_auth_response(
     message: str,
     fallback_state: Optional[str] = None,
     fallback_district: Optional[str] = None,
+    duplicate_warnings: Optional[List[str]] = None,
 ) -> AuthResponse:
     district_val = farm_obj.district if farm_obj else None
     state_val = farm_obj.state if farm_obj else None
@@ -213,6 +253,8 @@ def _build_auth_response(
         parts = [p.strip() for p in farm_obj.region.split(",")]
         district_val = district_val or (parts[0] if len(parts) >= 1 else None)
         state_val = state_val or (parts[1] if len(parts) >= 2 else None)
+    prefs = normalize_preferences(getattr(farmer, "preferences_json", None))
+    prefs["language"] = farmer.preferred_language or prefs.get("language", "en")
     return AuthResponse(
         farmer_id=farmer.id,
         phone=farmer.phone,
@@ -229,6 +271,10 @@ def _build_auth_response(
         farm_name=farm_obj.farm_name if farm_obj else None,
         state=state_val or fallback_state,
         district=district_val or fallback_district,
+        role=getattr(farmer, "role", "farmer") or "farmer",
+        version=int(getattr(farmer, "version", 1) or 1),
+        preferences=prefs,
+        duplicate_warnings=duplicate_warnings or [],
         message=message,
     )
 
@@ -241,7 +287,7 @@ async def send_phone_otp(req: PhoneOtpSendRequest, db: AsyncSession = Depends(ge
     if purpose not in {"login", "signup", "reset_pin"}:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid OTP purpose.")
 
-    existing = (await db.execute(select(Farmer).where(Farmer.phone == phone))).scalar_one_or_none()
+    existing = (await db.execute(select(Farmer).where(Farmer.phone == phone, Farmer.deleted_at.is_(None)))).scalar_one_or_none()
     if purpose == "signup" and existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -334,26 +380,33 @@ async def send_phone_otp(req: PhoneOtpSendRequest, db: AsyncSession = Depends(ge
 
 
 @router.post("/signup", response_model=AuthResponse)
-async def signup(req: SignUpRequest, db: AsyncSession = Depends(get_db)):
+async def signup(req: SignUpRequest, request: Request, db: AsyncSession = Depends(get_db)):
     phone = clean_phone_number(req.phone)
 
-    result = await db.execute(select(Farmer).where(Farmer.phone == phone))
-    if result.scalar_one_or_none():
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="This mobile number is already registered. Please Sign In and verify your PIN or WhatsApp OTP.",
-        )
+    dup_warnings = await check_farmer_duplicates(
+        db,
+        phone=phone,
+        name=req.name,
+        district=req.district,
+        state=req.state,
+    )
 
     await _consume_otp_challenge(db, phone, ("signup",), req.challenge_id, req.otp)
 
     has_custom_farm = bool(req.farm_name and req.farm_name != "My Main Farm")
+    now_naive = utc_now().replace(tzinfo=None)
+    init_prefs = normalize_preferences({"language": req.preferred_language or "en"})
     farmer = Farmer(
         name=req.name.strip(),
         phone=phone,
         auth_provider="phone",
         pin_hash=_hash_pin(req.pin),
         preferred_language=req.preferred_language or "en",
+        preferences_json=json.dumps(init_prefs),
+        version=1,
         onboarded=bool(has_custom_farm or (req.name.strip() and req.name.strip() != "Farmer")),
+        created_at=now_naive,
+        updated_at=now_naive,
     )
     db.add(farmer)
     await db.flush()
@@ -366,8 +419,23 @@ async def signup(req: SignUpRequest, db: AsyncSession = Depends(get_db)):
         district=req.district,
         current_crop="Wheat",
         crop_stage="Vegetative",
+        version=1,
+        created_at=now_naive,
+        updated_at=now_naive,
     )
     db.add(farm)
+    await record_data_audit(
+        db,
+        actor_id=farmer.id,
+        actor_role="farmer",
+        action="signup",
+        entity_type="farmer",
+        entity_id=farmer.id,
+        target_farmer_id=farmer.id,
+        new_values={"name": farmer.name, "phone": farmer.phone, "preferred_language": farmer.preferred_language},
+        summary="Registered new farmer account via WhatsApp OTP",
+        ip_address=request.client.host if request.client else None,
+    )
     await db.commit()
     await db.refresh(farmer)
     await db.refresh(farm)
@@ -384,6 +452,7 @@ async def signup(req: SignUpRequest, db: AsyncSession = Depends(get_db)):
         message="Phone verified & registration complete! Welcome to AGROVISION.",
         fallback_state=req.state,
         fallback_district=req.district,
+        duplicate_warnings=dup_warnings,
     )
 
 
@@ -398,7 +467,7 @@ async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Instant demo login is restricted exclusively to the demo account (9382657200).",
             )
-        farmer = (await db.execute(select(Farmer).where(Farmer.phone == "9382657200"))).scalar_one_or_none()
+        farmer = (await db.execute(select(Farmer).where(Farmer.phone == "9382657200", Farmer.deleted_at.is_(None)))).scalar_one_or_none()
         if not farmer:
             farmer = Farmer(
                 name="Adhayan Dam",
@@ -438,7 +507,7 @@ async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
             if not farmer.onboarded:
                 farmer.onboarded = True
                 changed = True
-            existing_farm = (await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).limit(1))).scalar_one_or_none()
+            existing_farm = (await db.execute(select(Farm).where(Farm.farmer_id == farmer.id, Farm.deleted_at.is_(None)).limit(1))).scalar_one_or_none()
             if not existing_farm:
                 db.add(
                     Farm(
@@ -460,10 +529,10 @@ async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
                 await db.commit()
                 await db.refresh(farmer)
         _raise_if_admin_locked(farmer)
-        farm_obj = (await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).limit(1))).scalar_one_or_none()
+        farm_obj = (await db.execute(select(Farm).where(Farm.farmer_id == farmer.id, Farm.deleted_at.is_(None)).limit(1))).scalar_one_or_none()
         return _build_auth_response(farmer, farm_obj, "Demo session ready (Adhayan Dam).")
 
-    farmer = (await db.execute(select(Farmer).where(Farmer.phone == phone))).scalar_one_or_none()
+    farmer = (await db.execute(select(Farmer).where(Farmer.phone == phone, Farmer.deleted_at.is_(None)))).scalar_one_or_none()
     if not farmer:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -522,7 +591,7 @@ async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
 
     await db.commit()
     await db.refresh(farmer)
-    farm_obj = (await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).limit(1))).scalar_one_or_none()
+    farm_obj = (await db.execute(select(Farm).where(Farm.farmer_id == farmer.id, Farm.deleted_at.is_(None)).limit(1))).scalar_one_or_none()
     return _build_auth_response(farmer, farm_obj, msg)
 
 
@@ -534,8 +603,71 @@ async def get_current_user(
 ):
     """Returns the currently authenticated farmer session strictly verified via Bearer token."""
     assert_same_farmer(current_farmer, farmer_id, "Session token does not match requested farmer account.")
-    farm_obj = (await db.execute(select(Farm).where(Farm.farmer_id == current_farmer.id).limit(1))).scalar_one_or_none()
+    farm_obj = (await db.execute(select(Farm).where(Farm.farmer_id == current_farmer.id, Farm.deleted_at.is_(None)).limit(1))).scalar_one_or_none()
     return _build_auth_response(current_farmer, farm_obj, "Current session verified.")
+
+
+@router.get("/preferences", response_model=FarmerPreferencesOut)
+async def get_farmer_preferences(
+    current_farmer: Farmer = Depends(require_current_farmer),
+):
+    prefs = normalize_preferences(getattr(current_farmer, "preferences_json", None))
+    prefs["language"] = current_farmer.preferred_language or prefs.get("language", "en")
+    prefs["version"] = int(getattr(current_farmer, "version", 1) or 1)
+    return FarmerPreferencesOut(**prefs)
+
+
+@router.put("/preferences", response_model=FarmerPreferencesOut)
+async def update_farmer_preferences(
+    req: FarmerPreferencesUpdate,
+    request: Request,
+    current_farmer: Farmer = Depends(require_current_farmer),
+    db: AsyncSession = Depends(get_db),
+):
+    cur_ver = int(getattr(current_farmer, "version", 1) or 1)
+    if req.version is not None and req.version != cur_ver:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "VERSION_CONFLICT",
+                "message": "Account preferences were modified on another device. Refresh before saving.",
+                "server_version": cur_ver,
+            },
+        )
+    old_prefs = normalize_preferences(getattr(current_farmer, "preferences_json", None))
+    old_prefs["language"] = current_farmer.preferred_language or old_prefs.get("language", "en")
+    merged = dict(old_prefs)
+    for k, v in req.model_dump(exclude={"version"}, exclude_unset=True).items():
+        merged[k] = v
+    normalized = normalize_preferences(merged)
+    current_farmer.preferences_json = json.dumps(normalized)
+    current_farmer.preferred_language = normalized["language"]
+    current_farmer.version = cur_ver + 1
+    current_farmer.updated_at = utc_now().replace(tzinfo=None)
+
+    await record_data_audit(
+        db,
+        actor_id=current_farmer.id,
+        actor_role=getattr(current_farmer, "role", "farmer") or "farmer",
+        action="preferences_update",
+        entity_type="farmer",
+        entity_id=current_farmer.id,
+        target_farmer_id=current_farmer.id,
+        old_values=old_prefs,
+        new_values=normalized,
+        summary="Synced user preferences",
+        ip_address=request.client.host if request.client else None,
+    )
+    await db.commit()
+    await db.refresh(current_farmer)
+    await publish_farmer_sync(
+        current_farmer.id,
+        entity="preferences",
+        action="update",
+        entity_id=current_farmer.id,
+        version=int(current_farmer.version or 1),
+    )
+    return FarmerPreferencesOut(**normalized, version=int(current_farmer.version or 1))
 
 
 async def _verify_firebase_id_token(id_token: str) -> dict:
@@ -584,10 +716,10 @@ async def google_login(req: GoogleAuthRequest, db: AsyncSession = Depends(get_db
 
     farmer = None
     if uid:
-        res = await db.execute(select(Farmer).where(Farmer.firebase_uid == uid))
+        res = await db.execute(select(Farmer).where(Farmer.firebase_uid == uid, Farmer.deleted_at.is_(None)))
         farmer = res.scalar_one_or_none()
     if not farmer and email:
-        res = await db.execute(select(Farmer).where(Farmer.email == email))
+        res = await db.execute(select(Farmer).where(Farmer.email == email, Farmer.deleted_at.is_(None)))
         farmer = res.scalar_one_or_none()
 
     if farmer:
@@ -601,6 +733,8 @@ async def google_login(req: GoogleAuthRequest, db: AsyncSession = Depends(get_db
             farmer.preferred_language = req.preferred_language
         msg = "Signed in with Google successfully! Welcome back."
     else:
+        now_naive = utc_now().replace(tzinfo=None)
+        init_prefs = normalize_preferences({"language": req.preferred_language or "en"})
         farmer = Farmer(
             name=display_name,
             email=email,
@@ -608,7 +742,11 @@ async def google_login(req: GoogleAuthRequest, db: AsyncSession = Depends(get_db
             photo_url=photo_url,
             auth_provider="google",
             preferred_language=req.preferred_language or "en",
+            preferences_json=json.dumps(init_prefs),
+            version=1,
             onboarded=False,
+            created_at=now_naive,
+            updated_at=now_naive,
         )
         db.add(farmer)
         await db.flush()
@@ -617,7 +755,7 @@ async def google_login(req: GoogleAuthRequest, db: AsyncSession = Depends(get_db
     await db.commit()
     await db.refresh(farmer)
 
-    farm_res = await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).limit(1))
+    farm_res = await db.execute(select(Farm).where(Farm.farmer_id == farmer.id, Farm.deleted_at.is_(None)).limit(1))
     farm_obj = farm_res.scalar_one_or_none()
 
     district_val = None
@@ -636,6 +774,7 @@ async def google_login(req: GoogleAuthRequest, db: AsyncSession = Depends(get_db
 @router.post("/onboarding", response_model=AuthResponse)
 async def complete_onboarding(
     req: OnboardingRequest,
+    request: Request,
     current_farmer: Farmer = Depends(require_current_farmer),
     db: AsyncSession = Depends(get_db),
 ):
@@ -645,24 +784,30 @@ async def complete_onboarding(
 
     prev_phone = farmer.phone
     farmer.name = req.name.strip() or farmer.name
+    dup_warnings: List[str] = []
     if req.phone and req.phone.strip():
         cleaned_phone = clean_phone_number(req.phone.strip())
-        collision = (
-            await db.execute(select(Farmer).where(Farmer.phone == cleaned_phone, Farmer.id != farmer.id))
-        ).scalar_one_or_none()
-        if collision:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="This mobile number is already linked to another AGROVISION account.",
-            )
+        dup_warnings = await check_farmer_duplicates(
+            db,
+            phone=cleaned_phone,
+            name=farmer.name,
+            district=req.district,
+            state=req.state,
+            exclude_farmer_id=farmer.id,
+        )
         farmer.phone = cleaned_phone
     if req.preferred_language:
         farmer.preferred_language = req.preferred_language
     farmer.onboarded = True
+    farmer.version = int(getattr(farmer, "version", 1) or 1) + 1
+    farmer.updated_at = utc_now().replace(tzinfo=None)
 
-    farm_res = await db.execute(select(Farm).where(Farm.farmer_id == farmer.id).order_by(Farm.created_at.asc()).limit(1))
+    farm_res = await db.execute(
+        select(Farm).where(Farm.farmer_id == farmer.id, Farm.deleted_at.is_(None)).order_by(Farm.created_at.asc()).limit(1)
+    )
     farm_obj = farm_res.scalar_one_or_none()
     region_str = f"{req.district}, {req.state}" if req.district and req.state else (req.state or req.district or "India")
+    now_naive = utc_now().replace(tzinfo=None)
 
     if farm_obj:
         farm_obj.farm_name = req.farm_name.strip()
@@ -676,6 +821,8 @@ async def complete_onboarding(
         farm_obj.crop_stage = req.crop_stage
         farm_obj.soil_type = req.soil_type or "Alluvial Loam"
         farm_obj.sowing_date = req.sowing_date
+        farm_obj.version = int(getattr(farm_obj, "version", 1) or 1) + 1
+        farm_obj.updated_at = now_naive
     else:
         farm_obj = Farm(
             farmer_id=farmer.id,
@@ -690,12 +837,34 @@ async def complete_onboarding(
             crop_stage=req.crop_stage,
             soil_type=req.soil_type or "Alluvial Loam",
             sowing_date=req.sowing_date,
+            version=1,
+            created_at=now_naive,
+            updated_at=now_naive,
         )
         db.add(farm_obj)
 
+    await record_data_audit(
+        db,
+        actor_id=farmer.id,
+        actor_role=getattr(farmer, "role", "farmer") or "farmer",
+        action="onboarding",
+        entity_type="farmer",
+        entity_id=farmer.id,
+        target_farmer_id=farmer.id,
+        new_values={"name": farmer.name, "farm_name": farm_obj.farm_name, "crop": farm_obj.current_crop},
+        summary="Completed farmer & primary parcel onboarding",
+        ip_address=request.client.host if request.client else None,
+    )
     await db.commit()
     await db.refresh(farmer)
     await db.refresh(farm_obj)
+    await publish_farmer_sync(
+        farmer.id,
+        entity="farm",
+        action="update",
+        entity_id=farm_obj.id,
+        version=int(getattr(farm_obj, "version", 1) or 1),
+    )
 
     if farmer.phone and farmer.phone != prev_phone:
         try:
@@ -708,15 +877,24 @@ async def complete_onboarding(
         farmer=farmer,
         farm_obj=farm_obj,
         message="Farm onboarding saved! Your dashboard is now tailored to your parcel.",
+        duplicate_warnings=dup_warnings,
     )
 
 
-async def permanently_delete_farmer(db: AsyncSession, farmer_id: str) -> dict:
-    """Shared permanent farmer cascade deletion helper."""
+async def permanently_delete_farmer(
+    db: AsyncSession,
+    farmer_id: str,
+    deleted_by: str = "self",
+) -> dict:
+    """Shared permanent farmer cascade deletion helper with post-restore tombstone guarantee."""
     res = await db.execute(select(Farmer).where(Farmer.id == farmer_id))
     farmer = res.scalar_one_or_none()
     if not farmer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found.")
+
+    snap_phone = farmer.phone
+    snap_email = farmer.email
+    snap_fuid = farmer.firebase_uid
 
     farm_res = await db.execute(select(Farm.id).where(Farm.farmer_id == farmer_id))
     farm_ids = [row[0] for row in farm_res.all()]
@@ -771,6 +949,24 @@ async def permanently_delete_farmer(db: AsyncSession, farmer_id: str) -> dict:
                 pass
     await db.execute(delete(FarmerUnblockRequest).where(FarmerUnblockRequest.farmer_id == farmer_id))
 
+    record_deletion_tombstone(
+        farmer_id=farmer_id,
+        phone=snap_phone,
+        email=snap_email,
+        firebase_uid=snap_fuid,
+        deleted_by=deleted_by,
+    )
+    await record_data_audit(
+        db,
+        actor_id=farmer_id if deleted_by == "self" else deleted_by,
+        actor_role="farmer" if deleted_by == "self" else "admin",
+        action="permanent_delete",
+        entity_type="farmer",
+        entity_id=farmer_id,
+        target_farmer_id=farmer_id,
+        old_values={"reports_removed": len(report_ids), "farms_removed": len(farm_ids)},
+        summary="Permanent farmer account erasure & tombstone recorded",
+    )
     await db.delete(farmer)
     await db.commit()
 

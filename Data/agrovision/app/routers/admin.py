@@ -18,10 +18,22 @@ from sqlalchemy.orm import selectinload
 
 from app.config import DEFAULT_RECIPIENT_PHONE, PREDICTIONS_DIR
 from app.database import get_db
-from app.models.farmer import AdminAuditLog, AdminMfaChallenge, Farmer, FarmerUnblockRequest, Farm
+from app.models.farmer import AdminAuditLog, AdminMfaChallenge, DataAuditLog, Farmer, FarmerUnblockRequest, Farm
 from app.models.notification import NotificationLog
 from app.models.report import DiseaseReport
 from app.routers.auth import APPEALS_DIR, permanently_delete_farmer
+from app.services.data_management import (
+    clamp_page_limit,
+    create_encrypted_backup,
+    decode_cursor,
+    encode_cursor,
+    get_retention_policy,
+    list_backups,
+    parse_cursor_datetime,
+    restore_encrypted_backup,
+    run_retention_purge,
+    to_utc_iso,
+)
 from app.services.admin_security import (
     _ADMIN_SESSION_TTL_SECONDS,
     _STAGE_TOKEN_TTL_SECONDS,
@@ -789,3 +801,145 @@ async def admin_classify_database(
     )
     catalog = await build_database_catalog(db)
     return {"updated": True, **result, "catalog": catalog}
+
+
+@router.get("/data-audit-logs")
+async def admin_list_data_audit_logs(
+    cursor: Optional[str] = Query(None),
+    limit: Optional[int] = Query(None, ge=1, le=100),
+    entity_type: Optional[str] = Query(None, max_length=60),
+    action: Optional[str] = Query(None, max_length=60),
+    actor_id: Optional[str] = Query(None, max_length=80),
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    """Admin-only cursor-paginated viewer for append-only secret-free DataAuditLog records."""
+    from sqlalchemy import and_, or_
+
+    page_limit = clamp_page_limit(limit)
+    q = select(DataAuditLog)
+    if entity_type and entity_type.strip():
+        q = q.where(DataAuditLog.entity_type == entity_type.strip().lower())
+    if action and action.strip():
+        q = q.where(DataAuditLog.action == action.strip().lower())
+    if actor_id and actor_id.strip():
+        q = q.where(DataAuditLog.actor_id == actor_id.strip())
+
+    parsed = decode_cursor(cursor)
+    if parsed:
+        raw_ts, last_id = parsed
+        cmp_ts = parse_cursor_datetime(raw_ts)
+        q = q.where(
+            or_(
+                DataAuditLog.created_at < cmp_ts,
+                and_(DataAuditLog.created_at == cmp_ts, DataAuditLog.id < last_id),
+            )
+        )
+
+    q = q.order_by(DataAuditLog.created_at.desc(), DataAuditLog.id.desc()).limit(page_limit + 1)
+    rows = (await db.execute(q)).scalars().all()
+    has_more = len(rows) > page_limit
+    items = rows[:page_limit]
+    next_cursor = encode_cursor(items[-1].created_at, items[-1].id) if (has_more and items) else None
+
+    return {
+        "items": [
+            {
+                "id": r.id,
+                "actor_id": r.actor_id,
+                "actor_role": r.actor_role,
+                "actor_label": r.actor_label,
+                "action": r.action,
+                "entity_type": r.entity_type,
+                "entity_id": r.entity_id,
+                "old_values": json.loads(r.old_values_json) if r.old_values_json else None,
+                "new_values": json.loads(r.new_values_json) if r.new_values_json else None,
+                "ip_address": r.ip_address,
+                "created_at": to_utc_iso(r.created_at),
+            }
+            for r in items
+        ],
+        "next_cursor": next_cursor,
+        "has_more": has_more,
+        "limit": page_limit,
+    }
+
+
+@router.get("/backups")
+async def admin_list_backups(
+    session: dict = Depends(require_admin_session),
+):
+    """List encrypted daily and PITR snapshots stored separately from the main database."""
+    return {"backups": list_backups(), "policy": get_retention_policy()}
+
+
+@router.post("/backups")
+async def admin_create_backup(
+    kind: str = Query("daily", description="daily | pitr"),
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    import asyncio
+    meta = await asyncio.to_thread(create_encrypted_backup, kind, "manual_admin")
+    await log_admin_event(
+        db,
+        event_type="encrypted_backup_created",
+        actor_label=session["claims"].get("sub", "admin"),
+        success=True,
+        detail=f"Created {meta['kind']} encrypted backup {meta['backup_id']}",
+        ip_address=session.get("ip"),
+    )
+    return {"created": True, "backup": meta}
+
+
+@router.post("/backups/{backup_id}/restore-verify")
+async def admin_verify_or_restore_backup(
+    backup_id: str,
+    apply_live: bool = Query(False, description="False tests restore into a staging file; True restores live DB"),
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    import asyncio
+    import tempfile
+
+    if apply_live:
+        result = await asyncio.to_thread(restore_encrypted_backup, backup_id)
+    else:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            staging_db = Path(tmpdir) / "staging_restore_check.db"
+            result = await asyncio.to_thread(restore_encrypted_backup, backup_id, target_db_path=staging_db)
+            result["staging_verified"] = True
+
+    await log_admin_event(
+        db,
+        event_type="backup_restore_check",
+        actor_label=session["claims"].get("sub", "admin"),
+        success=True,
+        detail=f"Verified/restored backup {backup_id} (apply_live={apply_live}, tombstones={result.get('tombstones_reapplied', 0)})",
+        ip_address=session.get("ip"),
+    )
+    return result
+
+
+@router.get("/retention")
+async def admin_get_retention_policy(
+    session: dict = Depends(require_admin_session),
+):
+    return {"policy": get_retention_policy()}
+
+
+@router.post("/retention/purge")
+async def admin_run_retention_purge(
+    session: dict = Depends(require_admin_session),
+    db: AsyncSession = Depends(get_db),
+):
+    counts = await run_retention_purge(db)
+    await log_admin_event(
+        db,
+        event_type="retention_purge_manual",
+        actor_label=session["claims"].get("sub", "admin"),
+        success=True,
+        detail=f"Ran manual retention purge: {json.dumps(counts)}",
+        ip_address=session.get("ip"),
+    )
+    return {"purged": True, "counts": counts}

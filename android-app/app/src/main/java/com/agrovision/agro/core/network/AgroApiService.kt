@@ -15,12 +15,15 @@ import com.agrovision.agro.data.model.FarmCreateRequest
 import com.agrovision.agro.data.model.FarmDeleteResponse
 import com.agrovision.agro.data.model.FarmOut
 import com.agrovision.agro.data.model.FarmUpdateRequest
+import com.agrovision.agro.data.model.FarmerPreferencesDto
+import com.agrovision.agro.data.model.FarmerPreferencesUpdateRequest
 import com.agrovision.agro.data.model.FeedbackCreateRequest
 import com.agrovision.agro.data.model.FeedbackOut
 import com.agrovision.agro.data.model.GeoFarmPoint
 import com.agrovision.agro.data.model.GeocodeResponse
 import com.agrovision.agro.data.model.GeospatialLayersOut
 import com.agrovision.agro.data.model.GeospatialSummaryOut
+import com.agrovision.agro.data.model.GlobalSearchResponse
 import com.agrovision.agro.data.model.GoogleAuthRequest
 import com.agrovision.agro.data.model.HealthCheckOut
 import com.agrovision.agro.data.model.LiveForecastOut
@@ -99,6 +102,20 @@ interface AgroApiService {
         @Header("Authorization") authorization: String? = null,
     ): DeleteAccountResponse
 
+    @GET("api/auth/preferences")
+    suspend fun getPreferences(): FarmerPreferencesDto
+
+    @PUT("api/auth/preferences")
+    suspend fun updatePreferences(
+        @Body request: FarmerPreferencesUpdateRequest,
+    ): FarmerPreferencesDto
+
+    @GET("api/search")
+    suspend fun globalSearch(
+        @Query("q") query: String,
+        @Query("limit") limit: Int = 6,
+    ): GlobalSearchResponse
+
     @Multipart
     @POST("api/auth/unlock-request")
     suspend fun submitUnlockRequest(
@@ -123,6 +140,12 @@ interface AgroApiService {
 
     @DELETE("api/farms/{farm_id}")
     suspend fun deleteFarm(@Path("farm_id") farmId: String): FarmDeleteResponse
+
+    @GET("api/farms/trash")
+    suspend fun listDeletedFarms(): List<FarmOut>
+
+    @POST("api/farms/{farm_id}/restore")
+    suspend fun restoreFarm(@Path("farm_id") farmId: String): FarmOut
 
     // -------------------------------------------------------------------------
     // 104 Crops Agronomic Advisory Registry

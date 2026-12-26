@@ -20,7 +20,10 @@ class DiseaseReport(Base):
     longitude = Column(Float, nullable=True)
     farmer_symptoms = Column(Text, nullable=True)
     audio_transcript = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    version = Column(Integer, nullable=False, default=1)
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
 
     farm = relationship("Farm", back_populates="reports")
     farmer = relationship("Farmer", back_populates="reports")
@@ -37,7 +40,8 @@ class ImageScan(Base):
     report_id = Column(String, ForeignKey("disease_reports.id"), nullable=False)
     image_path = Column(String(255), nullable=False)
     original_filename = Column(String(255), nullable=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    file_sha256 = Column(String(64), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     report = relationship("DiseaseReport", back_populates="images")
 

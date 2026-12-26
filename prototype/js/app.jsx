@@ -381,8 +381,9 @@ function enrichParcelDaily(p) {
     ...p,
     stage: phen.stageDisplay,
     rawStage: phen.stageLabel,
-    sowingDate: phen.sowingLabel,
+    sowingDate: window.AgroTime ? window.AgroTime.formatDateOnly(phen.rawSowingIso) : phen.sowingLabel,
     rawSowingDate: phen.rawSowingIso,
+    version: p.version || 1,
     phenologyPct: phen.pct,
     daysElapsed: phen.daysElapsed,
     totalDays: phen.totalDays,
@@ -434,8 +435,9 @@ function buildParcelFromRemote(f) {
     preventiveMeasure: meta.preventiveMeasure,
     sprayWindow: "Checking live Open-Meteo telemetry...",
     pathogenAlert: "Monitoring Pre-Symptomatic Risk",
-    sowingDate: phen.sowingLabel,
+    sowingDate: window.AgroTime ? window.AgroTime.formatDateOnly(phen.rawSowingIso) : phen.sowingLabel,
     rawSowingDate: phen.rawSowingIso,
+    version: f.version || 1,
     phenologyPct: phen.pct,
     daysElapsed: phen.daysElapsed,
     totalDays: phen.totalDays,
@@ -3047,7 +3049,7 @@ function AnimatedNavTabs({ items, activeId, onSelect }) {
   }, [positionPill]);
 
   return (
-    <nav ref={navRef} className="rb-nav-track hidden xl:flex items-center gap-0.5 2xl:gap-1 min-w-0 overflow-x-auto no-scrollbar">
+    <nav ref={navRef} aria-label="Primary navigation" className="rb-nav-track hidden xl:flex items-center gap-0.5 2xl:gap-1 min-w-0 overflow-x-auto no-scrollbar">
       <span ref={pillRef} className="rb-nav-pill" aria-hidden="true" />
       {(items || []).map((item) => {
         const active = activeId === item.id;
@@ -3055,6 +3057,8 @@ function AnimatedNavTabs({ items, activeId, onSelect }) {
           <button
             key={item.id}
             ref={(el) => { btnRefs.current[item.id] = el; }}
+            type="button"
+            aria-current={active ? "page" : undefined}
             onClick={() => onSelect(item.id)}
             className={`rb-nav-btn px-2 2xl:px-2.5 py-1.5 2xl:py-2 rounded-xl text-[11px] 2xl:text-xs font-bold transition-colors flex items-center gap-1 2xl:gap-1.5 whitespace-nowrap shrink-0 ${
               active
@@ -3062,7 +3066,7 @@ function AnimatedNavTabs({ items, activeId, onSelect }) {
                 : "text-[#646E62] hover:text-[#252525] hover:bg-[#F3F5F0]/60"
             }`}
           >
-            <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d={item.icon} />
             </svg>
             <span>{item.label}</span>
@@ -3088,6 +3092,595 @@ function MetricValue({ value, decimals = 0, duration = 650, suffix = "", mode = 
       replayOnHover={replayOnHover}
       className="tabular-nums"
     />
+  );
+}
+
+// =========================================================================
+// CROSS-PLATFORM UX SYSTEM COMPONENTS (Themes, Password, Tooltip, Search, Tour, Autosave)
+// =========================================================================
+function applyThemeAndLayoutToDom(themePref = "system", layoutPref = "comfortable") {
+  if (typeof document === "undefined") return "light";
+  const pref = ["light", "dark", "system"].includes(themePref) ? themePref : "system";
+  const sysDark = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const resolved = pref === "system" ? (sysDark ? "dark" : "light") : pref;
+  const root = document.documentElement;
+  root.dataset.themePref = pref;
+  root.dataset.theme = resolved;
+  root.classList.toggle("dark", resolved === "dark");
+  root.style.colorScheme = resolved;
+  root.dataset.layout = layoutPref === "compact" ? "compact" : "comfortable";
+  try {
+    localStorage.setItem("agrovision_theme", pref);
+    localStorage.setItem("agrovision_layout", root.dataset.layout);
+  } catch (e) {}
+  return resolved;
+}
+
+function ThemeToggleButton({ themePref = "system", onChangeTheme }) {
+  const nextMap = { system: "light", light: "dark", dark: "system" };
+  const labelMap = { system: "System", light: "Light", dark: "Dark" };
+  return (
+    <button
+      type="button"
+      onClick={() => onChangeTheme && onChangeTheme(nextMap[themePref] || "system")}
+      title={`${labelMap[themePref] || "System"} theme — click to cycle`}
+      className="w-9 sm:w-11 h-11 2xl:w-auto 2xl:px-2.5 rounded-xl bg-[#F3F5F0] border border-[#DCE2D5] text-[#3E4F47] hover:bg-[#DCE2D5]/50 transition inline-flex items-center justify-center gap-1.5 text-[11px] font-bold"
+    >
+      <svg className="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        {themePref === "dark" ? (
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+        ) : themePref === "light" ? (
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+        ) : (
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+        )}
+      </svg>
+      <span className="sr-only 2xl:not-sr-only">Theme: {labelMap[themePref] || "System"}</span>
+    </button>
+  );
+}
+
+function PasswordField({
+  id,
+  label,
+  value,
+  onChange,
+  placeholder = "",
+  autoComplete = "current-password",
+  maxLength = 64,
+  error = "",
+  inputRef = null,
+  required = false,
+  className = "",
+}) {
+  const [visible, setVisible] = useState(false);
+  const autoId = useMemo(() => id || `pwd-${Math.random().toString(36).slice(2, 8)}`, [id]);
+  const errorId = error ? `${autoId}-error` : undefined;
+  return (
+    <div className="w-full">
+      {label && (
+        <label htmlFor={autoId} className="block text-xs font-bold text-[#3E4F47] mb-1">
+          {label}
+        </label>
+      )}
+      <div className="relative flex items-center">
+        <input
+          id={autoId}
+          ref={inputRef}
+          type={visible ? "text" : "password"}
+          autoComplete={autoComplete}
+          maxLength={maxLength}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          required={required}
+          aria-invalid={error ? "true" : "false"}
+          aria-describedby={errorId}
+          className={`w-full pr-16 pl-3.5 py-2.5 min-h-[44px] bg-[#EBF2E4] border rounded-xl text-xs font-mono font-bold text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none ${
+            error ? "border-[#B43C2E]" : "border-[#DCE2D5]"
+          } ${className}`}
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          aria-pressed={visible}
+          aria-label={visible ? "Hide password or PIN" : "Show password or PIN"}
+          className="agro-inline-micro absolute right-1.5 min-h-[36px] px-2.5 rounded-lg text-[11px] font-extrabold text-[#3E4F47] hover:bg-white/60"
+        >
+          {visible ? "Hide" : "Show"}
+        </button>
+      </div>
+      {error && (
+        <p id={errorId} role="alert" className="mt-1 text-[11px] font-bold text-[#B43C2E]">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AgroTooltip({ term, description }) {
+  const [open, setOpen] = useState(false);
+  const tipId = useMemo(() => `tip-${Math.random().toString(36).slice(2, 8)}`, []);
+  return (
+    <span
+      className="relative inline-flex items-center align-middle ml-1"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
+        aria-label={`Explain ${term}`}
+        aria-describedby={open ? tipId : undefined}
+        className="agro-inline-micro inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#EFF1DC] border border-[#C6CEBA] text-[10px] font-black text-[#3E4F47] hover:bg-[#5E7F47] hover:text-white transition"
+      >
+        ?
+      </button>
+      {open && (
+        <span
+          id={tipId}
+          role="tooltip"
+          className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-60 p-2.5 rounded-xl bg-[#14281F] text-[#EDF2E8] text-[11px] leading-relaxed font-medium shadow-xl border border-[#334337] z-50 text-left pointer-events-none"
+        >
+          <strong className="block font-extrabold text-[#B8CFA6] mb-0.5">{term}</strong>
+          {description}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function AgroBreadcrumbs({ items = [], onNavigate }) {
+  if (!items || items.length <= 1) return null;
+  const last = items[items.length - 1];
+  const first = items[0];
+  return (
+    <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[#646E62] flex-wrap">
+      <button
+        type="button"
+        onClick={() => first.tab && onNavigate && onNavigate(first.tab)}
+        className="agro-inline-micro px-2 py-1 rounded-lg hover:bg-[#EFF1DC] font-bold text-[#3E4F47] min-h-[36px] inline-flex items-center"
+      >
+        {first.label}
+      </button>
+      {items.length > 2 && (
+        <>
+          <span aria-hidden="true" className="text-[#889485]">/</span>
+          <span className="sm:hidden text-[#889485] px-1">…</span>
+          {items.slice(1, -1).map((mid, i) => (
+            <React.Fragment key={i}>
+              <button
+                type="button"
+                onClick={() => mid.tab && onNavigate && onNavigate(mid.tab)}
+                className="agro-inline-micro hidden sm:inline-flex items-center px-2 py-1 rounded-lg hover:bg-[#EFF1DC] font-semibold text-[#3E4F47] min-h-[36px]"
+              >
+                {mid.label}
+              </button>
+              <span aria-hidden="true" className="hidden sm:inline text-[#889485]">/</span>
+            </React.Fragment>
+          ))}
+        </>
+      )}
+      <span aria-hidden="true" className="text-[#889485]">/</span>
+      <span aria-current="page" className="px-2 py-1 font-extrabold text-[#252525] truncate max-w-[200px] sm:max-w-none">
+        {last.label}
+      </span>
+    </nav>
+  );
+}
+
+function useDebouncedDraftAutosave(storageKey, data, { enabled = true, excludeKeys = ["pin", "password", "otp", "token"] } = {}) {
+  const [status, setStatus] = useState("idle"); // idle | saving | saved | failed
+  const [lastSavedAt, setLastSavedAt] = useState(null);
+
+  const sanitize = useCallback((obj) => {
+    const clean = {};
+    Object.entries(obj || {}).forEach(([k, v]) => {
+      const low = k.toLowerCase();
+      if (excludeKeys.some((ex) => low.includes(ex))) return;
+      clean[k] = v;
+    });
+    return clean;
+  }, [excludeKeys]);
+
+  const persistNow = useCallback(() => {
+    if (!enabled || !storageKey) return;
+    try {
+      const payload = { data: sanitize(data), updatedAt: new Date().toISOString() };
+      localStorage.setItem(storageKey, JSON.stringify(payload));
+      setStatus("saved");
+      setLastSavedAt(payload.updatedAt);
+    } catch (e) {
+      setStatus("failed");
+    }
+  }, [enabled, storageKey, data, sanitize]);
+
+  useEffect(() => {
+    if (!enabled || !storageKey) return undefined;
+    setStatus("saving");
+    const timer = window.setTimeout(persistNow, 650);
+    return () => window.clearTimeout(timer);
+  }, [enabled, storageKey, JSON.stringify(data)]);
+
+  const clearDraft = useCallback(() => {
+    if (!storageKey) return;
+    try { localStorage.removeItem(storageKey); } catch (e) {}
+    setStatus("idle");
+  }, [storageKey]);
+
+  return { status, lastSavedAt, retrySave: persistNow, clearDraft };
+}
+
+function DraftStatusBadge({ status, onRetry }) {
+  if (!status || status === "idle") return null;
+  if (status === "saving") {
+    return <span className="text-[11px] font-bold text-[#646E62]">Saving draft…</span>;
+  }
+  if (status === "saved") {
+    return <span className="text-[11px] font-bold text-[#4D6B39]">Draft saved locally</span>;
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#B43C2E]">
+      <span>Autosave failed</span>
+      {onRetry && (
+        <button type="button" onClick={onRetry} className="agro-inline-micro underline font-extrabold">
+          Retry
+        </button>
+      )}
+    </span>
+  );
+}
+
+function GlobalSearchModal({ open, onClose, onNavigate, onSelectParcel, onToast }) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 40);
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, onClose]);
+
+  const executeSearch = useCallback(async (q) => {
+    const trimmed = q.trim();
+    if (!trimmed) {
+      setResults(null);
+      setError("");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      const data = await window.AgriAPI.globalSearch(trimmed, 6);
+      setResults(data);
+    } catch (err) {
+      setError(err.message || "Search failed");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const id = window.setTimeout(() => executeSearch(query), 250);
+    return () => window.clearTimeout(id);
+  }, [open, query, executeSearch]);
+
+  if (!open) return null;
+  const groups = results?.groups || {};
+  const parcels = groups.parcels || [];
+  const reports = groups.reports || [];
+  const crops = groups.crops || [];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-start justify-center p-3 sm:p-6 pt-14 sm:pt-20"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Global search"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white border border-[#DCE2D5] rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="p-3 border-b border-[#DCE2D5] flex items-center gap-2">
+          <AgroIcon name="search" className="w-4 h-4 text-[#646E62] shrink-0" />
+          <input
+            ref={inputRef}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search your parcels, diagnostic scans, or 104 crops…"
+            aria-label="Search parcels, reports, and crops"
+            className="flex-1 min-h-[44px] px-2 bg-transparent text-sm text-[#252525] focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close global search"
+            className="px-3 rounded-xl bg-[#F3F5F0] text-xs font-bold text-[#3E4F47]"
+          >
+            Esc
+          </button>
+        </div>
+        <div className="max-h-[65vh] overflow-y-auto p-3 space-y-4 text-xs">
+          {!query.trim() && (
+            <p className="text-center text-[#646E62] py-6">
+              Type a crop name, farm parcel, symptom, or report ID. Shortcut: <kbd className="px-1.5 py-0.5 rounded bg-[#EFF1DC] border border-[#D5D8B3] font-mono">Ctrl+K</kbd>
+            </p>
+          )}
+          {loading && <p className="text-center text-[#646E62] py-6 font-bold">Searching your workspace…</p>}
+          {error && (
+            <div className="p-3 rounded-xl bg-[#FAF0ED] border border-[#E8C4BE] text-[#96473A] flex items-center justify-between">
+              <span className="font-bold">{error}</span>
+              <button type="button" onClick={() => executeSearch(query)} className="px-3 py-1 rounded-lg bg-white border border-[#E8C4BE] font-extrabold">Retry</button>
+            </div>
+          )}
+          {!loading && !error && results && results.total === 0 && (
+            <p className="text-center text-[#646E62] py-6">No matching parcels, scans, or crop protocols found for “{query}”.</p>
+          )}
+          {parcels.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#646E62]">My Farm Parcels</div>
+              {parcels.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    if (onSelectParcel) onSelectParcel(p.id);
+                    if (onNavigate) onNavigate("dashboard");
+                    if (onToast) onToast("Parcel Switched", p.title);
+                    onClose();
+                  }}
+                  className="w-full text-left p-2.5 rounded-xl bg-[#FAFBEE] hover:bg-[#EBF2E4] border border-[#DCE2D5] flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <div className="font-extrabold text-[#252525]">{p.title}</div>
+                    <div className="text-[11px] text-[#646E62]">{p.subtitle}</div>
+                  </div>
+                  <span className="text-[11px] font-bold text-[#4D6B39]">Open →</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {reports.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#646E62]">Diagnostic Scans</div>
+              {reports.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => { if (onNavigate) onNavigate("dashboard"); onClose(); }}
+                  className="w-full text-left p-2.5 rounded-xl bg-[#FAFBEE] hover:bg-[#EBF2E4] border border-[#DCE2D5] flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <div className="font-extrabold text-[#252525]">{r.title}</div>
+                    <div className="text-[11px] text-[#646E62]">{r.subtitle}</div>
+                  </div>
+                  <span className="text-[11px] font-bold text-[#4D6B39]">View →</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {crops.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#646E62]">104 Crops Agronomic Guide</div>
+              {crops.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => { if (onNavigate) onNavigate("advisory"); onClose(); }}
+                  className="w-full text-left p-2.5 rounded-xl bg-[#FAFBEE] hover:bg-[#EBF2E4] border border-[#DCE2D5] flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <div className="font-extrabold text-[#252525]">{c.title}</div>
+                    <div className="text-[11px] text-[#646E62]">{c.subtitle}</div>
+                  </div>
+                  <span className="text-[11px] font-bold text-[#4D6B39]">Protocol →</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OnboardingTourModal({ open, onSkip, onComplete }) {
+  const [idx, setIdx] = useState(0);
+  const steps = [
+    {
+      title: "1. Personalized Field Telemetry",
+      body: "Track soil moisture, phenology day progress, NDVI/canopy health, and live Open-Meteo spray windows tailored to each parcel.",
+    },
+    {
+      title: "2. Vision AI Diagnosis Lab",
+      body: "Upload leaf or plant specimen photos for 54-class pathology detection paired with soil-climate risk modeling.",
+    },
+    {
+      title: "3. Real-Time Alerts & Offline Sync",
+      body: "Customize Diagnosis, Weather/Spray, and System notifications across In-App, Push, and Email while keeping critical Security Alerts always active.",
+    },
+    {
+      title: "4. Global Search & Dark Mode",
+      body: "Press Ctrl+K anywhere to jump across your parcels, reports, and 104 crops. Switch Light, Dark, or System themes from the top bar or Profile.",
+    },
+  ];
+  useEffect(() => {
+    if (!open) setIdx(0);
+  }, [open]);
+  if (!open) return null;
+  const cur = steps[idx];
+  return (
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Platform onboarding tour">
+      <div className="bg-white border border-[#DCE2D5] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5E7F47]">Quick Walkthrough · Step {idx + 1} of {steps.length}</span>
+          <button type="button" onClick={onSkip} className="text-xs font-bold text-[#646E62] hover:text-[#252525] px-2">Skip tour</button>
+        </div>
+        <h3 className="text-lg font-extrabold text-[#252525]">{cur.title}</h3>
+        <p className="text-xs text-[#3E4F47] leading-relaxed">{cur.body}</p>
+        <div className="flex items-center gap-1.5 pt-1">
+          {steps.map((_, i) => (
+            <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= idx ? "bg-[#5E7F47]" : "bg-[#DCE2D5]"}`} />
+          ))}
+        </div>
+        <div className="flex items-center justify-between gap-2 pt-2">
+          <button
+            type="button"
+            disabled={idx === 0}
+            onClick={() => setIdx((n) => Math.max(0, n - 1))}
+            className="px-4 rounded-xl bg-[#F3F5F0] text-xs font-bold text-[#3E4F47] disabled:opacity-40"
+          >
+            Back
+          </button>
+          {idx < steps.length - 1 ? (
+            <button
+              type="button"
+              onClick={() => setIdx((n) => n + 1)}
+              className="th-btn-primary px-5 rounded-xl text-xs font-extrabold"
+            >
+              Next →
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onComplete}
+              className="th-btn-primary px-5 rounded-xl text-xs font-extrabold"
+            >
+              Finish Tour
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NotificationPreferencesMatrix({ farmerId, onToast }) {
+  const [matrix, setMatrix] = useState(null);
+  const [version, setVersion] = useState(1);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    window.AgriAPI.getNotificationConfig(farmerId).then((cfg) => {
+      if (!active || !cfg) return;
+      if (cfg.channel_preferences) setMatrix(cfg.channel_preferences);
+      if (cfg.version) setVersion(cfg.version);
+    });
+    return () => { active = false; };
+  }, [farmerId]);
+
+  if (!matrix) return null;
+
+  const rows = [
+    { key: "diagnosis", label: "Crop Diagnosis Reports", locked: false },
+    { key: "weather_spray", label: "Weather & Spray Windows", locked: false },
+    { key: "system_updates", label: "Agronomic & Feature Updates", locked: false },
+    { key: "security_alerts", label: "Account & Security Alerts", locked: true },
+  ];
+  const channels = [
+    { key: "in_app", label: "In-App" },
+    { key: "push", label: "Push / WA" },
+    { key: "email", label: "Email" },
+  ];
+
+  const handleToggle = async (typeKey, chKey) => {
+    if (typeKey === "security_alerts") return;
+    const prev = matrix;
+    const next = {
+      ...matrix,
+      [typeKey]: { ...matrix[typeKey], [chKey]: !matrix[typeKey]?.[chKey] },
+      security_alerts: { in_app: true, push: true, email: true },
+    };
+    setMatrix(next);
+    setSaving(true);
+    try {
+      const updated = await window.AgriAPI.saveNotificationConfig({
+        farmer_id: farmerId,
+        channel_preferences: next,
+        version,
+      });
+      if (updated?.channel_preferences) setMatrix(updated.channel_preferences);
+      if (updated?.version) setVersion(updated.version);
+      if (onToast) onToast("Notification Preferences Saved", "Synced across channels.");
+    } catch (err) {
+      setMatrix(prev);
+      if (onToast) onToast("Update Failed", err.message || "Could not update preferences", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <div>
+          <h4 className="text-sm font-extrabold text-[#252525]">Notification Channels by Alert Type</h4>
+          <p className="text-xs text-[#646E62]">Choose how each alert reaches you. Security alerts stay active to protect your account.</p>
+        </div>
+        {saving && <span className="text-[11px] font-bold text-[#5E7F47]">Syncing…</span>}
+      </div>
+      <div className="overflow-x-auto border border-[#DCE2D5] rounded-2xl">
+        <table className="w-full text-xs text-left border-collapse">
+          <thead className="bg-[#F3F5F0] text-[#3E4F47]">
+            <tr>
+              <th className="p-3 font-extrabold">Alert Type</th>
+              {channels.map((c) => <th key={c.key} className="p-3 font-extrabold text-center">{c.label}</th>)}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#DCE2D5]">
+            {rows.map((r) => (
+              <tr key={r.key} className="bg-white">
+                <td className="p-3 font-bold text-[#252525]">
+                  <span>{r.label}</span>
+                  {r.locked && <span className="ml-2 px-2 py-0.5 rounded-full bg-[#EBF2E4] text-[#425C31] text-[10px] font-extrabold">Always On</span>}
+                </td>
+                {channels.map((c) => {
+                  const checked = r.locked ? true : Boolean(matrix[r.key]?.[c.key]);
+                  return (
+                    <td key={c.key} className="p-2 text-center">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={checked}
+                        disabled={r.locked || saving}
+                        aria-label={`${r.label} via ${c.label}`}
+                        onClick={() => handleToggle(r.key, c.key)}
+                        className={`agro-inline-micro min-w-[44px] min-h-[36px] px-3 rounded-lg font-extrabold text-[11px] border transition ${
+                          checked
+                            ? "bg-[#5E7F47] text-white border-[#4D6B39]"
+                            : "bg-[#F3F5F0] text-[#646E62] border-[#DCE2D5]"
+                        } ${r.locked ? "opacity-80 cursor-not-allowed" : "hover:opacity-90"}`}
+                      >
+                        {checked ? "ON" : "OFF"}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 
@@ -3177,6 +3770,17 @@ function App() {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [parcelModal, setParcelModal] = useState(null);
   const [deletingParcelId, setDeletingParcelId] = useState(null);
+  const [themePref, setThemePref] = useState(() => {
+    try { return localStorage.getItem("agrovision_theme") || "system"; } catch (e) { return "system"; }
+  });
+  const [layoutPref, setLayoutPref] = useState(() => {
+    try { return localStorage.getItem("agrovision_layout") || "comfortable"; } catch (e) { return "comfortable"; }
+  });
+  const [prefVersion, setPrefVersion] = useState(1);
+  const [showSearchModal, setShowSearchModal] = useState(false);
+  const [showTourModal, setShowTourModal] = useState(false);
+  const parcelModalOpenRef = useRef(false);
+  parcelModalOpenRef.current = Boolean(parcelModal);
   const [notifTargetPhone, setNotifTargetPhone] = useState(() => {
     try {
       const saved = localStorage.getItem("agro_notif_target");
@@ -3201,6 +3805,74 @@ function App() {
     setToast({ title, message, type });
     setTimeout(() => setToast(null), 4000);
   };
+
+  useEffect(() => {
+    applyThemeAndLayoutToDom(themePref, layoutPref);
+    if (themePref !== "system" || typeof window === "undefined" || !window.matchMedia) return undefined;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const listener = () => applyThemeAndLayoutToDom("system", layoutPref);
+    if (mq.addEventListener) mq.addEventListener("change", listener);
+    return () => { if (mq.removeEventListener) mq.removeEventListener("change", listener); };
+  }, [themePref, layoutPref]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (!currentUser || !currentUser.onboarded) return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+      const isInput = tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setShowSearchModal(true);
+      } else if (e.key === "/" && !isInput) {
+        e.preventDefault();
+        setShowSearchModal(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [currentUser?.onboarded]);
+
+  const updateSyncedPreferences = async (patch) => {
+    const nextTheme = patch.theme || themePref;
+    const nextLayout = patch.layout || layoutPref;
+    if (patch.theme) setThemePref(nextTheme);
+    if (patch.layout) setLayoutPref(nextLayout);
+    if (patch.language) handleSetLang(patch.language);
+    if (!currentUser || !currentUser.auth_token) return;
+    try {
+      const saved = await window.AgriAPI.savePreferences({
+        ...patch,
+        version: prefVersion,
+      });
+      if (saved?.version) setPrefVersion(saved.version);
+    } catch (err) {
+      if (err?.code === "VERSION_CONFLICT") {
+        const latest = await window.AgriAPI.getPreferences();
+        if (latest) {
+          setPrefVersion(latest.version || 1);
+          if (latest.theme) setThemePref(latest.theme);
+          if (latest.layout) setLayoutPref(latest.layout);
+        }
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!currentUser || !currentUser.auth_token) return undefined;
+    let active = true;
+    window.AgriAPI.getPreferences().then((prefs) => {
+      if (!active || !prefs) return;
+      if (prefs.theme) setThemePref(prefs.theme);
+      if (prefs.layout) setLayoutPref(prefs.layout);
+      if (prefs.language) handleSetLang(prefs.language);
+      if (prefs.version) setPrefVersion(prefs.version);
+      if (currentUser.onboarded && prefs.tutorial_completed === false) {
+        const seenLocal = localStorage.getItem(`agro_tour_seen_${currentUser.farmer_id}`);
+        if (!seenLocal) setShowTourModal(true);
+      }
+    });
+    return () => { active = false; };
+  }, [currentUser?.farmer_id, currentUser?.onboarded]);
 
   // Close popovers on click outside
   useEffect(() => {
@@ -3265,7 +3937,10 @@ function App() {
       if (nowKey !== todayDateKey) {
         setTodayDateKey(nowKey);
       }
-      setTelemetryTick((n) => n + 1);
+      if (!parcelModalOpenRef.current) {
+        refreshUserWorkspaceData(currentUser);
+        setTelemetryTick((n) => n + 1);
+      }
     };
     const dateTimer = window.setInterval(() => {
       const nowKey = new Date().toISOString().slice(0, 10);
@@ -3275,18 +3950,28 @@ function App() {
       }
     }, 60000);
     const refreshTimer = window.setInterval(() => {
-      setTelemetryTick((n) => n + 1);
+      if (!parcelModalOpenRef.current) setTelemetryTick((n) => n + 1);
     }, 300000);
     const onVisibility = () => {
       if (document.visibilityState === "visible") checkRollover();
     };
+    const onFocusOrOnline = () => {
+      if (!parcelModalOpenRef.current) {
+        refreshUserWorkspaceData(currentUser);
+        setTelemetryTick((n) => n + 1);
+      }
+    };
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onFocusOrOnline);
+    window.addEventListener("online", onFocusOrOnline);
     return () => {
       window.clearInterval(dateTimer);
       window.clearInterval(refreshTimer);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onFocusOrOnline);
+      window.removeEventListener("online", onFocusOrOnline);
     };
-  }, [currentUser?.onboarded, todayDateKey]);
+  }, [currentUser?.farmer_id, currentUser?.onboarded, todayDateKey]);
 
   // Fetch free Open-Meteo live telemetry & persistent daily prediction model whenever active parcel or day changes
   useEffect(() => {
@@ -3492,14 +4177,16 @@ function App() {
     }
   }, [currentUser, activeTab]);
 
-  const navItems = [
-    { id: "dashboard", label: t("nav_dashboard", "Dashboard"), shortLabel: lang === "hi" ? "होम" : lang === "pa" ? "ਘਰ" : "Home", icon: "M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 12a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z" },
+  const effectiveRole = String(currentUser?.role || "farmer").toLowerCase();
+  const allNavItems = [
+    { id: "dashboard", label: t("nav_dashboard", "Dashboard"), shortLabel: lang === "hi" ? "होम" : lang === "pa" ? "ਘਰ" : "Home", roles: ["farmer", "agronomist", "admin", "farm owner", "lead agronomist", "farm owner & operator", "google verified farmer"], icon: "M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 12a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z" },
     { id: "diagnosis", label: t("nav_diagnosis", "Diagnosis Lab"), shortLabel: lang === "hi" ? "जांच" : lang === "pa" ? "ਜਾਂਚ" : "Scan", icon: "M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" },
     { id: "geospatial", label: t("nav_geospatial", "GIS Farm Map"), shortLabel: lang === "hi" ? "मानचित्र" : lang === "pa" ? "ਨਕਸ਼ਾ" : "Map", icon: "M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" },
     { id: "analytics", label: t("nav_climate", "Climate Analytics"), shortLabel: lang === "hi" ? "मौसम" : lang === "pa" ? "ਮੌਸਮ" : "Climate", icon: "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" },
     { id: "advisory", label: t("nav_crops", "104 Crops Guide"), shortLabel: lang === "hi" ? "फसलें" : lang === "pa" ? "ਫ਼ਸਲਾਂ" : "Crops", icon: "M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" },
     { id: "assistant", label: t("nav_chat", "Kisan AI Assistant"), shortLabel: lang === "hi" ? "किसान AI" : lang === "pa" ? "ਕਿਸਾਨ AI" : "Kisan AI", icon: "M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" },
   ];
+  const navItems = allNavItems.filter((item) => !item.roles || item.roles.some((r) => effectiveRole.includes(r) || r === "farmer"));
 
   // Real-time Server-Sent Events (SSE) subscription for WhatsApp & SMS inbound/outbound alerts
   useEffect(() => {
@@ -3526,12 +4213,33 @@ function App() {
     });
 
     let es = null;
+    let pollTimer = null;
+    const startPollingFallback = () => {
+      if (pollTimer) return;
+      pollTimer = window.setInterval(() => {
+        if (!cancelled && !parcelModalOpenRef.current) {
+          refreshUserWorkspaceData(currentUser);
+        }
+      }, 30000);
+    };
     try {
       es = new EventSource(window.AgriAPI.getNotificationsStreamUrl(currentUser.farmer_id));
+      es.onerror = () => {
+        if (!cancelled) startPollingFallback();
+      };
       es.onmessage = (evt) => {
         try {
           const data = JSON.parse(evt.data);
-          if (!data || data.type === "connected" || !data.id) return;
+          if (!data || data.type === "connected") return;
+          if (data.type === "farmer_sync") {
+            if (parcelModalOpenRef.current) {
+              showToast("Updates Available", "Finish saving your parcel draft to sync remote updates.", "info");
+            } else {
+              refreshUserWorkspaceData(currentUser);
+            }
+            return;
+          }
+          if (!data.id) return;
           const isInbound = data.direction === "inbound";
           const chLabel = data.channel === "whatsapp" ? "WhatsApp" : "SMS";
           const newNotif = {
@@ -3561,6 +4269,7 @@ function App() {
 
     return () => {
       cancelled = true;
+      if (pollTimer) window.clearInterval(pollTimer);
       if (es) try { es.close(); } catch (e) {}
     };
   }, [currentUser?.farmer_id]);
@@ -3577,19 +4286,19 @@ function App() {
       {/* 1. HORIZONTAL TOP NAVIGATION — INVISIBLE ON AUTHENTICATION OR ONBOARDING */}
       {!isAuthScreen && !needsOnboarding && (
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#DCE2D5] shadow-xs select-none">
-        <div className="w-full px-3 sm:px-4 xl:px-5 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2 2xl:gap-4">
+        <div className="w-full px-2 sm:px-4 xl:px-5 h-14 sm:h-16 flex items-center justify-between gap-1 sm:gap-2 2xl:gap-4">
           
           {/* LEFT: BRAND TITLE WITH OFFICIAL LOGO */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 2xl:w-10 2xl:h-10 rounded-xl bg-[#14281F] flex items-center justify-center overflow-hidden shadow-xs border border-[#28402D] p-1 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
+            <div className="w-7 h-7 sm:w-9 sm:h-9 2xl:w-10 2xl:h-10 rounded-xl bg-[#14281F] flex items-center justify-center overflow-hidden shadow-xs border border-[#28402D] p-1 shrink-0">
               <img
                 src="images/agrovision_logo.jpg"
                 alt="AGROVISION Logo"
                 className="w-full h-full object-contain"
               />
             </div>
-            <div className="flex items-baseline gap-1.5 min-w-0">
-              <span className="text-base sm:text-lg 2xl:text-xl font-extrabold tracking-tight text-[#252525] font-sans truncate">
+            <div className="flex items-baseline gap-1 min-w-0">
+              <span className="text-xs sm:text-lg 2xl:text-xl font-extrabold tracking-tight text-[#252525] font-sans truncate">
                 AGROVISION
               </span>
             </div>
@@ -3614,8 +4323,30 @@ function App() {
           {/* HORIZONTAL NAV TABS WITH SLIDING SPRING INDICATOR */}
           <AnimatedNavTabs items={navItems} activeId={activeTab} onSelect={setActiveTab} />
 
-          {/* RIGHT: NOTIFICATIONS & PROFILE */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* RIGHT: GLOBAL SEARCH, THEME, HELP, NOTIFICATIONS & PROFILE */}
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowSearchModal(true)}
+              title="Search parcels, scans & crops (Ctrl+K)"
+              className="w-9 sm:w-11 h-11 2xl:w-auto 2xl:px-2.5 rounded-xl bg-[#F3F5F0] border border-[#DCE2D5] text-[#3E4F47] hover:bg-[#DCE2D5]/50 transition inline-flex items-center justify-center gap-1.5 text-[11px] font-bold"
+            >
+              <AgroIcon name="search" className="w-4 h-4" />
+              <span className="sr-only 2xl:not-sr-only">Search</span>
+            </button>
+            <ThemeToggleButton
+              themePref={themePref}
+              onChangeTheme={(next) => updateSyncedPreferences({ theme: next })}
+            />
+            <button
+              type="button"
+              onClick={() => setShowTourModal(true)}
+              title="Replay Platform Tour"
+              className="hidden sm:inline-flex w-11 h-11 rounded-xl bg-[#F3F5F0] border border-[#DCE2D5] text-[#3E4F47] hover:bg-[#DCE2D5]/50 transition items-center justify-center text-xs font-extrabold"
+            >
+              <span aria-hidden="true">?</span>
+              <span className="sr-only">Open onboarding tour & help</span>
+            </button>
             
             {/* PROMINENT MULTILINGUAL LANGUAGE BAR [ENGLISH | हिन्दी | ਪੰਜਾਬੀ] */}
             <div className="flex items-center bg-[#EBF2E4] p-0.5 sm:p-1 rounded-xl border border-[#B8CFA6]/80 shadow-xs">
@@ -3623,8 +4354,8 @@ function App() {
                 <AgroIcon name="globe" className="w-3.5 h-3.5" />
               </span>
               <button
-                onClick={() => handleSetLang("en")}
-                className={`px-1.5 sm:px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[10px] sm:text-[11px] 2xl:text-xs font-bold transition ${
+                onClick={() => updateSyncedPreferences({ language: "en" })}
+                className={`min-w-[26px] px-1.5 sm:px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[10px] sm:text-[11px] 2xl:text-xs font-bold transition ${
                   lang === "en"
                     ? "bg-[#5E7F47] text-white shadow-xs font-extrabold"
                     : "text-[#3E4F47] hover:text-[#252525] hover:bg-white/70"
@@ -3635,8 +4366,8 @@ function App() {
                 <span className="hidden sm:inline">English</span>
               </button>
               <button
-                onClick={() => handleSetLang("hi")}
-                className={`px-1.5 sm:px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[10px] sm:text-[11px] 2xl:text-xs font-bold transition ${
+                onClick={() => updateSyncedPreferences({ language: "hi" })}
+                className={`min-w-[26px] px-1.5 sm:px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[10px] sm:text-[11px] 2xl:text-xs font-bold transition ${
                   lang === "hi"
                     ? "bg-[#5E7F47] text-white shadow-xs font-extrabold"
                     : "text-[#3E4F47] hover:text-[#252525] hover:bg-white/70"
@@ -3647,8 +4378,8 @@ function App() {
                 <span className="hidden sm:inline">हिन्दी</span>
               </button>
               <button
-                onClick={() => handleSetLang("pa")}
-                className={`px-1.5 sm:px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[10px] sm:text-[11px] 2xl:text-xs font-bold transition ${
+                onClick={() => updateSyncedPreferences({ language: "pa" })}
+                className={`min-w-[26px] px-1.5 sm:px-2 2xl:px-3 py-1 2xl:py-1.5 rounded-lg text-[10px] sm:text-[11px] 2xl:text-xs font-bold transition ${
                   lang === "pa"
                     ? "bg-[#5E7F47] text-white shadow-xs font-extrabold"
                     : "text-[#3E4F47] hover:text-[#252525] hover:bg-white/70"
@@ -3664,15 +4395,15 @@ function App() {
             <div className="relative" ref={notifRef}>
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
-                className="w-9 h-9 rounded-xl bg-[#F3F5F0] border border-[#DCE2D5] text-[#3E4F47] flex items-center justify-center hover:bg-[#DCE2D5]/50 transition relative"
-                aria-label="Notifications"
+                className="w-9 sm:w-11 h-11 rounded-xl bg-[#F3F5F0] border border-[#DCE2D5] text-[#3E4F47] flex items-center justify-center hover:bg-[#DCE2D5]/50 transition relative"
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <span className="sr-only">Notifications</span>
+                <svg className="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                 </svg>
                 {unreadCount > 0 && (
                   <span className="absolute -top-1 -right-1 bg-[#C98842] text-white text-[9px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
-                    {unreadCount}
+                    {unreadCount}<span className="sr-only"> unread</span>
                   </span>
                 )}
               </button>
@@ -3704,8 +4435,10 @@ function App() {
             <div className="relative" ref={profileRef}>
               <button
                 onClick={() => setShowProfileMenu(!showProfileMenu)}
-                className="flex items-center gap-2 p-1 pl-2 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl hover:bg-[#DCE2D5]/50 transition"
+                aria-expanded={showProfileMenu}
+                className="flex items-center gap-2 p-1 sm:pl-2 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl hover:bg-[#DCE2D5]/50 transition"
               >
+                <span className="sr-only">Account menu</span>
                 <div className="text-left hidden sm:block">
                   <div className="text-[11px] font-bold text-[#252525] leading-tight">
                     {currentUser?.name || "Adhayan Dam"}
@@ -3828,7 +4561,18 @@ function App() {
       )}
 
       {/* 2. MAIN VIEWPORT AREA — FULL WIDTH, EXPANSIVE WHITESPACE */}
-      <main className={(isAuthScreen || needsOnboarding) ? "flex-1 flex flex-col w-full" : "flex-1 px-3 py-4 pb-24 sm:p-6 md:pb-8 space-y-4 sm:space-y-6 max-w-[1600px] w-full mx-auto"}>
+      <main id="main-content" tabIndex={-1} className={(isAuthScreen || needsOnboarding) ? "flex-1 flex flex-col w-full" : "flex-1 px-3 py-4 pb-24 sm:p-6 md:pb-8 space-y-4 sm:space-y-6 max-w-[1600px] w-full mx-auto focus:outline-none"}>
+        {!isAuthScreen && !needsOnboarding && activeTab !== "dashboard" && (
+          <AgroBreadcrumbs
+            items={[
+              { label: t("nav_dashboard", "Dashboard"), tab: "dashboard" },
+              ...(activeTab === "profile"
+                ? [{ label: currentUser?.name || "Farmer", tab: "profile" }, { label: t("farm_profile", "Farm Profile & Preferences") }]
+                : [{ label: navItems.find((i) => i.id === activeTab)?.label || activeTab }]),
+            ]}
+            onNavigate={(tab) => setActiveTab(tab)}
+          />
+        )}
         {!isAuthScreen && needsOnboarding && (
           <OnboardingView
             lang={lang}
@@ -3940,6 +4684,11 @@ function App() {
             onTelemetryUpdated={() => setTelemetryTick((n) => n + 1)}
             onToast={showToast}
             onNavigate={(tab) => setActiveTab(tab)}
+            themePref={themePref}
+            layoutPref={layoutPref}
+            onUpdatePreferences={updateSyncedPreferences}
+            onReplayTour={() => setShowTourModal(true)}
+            onRefreshWorkspace={() => refreshUserWorkspaceData(currentUser)}
           />
         )}
         {Boolean(lockedAccountInfo) && (
@@ -3993,6 +4742,7 @@ function App() {
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? "page" : undefined}
                   onClick={() => setActiveTab(item.id)}
                   className={`flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition ${
                     active
@@ -4005,7 +4755,7 @@ function App() {
                       active ? "bg-[#EBF0D9] shadow-xs border border-[#B8CFA6]/60" : ""
                     }`}
                   >
-                    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-4 h-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={active ? "2.2" : "1.8"} d={item.icon} />
                     </svg>
                   </span>
@@ -4058,6 +4808,33 @@ function App() {
           onConfirmDelete={handleDeleteAccount}
         />
       )}
+
+      <GlobalSearchModal
+        open={showSearchModal}
+        onClose={() => setShowSearchModal(false)}
+        onNavigate={(tab) => setActiveTab(tab)}
+        onSelectParcel={(id) => setCurrentParcelId(id)}
+        onToast={showToast}
+      />
+
+      <OnboardingTourModal
+        open={showTourModal}
+        onSkip={() => {
+          setShowTourModal(false);
+          if (currentUser?.farmer_id) {
+            try { localStorage.setItem(`agro_tour_seen_${currentUser.farmer_id}`, "1"); } catch (e) {}
+          }
+          updateSyncedPreferences({ tutorial_completed: true });
+        }}
+        onComplete={() => {
+          setShowTourModal(false);
+          if (currentUser?.farmer_id) {
+            try { localStorage.setItem(`agro_tour_seen_${currentUser.farmer_id}`, "1"); } catch (e) {}
+          }
+          updateSyncedPreferences({ tutorial_completed: true });
+          showToast("Tour Complete", "You can replay this guide anytime from '?' or Profile.");
+        }}
+      />
     </div>
   );
 }
@@ -4256,7 +5033,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
         </div>
 
         <ClickSpark block sparkColor="#5E7F47" sparkRadius={16} sparkSize={7} sparkCount={7}>
-          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full lg:w-auto">
+          <div className="grid grid-cols-1 xs:grid-cols-2 sm:flex sm:items-center gap-2 w-full lg:w-auto">
             <button
               onClick={handlePlayVoiceBriefing}
               className="th-btn-secondary text-xs px-3 sm:px-3.5 py-2 sm:py-1.5 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-xs truncate"
@@ -4265,7 +5042,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
               <AgroIcon name="volume" />
               <span className="truncate">{t("daily_voice_briefing", "Daily Voice Briefing")}</span>
             </button>
-            <Magnet padding={24} magnetStrength={8}>
+            <Magnet block padding={24} magnetStrength={8}>
               <button
                 onClick={() => onNavigate("diagnosis")}
                 className="th-btn-primary w-full sm:w-auto text-xs px-3 sm:px-3.5 py-2 sm:py-1.5 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-xs"
@@ -4356,7 +5133,13 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
           style={{ borderRadius: "16px", padding: "1rem", boxShadow: "var(--shadow-xs)" }}
         >
           <div>
-            <div className="text-xs font-bold text-[#646E62]">{t("card_sporulation_sgi", "Sporulation SGI")}</div>
+            <div className="text-xs font-bold text-[#646E62] flex items-center">
+              <span>{t("card_sporulation_sgi", "Sporulation SGI")}</span>
+              <AgroTooltip
+                term="Sporulation Growth Index (SGI)"
+                description="0–10 fungal spore germination risk model driven by ambient temperature, relative humidity, and leaf wetness duration."
+              />
+            </div>
             <div className="text-2xl font-extrabold text-[#646E62] mt-1 tabular-nums">
               <CountUp to={Number(sgiNum) || 0} decimals={1} suffix=" SGI" duration={0.75} easing="easeOut" trigger="load" replayOnHover />
             </div>
@@ -7486,10 +8269,19 @@ function OverviewView({ onNavigate, lang }) {
 // =========================================================================
 // 10. FARM PROFILE VIEW
 // =========================================================================
-function ProfileView({ parcel, parcels = [], currentParcelId, onSelectParcel, reports, currentUser, onOpenParcelModal, onDeleteParcel, deletingParcelId, onDeleteAccountRequest, onTelemetryUpdated, onToast, lang }) {
+function ProfileView({ parcel, parcels = [], currentParcelId, onSelectParcel, reports, currentUser, onOpenParcelModal, onDeleteParcel, deletingParcelId, onDeleteAccountRequest, onTelemetryUpdated, onToast, lang, themePref = "system", layoutPref = "comfortable", onUpdatePreferences, onReplayTour, onRefreshWorkspace }) {
   const t = (k, d) => (window.t ? window.t(k, d) : (d || k));
   const [soilProfile, setSoilProfile] = useState(null);
   const [manageParcels, setManageParcels] = useState(false);
+  const [deletedParcels, setDeletedParcels] = useState([]);
+  const [restoringId, setRestoringId] = useState(null);
+
+  useEffect(() => {
+    if (!currentUser?.farmer_id) return;
+    window.AgriAPI.getDeletedFarms().then((rows) => {
+      if (Array.isArray(rows)) setDeletedParcels(rows);
+    });
+  }, [currentUser?.farmer_id, parcels.length]);
   const parcelTilePalettes = [
     { bg: "from-[#5E7F47] to-[#3E5830]", accent: "#EBF2E4" },
     { bg: "from-[#C98842] to-[#986228]", accent: "#FDF4E7" },
@@ -7678,6 +8470,7 @@ function ProfileView({ parcel, parcels = [], currentParcelId, onSelectParcel, re
               <div className="group flex flex-col items-center w-28 sm:w-32">
                 <button
                   type="button"
+                  aria-label="Add Parcel"
                   onClick={() => onOpenParcelModal("add")}
                   className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-[#F3F5F0] hover:bg-[#EBF2E4] border-2 border-dashed border-[#B8CFA6] text-[#5E7F47] flex items-center justify-center transition-all duration-200 group-hover:scale-105 shadow-xs"
                 >
@@ -7721,6 +8514,118 @@ function ProfileView({ parcel, parcels = [], currentParcelId, onSelectParcel, re
               <div><span className="text-[#646E62]">Water Holding:</span> <b>{soilProfile.water_holding_capacity_pct}%</b></div>
               <div><span className="text-[#646E62]">EC Salinity:</span> <b>{soilProfile.electrical_conductivity_ds_m} dS/m</b></div>
               <div><span className="text-[#646E62]">Aquifer Depth:</span> <b>{soilProfile.water_table_depth_m != null ? `${soilProfile.water_table_depth_m} m` : "Tracked"}</b></div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Synced UX Preferences, Theme, Layout & Notification Matrix */}
+      <div className="th-card p-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2D5] pb-3">
+          <div>
+            <h3 className="text-base font-extrabold text-[#252525]">Appearance, Accessibility & Alert Preferences</h3>
+            <p className="text-xs text-[#646E62]">Synced automatically across your AGROVISION Web & Android sessions.</p>
+          </div>
+          {onReplayTour && (
+            <button
+              type="button"
+              onClick={onReplayTour}
+              className="px-3.5 py-2 rounded-xl bg-[#EFF1DC] border border-[#D5D8B3] text-xs font-extrabold text-[#3E4F47] hover:bg-[#EBF2E4]"
+            >
+              Replay Feature Tour
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-4 rounded-2xl bg-[#F3F5F0] border border-[#DCE2D5] space-y-2">
+            <div className="text-xs font-extrabold text-[#252525]">Color Theme</div>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: "light", label: "Light" },
+                { id: "dark", label: "Dark" },
+                { id: "system", label: "System" },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={themePref === opt.id}
+                  onClick={() => onUpdatePreferences && onUpdatePreferences({ theme: opt.id })}
+                  className={`py-2 px-3 rounded-xl text-xs font-extrabold border transition ${
+                    themePref === opt.id
+                      ? "bg-[#5E7F47] text-white border-[#4D6B39]"
+                      : "bg-white text-[#3E4F47] border-[#DCE2D5]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[#F3F5F0] border border-[#DCE2D5] space-y-2">
+            <div className="text-xs font-extrabold text-[#252525]">Dashboard Density</div>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { id: "comfortable", label: "Comfortable" },
+                { id: "compact", label: "Compact" },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={layoutPref === opt.id}
+                  onClick={() => onUpdatePreferences && onUpdatePreferences({ layout: opt.id })}
+                  className={`py-2 px-3 rounded-xl text-xs font-extrabold border transition ${
+                    layoutPref === opt.id
+                      ? "bg-[#5E7F47] text-white border-[#4D6B39]"
+                      : "bg-white text-[#3E4F47] border-[#DCE2D5]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {currentUser?.farmer_id && (
+          <NotificationPreferencesMatrix farmerId={currentUser.farmer_id} onToast={onToast} />
+        )}
+
+        {deletedParcels.length > 0 && (
+          <div className="p-4 rounded-2xl bg-[#FAFBEE] border border-[#DCE2D5] space-y-2.5">
+            <div className="text-xs font-extrabold text-[#252525]">Recently Removed Parcels (30-Day Recovery Trash)</div>
+            <div className="space-y-2">
+              {deletedParcels.map((dp) => (
+                <div key={dp.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[#DCE2D5] text-xs">
+                  <div>
+                    <span className="font-extrabold text-[#252525]">{dp.farm_name}</span>
+                    <span className="text-[#646E62] ml-2">
+                      {dp.current_crop} · Removed {dp.deleted_at && window.AgroTime ? window.AgroTime.formatDateTime(dp.deleted_at) : ""}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={restoringId === dp.id}
+                    onClick={async () => {
+                      setRestoringId(dp.id);
+                      try {
+                        await window.AgriAPI.restoreFarm(dp.id);
+                        setDeletedParcels((prev) => prev.filter((x) => x.id !== dp.id));
+                        if (onRefreshWorkspace) await onRefreshWorkspace();
+                        if (onToast) onToast("Parcel Restored", `${dp.farm_name} is active again.`);
+                      } catch (err) {
+                        if (onToast) onToast("Restore Failed", err.message, "error");
+                      } finally {
+                        setRestoringId(null);
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#5E7F47] text-white font-extrabold text-[11px] disabled:opacity-50"
+                  >
+                    {restoringId === dp.id ? "Restoring…" : "Restore Parcel"}
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -8601,36 +9506,27 @@ function AuthView({ currentUser, onLogin, onLogout, onNavigate, onAccountLocked,
               </div>
 
               {loginMethod === "pin" ? (
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="block text-xs font-bold text-[#3E4F47]">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="login-pin-input" className="block text-xs font-bold text-[#3E4F47]">
                       {lang === "hi" ? "सुरक्षा PIN / पासवर्ड" : lang === "pa" ? "ਸੁਰੱਖਿਆ PIN / ਪਾਸਵਰਡ" : "Security PIN / Password"}
                     </label>
                     <button
                       type="button"
                       onClick={() => { setLoginMethod("otp"); setError(""); }}
-                      className="text-[11px] font-bold text-[#5E7F47] hover:underline"
+                      className="agro-inline-micro text-[11px] font-bold text-[#5E7F47] hover:underline"
                     >
                       {lang === "hi" ? "PIN भूल गए? OTP भेजें" : lang === "pa" ? "PIN ਭੁੱਲ ਗਏ? OTP ਭੇਜੋ" : "Forgot PIN? Use WhatsApp OTP"}
                     </button>
                   </div>
-                  <div className="relative">
-                    <input
-                      type={showPin ? "text" : "password"}
-                      maxLength="32"
-                      value={pin}
-                      onChange={(e) => { setPin(e.target.value); if (error) setError(""); }}
-                      placeholder={lang === "hi" ? "अपना सुरक्षा PIN दर्ज करें" : lang === "pa" ? "ਆਪਣਾ ਸੁਰੱਖਿਆ PIN ਦਰਜ ਕਰੋ" : "Enter your 4+ char PIN"}
-                      className="w-full pr-16 pl-4 py-2.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs font-mono font-bold text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPin((v) => !v)}
-                      className="absolute right-3 top-2.5 text-[11px] font-bold text-[#646E62] hover:text-[#252525]"
-                    >
-                      {showPin ? (lang === "hi" ? "छिपाएं" : lang === "pa" ? "ਲੁਕਾਓ" : "Hide") : (lang === "hi" ? "दिखाएं" : lang === "pa" ? "ਦਿਖਾਓ" : "Show")}
-                    </button>
-                  </div>
+                  <PasswordField
+                    id="login-pin-input"
+                    value={pin}
+                    onChange={(e) => { setPin(e.target.value); if (error) setError(""); }}
+                    placeholder={lang === "hi" ? "अपना सुरक्षा PIN दर्ज करें" : lang === "pa" ? "ਆਪਣਾ ਸੁਰੱਖਿਆ PIN ਦਰਜ ਕਰੋ" : "Enter your 4+ char PIN"}
+                    autoComplete="current-password"
+                    maxLength={32}
+                  />
                 </div>
               ) : (
                 <div className="space-y-3 bg-[#F8FAF6] p-3 rounded-xl border border-[#DCE2D5]">
@@ -8664,13 +9560,14 @@ function AuthView({ currentUser, onLogin, onLogout, onNavigate, onAccountLocked,
                         placeholder={lang === "hi" ? "6 अंकों का WhatsApp OTP दर्ज करें" : lang === "pa" ? "6 ਅੰਕਾਂ ਦਾ WhatsApp OTP ਦਰਜ ਕਰੋ" : "Enter 6-digit WhatsApp OTP"}
                         className="w-full px-3.5 py-2 bg-white border border-[#DCE2D5] rounded-xl text-xs font-mono font-bold tracking-widest text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none"
                       />
-                      <input
-                        type="password"
-                        maxLength="32"
+                      <PasswordField
+                        id="reset-new-pin-input"
                         value={newPin}
                         onChange={(e) => setNewPin(e.target.value)}
                         placeholder={lang === "hi" ? "वैकल्पिक: नया सुरक्षा PIN सेट करें (4+ अक्षर)" : lang === "pa" ? "ਵਿਕਲਪਿਕ: ਨਵਾਂ ਸੁਰੱਖਿਆ PIN ਸੈੱਟ ਕਰੋ (4+ ਅੱਖਰ)" : "Optional: Set/Update Security PIN (4+ chars)"}
-                        className="w-full px-3.5 py-2 bg-white border border-[#DCE2D5] rounded-xl text-xs font-mono text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none"
+                        autoComplete="new-password"
+                        maxLength={32}
+                        className="bg-white"
                       />
                     </>
                   )}
@@ -8776,35 +9673,27 @@ function AuthView({ currentUser, onLogin, onLogout, onNavigate, onAccountLocked,
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-bold text-[#3E4F47] mb-1">
-                    {lang === "hi" ? "सुरक्षा PIN बनाएं" : lang === "pa" ? "ਸੁਰੱਖਿਆ PIN ਬਣਾਓ" : "Create Security PIN"}
-                  </label>
-                  <input
-                    type="password"
-                    maxLength="32"
-                    value={signupPin}
-                    onChange={(e) => setSignupPin(e.target.value)}
-                    placeholder="4+ chars"
-                    className="w-full p-2.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs font-mono text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#3E4F47] mb-1">
-                    {lang === "hi" ? "PIN की पुष्टि करें" : lang === "pa" ? "PIN ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ" : "Confirm PIN"}
-                  </label>
-                  <input
-                    type="password"
-                    maxLength="32"
-                    value={signupConfirmPin}
-                    onChange={(e) => setSignupConfirmPin(e.target.value)}
-                    placeholder="Re-enter PIN"
-                    className="w-full p-2.5 bg-[#EBF2E4] border border-[#DCE2D5] rounded-xl text-xs font-mono text-[#252525] focus:ring-2 focus:ring-[#88A76E] focus:outline-none"
-                    required
-                  />
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <PasswordField
+                  id="signup-pin-input"
+                  label={lang === "hi" ? "सुरक्षा PIN बनाएं" : lang === "pa" ? "ਸੁਰੱਖਿਆ PIN ਬਣਾਓ" : "Create Security PIN"}
+                  value={signupPin}
+                  onChange={(e) => setSignupPin(e.target.value)}
+                  placeholder="4+ chars"
+                  autoComplete="new-password"
+                  maxLength={32}
+                  required
+                />
+                <PasswordField
+                  id="signup-confirm-pin-input"
+                  label={lang === "hi" ? "PIN की पुष्टि करें" : lang === "pa" ? "PIN ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ" : "Confirm PIN"}
+                  value={signupConfirmPin}
+                  onChange={(e) => setSignupConfirmPin(e.target.value)}
+                  placeholder="Re-enter PIN"
+                  autoComplete="new-password"
+                  maxLength={32}
+                  required
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
@@ -9559,18 +10448,57 @@ function ReportDetailModal({ report, parcel, currentUser, lang, onClose, onNewSc
 function ParcelFormModal({ mode, initialParcel, currentUser, lang, onClose, onSaved, onDelete, onToast }) {
   const t = (k, d) => (window.t ? window.t(k, d) : (d || k));
   const isEdit = mode === "edit" && initialParcel;
-  const [farmName, setFarmName] = useState(isEdit ? (initialParcel.name || "") : "");
-  const [state, setState] = useState(isEdit ? (initialParcel.state || "Punjab") : "Punjab");
-  const [district, setDistrict] = useState(isEdit ? (initialParcel.district || "") : "");
-  const [crop, setCrop] = useState(isEdit ? (initialParcel.crop || "Wheat") : "Wheat");
-  const [stage, setStage] = useState(isEdit ? (initialParcel.rawStage || "Vegetative") : "Vegetative");
-  const [acreage, setAcreage] = useState(isEdit ? String(initialParcel.acreageNum || 2.5) : "3.0");
-  const [soilType, setSoilType] = useState(isEdit ? (initialParcel.soil || "Alluvial Loam") : "Alluvial Loam");
-  const [sowingDate, setSowingDate] = useState(isEdit ? (initialParcel.rawSowingDate || "") : new Date().toISOString().slice(0, 10));
-  const [lat, setLat] = useState(isEdit ? (initialParcel.lat || 23.2324) : 23.2324);
-  const [lon, setLon] = useState(isEdit ? (initialParcel.lon || 87.8615) : 87.8615);
+  const draftKey = !isEdit && currentUser?.farmer_id ? `agro_draft_parcel_${currentUser.farmer_id}` : null;
+  const restoredDraft = useMemo(() => {
+    if (!draftKey) return null;
+    try {
+      const parsed = JSON.parse(localStorage.getItem(draftKey) || "null");
+      return parsed?.data || null;
+    } catch (e) {
+      return null;
+    }
+  }, [draftKey]);
+
+  const [farmName, setFarmName] = useState(isEdit ? (initialParcel.name || "") : (restoredDraft?.farmName || ""));
+  const [state, setState] = useState(isEdit ? (initialParcel.state || "Punjab") : (restoredDraft?.state || "Punjab"));
+  const [district, setDistrict] = useState(isEdit ? (initialParcel.district || "") : (restoredDraft?.district || ""));
+  const [crop, setCrop] = useState(isEdit ? (initialParcel.crop || "Wheat") : (restoredDraft?.crop || "Wheat"));
+  const [stage, setStage] = useState(isEdit ? (initialParcel.rawStage || "Vegetative") : (restoredDraft?.stage || "Vegetative"));
+  const [acreage, setAcreage] = useState(isEdit ? String(initialParcel.acreageNum || 2.5) : (restoredDraft?.acreage || "3.0"));
+  const [soilType, setSoilType] = useState(isEdit ? (initialParcel.soil || "Alluvial Loam") : (restoredDraft?.soilType || "Alluvial Loam"));
+  const [sowingDate, setSowingDate] = useState(isEdit ? (initialParcel.rawSowingDate || "") : (restoredDraft?.sowingDate || new Date().toISOString().slice(0, 10)));
+  const [lat, setLat] = useState(isEdit ? (initialParcel.lat || 23.2324) : (restoredDraft?.lat || 23.2324));
+  const [lon, setLon] = useState(isEdit ? (initialParcel.lon || 87.8615) : (restoredDraft?.lon || 87.8615));
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [conflictBanner, setConflictBanner] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const farmNameRef = useRef(null);
+  const districtRef = useRef(null);
+  const acreageRef = useRef(null);
+
+  const draftPayload = { farmName, state, district, crop, stage, acreage, soilType, sowingDate, lat, lon };
+  const { status: draftStatus, retrySave, clearDraft } = useDebouncedDraftAutosave(draftKey, draftPayload, {
+    enabled: Boolean(draftKey) && dirty,
+  });
+
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
+  const requestClose = () => {
+    if (dirty && !window.confirm("You have unsaved changes in this parcel form. Discard changes and close?")) {
+      return;
+    }
+    onClose();
+  };
 
   const allCrops = (typeof window !== "undefined" && Array.isArray(window.CROPS_104_DATA) && window.CROPS_104_DATA.length > 0)
     ? window.CROPS_104_DATA
@@ -9583,37 +10511,63 @@ function ParcelFormModal({ mode, initialParcel, currentUser, lang, onClose, onSa
       setLat(res[0].latitude);
       setLon(res[0].longitude);
       if (res[0].state) setState(res[0].state);
+      setDirty(true);
       if (onToast) onToast("Coordinates Updated", `${res[0].latitude}, ${res[0].longitude}`);
     }
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (saving || deleting) return;
+    const errs = {};
+    if (!farmName.trim()) errs.farmName = "Farm / plot name is required.";
+    if (!district.trim()) errs.district = "District or village name is required.";
+    const parsedAcre = parseFloat(acreage);
+    if (!Number.isFinite(parsedAcre) || parsedAcre <= 0 || parsedAcre > 100000) {
+      errs.acreage = "Enter a valid area greater than 0 acres.";
+    }
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      if (errs.farmName) farmNameRef.current?.focus();
+      else if (errs.district) districtRef.current?.focus();
+      else if (errs.acreage) acreageRef.current?.focus();
+      return;
+    }
+    setFieldErrors({});
+    setConflictBanner("");
     setSaving(true);
     try {
       const payload = {
         farmer_id: currentUser.farmer_id,
-        farm_name: farmName.trim() || "New Plot",
+        farm_name: farmName.trim(),
         state,
-        district: district.trim() || "Central",
-        region: `${district.trim() || "Central"}, ${state}`,
+        district: district.trim(),
+        region: `${district.trim()}, ${state}`,
         latitude: parseFloat(lat),
         longitude: parseFloat(lon),
-        acreage: parseFloat(acreage) || 2.5,
+        acreage: parsedAcre,
         current_crop: crop,
         crop_stage: stage,
         soil_type: soilType,
         sowing_date: sowingDate || null,
+        ...(isEdit ? { version: initialParcel.version || 1 } : {}),
       };
       if (isEdit) {
-        await window.AgriAPI.updateFarm(initialParcel.id, payload);
-        if (onToast) onToast("Parcel Updated", `${payload.farm_name} saved.`);
+        const res = await window.AgriAPI.updateFarm(initialParcel.id, payload);
+        const dupMsg = res?.duplicate_warnings?.[0] ? ` ${res.duplicate_warnings[0]}` : "";
+        if (onToast) onToast("Parcel Updated", `${payload.farm_name} saved.${dupMsg}`);
       } else {
-        await window.AgriAPI.createFarm(payload);
-        if (onToast) onToast("Parcel Added", `${payload.farm_name} registered.`);
+        const res = await window.AgriAPI.createFarm(payload);
+        clearDraft();
+        const dupMsg = res?.duplicate_warnings?.[0] ? ` ${res.duplicate_warnings[0]}` : "";
+        if (onToast) onToast("Parcel Added", `${payload.farm_name} registered.${dupMsg}`);
       }
+      setDirty(false);
       onSaved();
     } catch (err) {
+      if (err?.code === "VERSION_CONFLICT") {
+        setConflictBanner("Another session updated this parcel first. Close and reopen to load the newest version before saving.");
+      }
       if (onToast) onToast("Save Failed", err.message, "error");
     } finally {
       setSaving(false);
@@ -9621,62 +10575,101 @@ function ParcelFormModal({ mode, initialParcel, currentUser, lang, onClose, onSa
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={isEdit ? "Edit Farm Parcel" : "Add New Farm Parcel"}>
       <div className="bg-white border border-[#DCE2D5] rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between border-b border-[#DCE2D5] pb-3">
-          <h3 className="text-base font-extrabold text-[#252525]">
-            {isEdit ? t("parcel_edit_title", "Edit Farm Parcel") : t("parcel_add_title", "Add New Farm Parcel")}
-          </h3>
-          <button onClick={onClose} className="w-7 h-7 rounded-lg bg-[#F3F5F0] text-xs font-bold">✕</button>
-        </div>
-        <form onSubmit={handleSave} className="space-y-3 text-xs">
           <div>
-            <label className="block font-bold text-[#3E4F47] mb-1">{t("onb_farm_name", "Farm / Plot Name")}</label>
-            <input type="text" required value={farmName} onChange={(e) => setFarmName(e.target.value)} className="w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl" />
+            <h3 className="text-base font-extrabold text-[#252525]">
+              {isEdit ? t("parcel_edit_title", "Edit Farm Parcel") : t("parcel_add_title", "Add New Farm Parcel")}
+            </h3>
+            <DraftStatusBadge status={draftStatus} onRetry={retrySave} />
+          </div>
+          <button type="button" onClick={requestClose} aria-label="Close parcel form" className="w-11 h-11 rounded-xl bg-[#F3F5F0] text-xs font-bold">✕</button>
+        </div>
+        {conflictBanner && (
+          <div role="alert" className="p-3 rounded-xl bg-[#FDF4E7] border border-[#E8CCA4] text-xs font-bold text-[#9A6121]">
+            {conflictBanner}
+          </div>
+        )}
+        <form onSubmit={handleSave} noValidate className="space-y-3 text-xs">
+          <div>
+            <label htmlFor="parcel-farm-name" className="block font-bold text-[#3E4F47] mb-1">{t("onb_farm_name", "Farm / Plot Name")}</label>
+            <input
+              id="parcel-farm-name"
+              ref={farmNameRef}
+              type="text"
+              required
+              value={farmName}
+              onChange={(e) => { setFarmName(e.target.value); setDirty(true); setFieldErrors((p) => ({ ...p, farmName: "" })); }}
+              aria-invalid={fieldErrors.farmName ? "true" : "false"}
+              className={`w-full p-2.5 bg-[#F3F5F0] border rounded-xl ${fieldErrors.farmName ? "border-[#B43C2E]" : "border-[#DCE2D5]"}`}
+            />
+            {fieldErrors.farmName && <p role="alert" className="mt-1 text-[11px] font-bold text-[#B43C2E]">{fieldErrors.farmName}</p>}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-[#3E4F47] mb-1">{t("onb_state", "State")}</label>
-              <select value={state} onChange={(e) => setState(e.target.value)} className="w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl">
+              <label htmlFor="parcel-state" className="block font-bold text-[#3E4F47] mb-1">{t("onb_state", "State")}</label>
+              <select id="parcel-state" value={state} onChange={(e) => { setState(e.target.value); setDirty(true); }} className="w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl">
                 {INDIA_STATES_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
             <div>
-              <label className="block font-bold text-[#3E4F47] mb-1">{t("onb_district", "District / Village")}</label>
+              <label htmlFor="parcel-district" className="block font-bold text-[#3E4F47] mb-1">{t("onb_district", "District / Village")}</label>
               <div className="flex gap-1">
-                <input type="text" required value={district} onChange={(e) => setDistrict(e.target.value)} className="w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl" />
+                <input
+                  id="parcel-district"
+                  ref={districtRef}
+                  type="text"
+                  required
+                  value={district}
+                  onChange={(e) => { setDistrict(e.target.value); setDirty(true); setFieldErrors((p) => ({ ...p, district: "" })); }}
+                  aria-invalid={fieldErrors.district ? "true" : "false"}
+                  className={`w-full p-2.5 bg-[#F3F5F0] border rounded-xl ${fieldErrors.district ? "border-[#B43C2E]" : "border-[#DCE2D5]"}`}
+                />
                 <button type="button" onClick={handleGeocode} className="px-2.5 rounded-xl bg-[#5E7F47] text-white font-bold">Pin</button>
               </div>
+              {fieldErrors.district && <p role="alert" className="mt-1 text-[11px] font-bold text-[#B43C2E]">{fieldErrors.district}</p>}
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-[#3E4F47] mb-1">{t("onb_crop", "Primary Crop")}</label>
-              <select value={crop} onChange={(e) => setCrop(e.target.value)} className="w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl">
+              <label htmlFor="parcel-crop" className="block font-bold text-[#3E4F47] mb-1">{t("onb_crop", "Primary Crop")}</label>
+              <select id="parcel-crop" value={crop} onChange={(e) => { setCrop(e.target.value); setDirty(true); }} className="w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl">
                 {allCrops.map((c, idx) => <option key={idx} value={c.crop_name}>{c.display_name || c.crop_name}</option>)}
               </select>
             </div>
             <div>
-              <label className="block font-bold text-[#3E4F47] mb-1">{t("onb_stage", "Growth Stage")}</label>
-              <select value={stage} onChange={(e) => setStage(e.target.value)} className="w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl">
+              <label htmlFor="parcel-stage" className="block font-bold text-[#3E4F47] mb-1">{t("onb_stage", "Growth Stage")}</label>
+              <select id="parcel-stage" value={stage} onChange={(e) => { setStage(e.target.value); setDirty(true); }} className="w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl">
                 {GROWTH_STAGES_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
-              <label className="block font-bold text-[#3E4F47] mb-1">{t("onb_acreage", "Acres")}</label>
-              <input type="number" step="0.5" min="0.5" value={acreage} onChange={(e) => setAcreage(e.target.value)} className="w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl" />
+              <label htmlFor="parcel-acreage" className="block font-bold text-[#3E4F47] mb-1">{t("onb_acreage", "Acres")}</label>
+              <input
+                id="parcel-acreage"
+                ref={acreageRef}
+                type="number"
+                step="0.5"
+                min="0.5"
+                value={acreage}
+                onChange={(e) => { setAcreage(e.target.value); setDirty(true); setFieldErrors((p) => ({ ...p, acreage: "" })); }}
+                aria-invalid={fieldErrors.acreage ? "true" : "false"}
+                className={`w-full p-2.5 bg-[#F3F5F0] border rounded-xl ${fieldErrors.acreage ? "border-[#B43C2E]" : "border-[#DCE2D5]"}`}
+              />
+              {fieldErrors.acreage && <p role="alert" className="mt-1 text-[11px] font-bold text-[#B43C2E]">{fieldErrors.acreage}</p>}
             </div>
             <div>
-              <label className="block font-bold text-[#3E4F47] mb-1">{t("onb_soil_type", "Soil")}</label>
-              <select value={soilType} onChange={(e) => setSoilType(e.target.value)} className="w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl">
+              <label htmlFor="parcel-soil" className="block font-bold text-[#3E4F47] mb-1">{t("onb_soil_type", "Soil")}</label>
+              <select id="parcel-soil" value={soilType} onChange={(e) => { setSoilType(e.target.value); setDirty(true); }} className="w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl">
                 {SOIL_TEXTURES_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
             <div>
-              <label className="block font-bold text-[#3E4F47] mb-1">{t("onb_sowing_date", "Sown")}</label>
-              <input type="date" value={sowingDate} onChange={(e) => setSowingDate(e.target.value)} className="w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl" />
+              <label htmlFor="parcel-sowing" className="block font-bold text-[#3E4F47] mb-1">{t("onb_sowing_date", "Sown")}</label>
+              <input id="parcel-sowing" type="date" value={sowingDate} onChange={(e) => { setSowingDate(e.target.value); setDirty(true); }} className="w-full p-2.5 bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl" />
             </div>
           </div>
           <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#DCE2D5]">
@@ -9688,6 +10681,7 @@ function ParcelFormModal({ mode, initialParcel, currentUser, lang, onClose, onSa
                   setDeleting(true);
                   try {
                     await onDelete(initialParcel);
+                    setDirty(false);
                     onClose();
                   } finally {
                     setDeleting(false);
@@ -9700,8 +10694,8 @@ function ParcelFormModal({ mode, initialParcel, currentUser, lang, onClose, onSa
               </button>
             ) : <div />}
             <div className="flex items-center gap-2">
-              <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#F3F5F0] font-bold text-[#3E4F47]">{t("parcel_cancel", "Cancel")}</button>
-              <button type="submit" disabled={saving || deleting} className="th-btn-primary px-5 py-2 rounded-xl font-extrabold">{saving ? "..." : t("parcel_save", "Save Parcel")}</button>
+              <button type="button" onClick={requestClose} className="px-4 py-2 rounded-xl bg-[#F3F5F0] font-bold text-[#3E4F47]">{t("parcel_cancel", "Cancel")}</button>
+              <button type="submit" disabled={saving || deleting} className="th-btn-primary px-5 py-2 rounded-xl font-extrabold">{saving ? "Saving…" : t("parcel_save", "Save Parcel")}</button>
             </div>
           </div>
         </form>

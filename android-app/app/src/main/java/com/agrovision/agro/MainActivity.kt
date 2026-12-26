@@ -11,18 +11,24 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.agrovision.agro.core.i18n.AppLanguage
 import com.agrovision.agro.core.i18n.LocaleManager
 import com.agrovision.agro.core.notifications.AgroLocalNotifier
 import com.agrovision.agro.core.notifications.HourlyFarmAlertWorker
 import com.agrovision.agro.core.session.SessionManager
+import com.agrovision.agro.core.session.SessionState
+import com.agrovision.agro.core.session.ThemeMode
 import com.agrovision.agro.core.theme.AgroTheme
 import com.agrovision.agro.data.repository.AssistantNotificationRepository
+import com.agrovision.agro.data.repository.AuthFarmRepository
 import com.agrovision.agro.ui.navigation.AgroAppRoot
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -39,6 +45,9 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var assistantNotificationRepository: AssistantNotificationRepository
+
+    @Inject
+    lateinit var authFarmRepository: AuthFarmRepository
 
     private var openNotificationsOnLaunch by mutableStateOf(false)
 
@@ -75,11 +84,28 @@ class MainActivity : AppCompatActivity() {
         requestNotificationsPermissionIfNeeded()
 
         setContent {
-            AgroTheme {
+            val sessionState by sessionManager.sessionFlow.collectAsStateWithLifecycle(
+                initialValue = SessionState(),
+            )
+            val darkTheme = when (sessionState.themeMode) {
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            }
+            LaunchedEffect(darkTheme) {
+                val barStyle = if (darkTheme) {
+                    SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+            }
+            AgroTheme(darkTheme = darkTheme) {
                 AgroAppRoot(
                     sessionManager = sessionManager,
                     localNotifier = localNotifier,
                     assistantNotificationRepository = assistantNotificationRepository,
+                    authFarmRepository = authFarmRepository,
                     openNotificationsOnLaunch = openNotificationsOnLaunch,
                 )
             }
