@@ -1,5 +1,6 @@
 package com.agrovision.agro.core.network
 
+import com.agrovision.agro.core.network.UnlockRequestResponse
 import com.agrovision.agro.data.model.AuthResponse
 import com.agrovision.agro.data.model.BridgeStatusOut
 import com.agrovision.agro.data.model.ChannelConfigUpdateRequest
@@ -97,6 +98,13 @@ interface AgroApiService {
         @Query("farmer_id") farmerId: String,
         @Header("Authorization") authorization: String? = null,
     ): DeleteAccountResponse
+
+    @Multipart
+    @POST("api/auth/unlock-request")
+    suspend fun submitUnlockRequest(
+        @Part voiceNote: MultipartBody.Part,
+        @PartMap formFields: Map<String, @JvmSuppressWildcards RequestBody>,
+    ): UnlockRequestResponse
 
     // -------------------------------------------------------------------------
     // Farms & Parcels

@@ -1,36 +1,57 @@
 package com.agrovision.agro.ui.profile
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.agrovision.agro.data.model.FarmOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +85,8 @@ fun ProfileScreen(
     val colors = AgroThemeTokens.colors
 
     var showAddFarmDialog by remember { mutableStateOf(false) }
+    var editingFarm by remember { mutableStateOf<FarmOut?>(null) }
+    var manageParcels by remember { mutableStateOf(false) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.signedOut) {
@@ -129,67 +152,22 @@ fun ProfileScreen(
             }
         }
 
-        item {
-            SectionHeader(
-                title = "Farm Parcels (${state.farms.size})",
-                trailing = {
-                    OutlinedButton(onClick = { showAddFarmDialog = true }) {
-                        Icon(Icons.Outlined.Add, contentDescription = null)
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.profile_add_farm))
-                    }
-                },
-            )
-        }
-
         state.errorMessage?.let { err ->
             item { AgroErrorBanner(message = err, onRetry = viewModel::refresh) }
         }
 
-        items(state.farms, key = { it.id }) { farm ->
-            val isActive = farm.id == state.session.farmId
-            AgroCard(
-                modifier = Modifier.fillMaxWidth(),
-                warmBackground = isActive,
-                onClick = { viewModel.selectActiveFarm(farm) },
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = farm.farmName,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.textPrimary,
-                            )
-                            if (isActive) {
-                                AgroProvenanceTag(text = "ACTIVE")
-                            }
-                        }
-                        Text(
-                            text = "${farm.currentCrop} (${farm.cropStage}) • ${farm.acreage ?: 2.0} ac",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary,
-                        )
-                        Text(
-                            text = farm.region ?: "${farm.district.orEmpty()}, ${farm.state.orEmpty()}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textMuted,
-                        )
-                    }
-                    if (state.farms.size > 1) {
-                        IconButton(onClick = { viewModel.deleteFarm(farm.id) }) {
-                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete Parcel")
-                        }
-                    }
-                }
-            }
+        item {
+            NetflixParcelSwitcherCard(
+                farms = state.farms,
+                activeFarmId = state.session.farmId,
+                manageMode = manageParcels,
+                onToggleManage = { manageParcels = !manageParcels },
+                onSelectFarm = { farm ->
+                    if (manageParcels) editingFarm = farm else viewModel.selectActiveFarm(farm)
+                },
+                onDeleteFarm = { farm -> viewModel.deleteFarm(farm.id) },
+                onAddFarm = { showAddFarmDialog = true },
+            )
         }
 
         item {
@@ -217,12 +195,23 @@ fun ProfileScreen(
         }
     }
 
-    if (showAddFarmDialog) {
-        AddFarmDialog(
-            onDismiss = { showAddFarmDialog = false },
-            onConfirm = { name, crop, stage, st, dist, ac, lat, lon ->
-                viewModel.addFarm(name, crop, stage, st, dist, ac, lat, lon)
+    if (showAddFarmDialog || editingFarm != null) {
+        val targetFarm = editingFarm
+        ParcelEditorDialog(
+            initialFarm = targetFarm,
+            isSaving = state.isSavingParcel,
+            onDismiss = {
                 showAddFarmDialog = false
+                editingFarm = null
+            },
+            onConfirm = { name, crop, stage, st, dist, ac, lat, lon ->
+                if (targetFarm != null) {
+                    viewModel.updateFarm(targetFarm.id, name, crop, stage, st, dist, ac, lat, lon)
+                } else {
+                    viewModel.addFarm(name, crop, stage, st, dist, ac, lat, lon)
+                }
+                showAddFarmDialog = false
+                editingFarm = null
             },
         )
     }
@@ -273,19 +262,285 @@ fun ProfileScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddFarmDialog(
+private fun NetflixParcelSwitcherCard(
+    farms: List<FarmOut>,
+    activeFarmId: String?,
+    manageMode: Boolean,
+    onToggleManage: () -> Unit,
+    onSelectFarm: (FarmOut) -> Unit,
+    onDeleteFarm: (FarmOut) -> Unit,
+    onAddFarm: () -> Unit,
+) {
+    val colors = AgroThemeTokens.colors
+    val tileGradients = remember {
+        listOf(
+            Color(0xFF5E7F47) to Color(0xFF3E5830),
+            Color(0xFFC98842) to Color(0xFF986228),
+            Color(0xFF3E6B7A) to Color(0xFF274954),
+            Color(0xFF7E639B) to Color(0xFF56406E),
+            Color(0xFF8F6547) to Color(0xFF63422B),
+        )
+    }
+
+    AgroCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = "My Registered Farm Parcels (${farms.size})",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = if (manageMode) {
+                    "Tap a parcel tile to edit details or tap × to remove."
+                } else {
+                    "Choose which farm parcel to monitor across your dashboard."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textMuted,
+                textAlign = TextAlign.Center,
+            )
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                farms.forEachIndexed { idx, farm ->
+                    val isActive = farm.id == activeFarmId
+                    val (topCol, botCol) = tileGradients[idx % tileGradients.size]
+                    Column(
+                        modifier = Modifier.width(104.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box {
+                            Box(
+                                modifier = Modifier
+                                    .size(96.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Brush.linearGradient(listOf(topCol, botCol)))
+                                    .then(
+                                        if (isActive && !manageMode) {
+                                            Modifier.border(
+                                                width = 3.dp,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                shape = RoundedCornerShape(16.dp),
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .clickable { onSelectFarm(farm) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Canvas(modifier = Modifier.size(60.dp)) {
+                                    val w = size.width
+                                    val h = size.height
+                                    drawCircle(
+                                        color = Color.White.copy(alpha = 0.95f),
+                                        radius = 3.2.dp.toPx(),
+                                        center = Offset(w * 0.34f, h * 0.38f),
+                                    )
+                                    drawCircle(
+                                        color = Color.White.copy(alpha = 0.95f),
+                                        radius = 3.2.dp.toPx(),
+                                        center = Offset(w * 0.66f, h * 0.38f),
+                                    )
+                                    val smile = Path().apply {
+                                        moveTo(w * 0.28f, h * 0.60f)
+                                        cubicTo(
+                                            w * 0.40f, h * 0.72f,
+                                            w * 0.60f, h * 0.72f,
+                                            w * 0.74f, h * 0.56f,
+                                        )
+                                    }
+                                    drawPath(
+                                        path = smile,
+                                        color = Color.White.copy(alpha = 0.95f),
+                                        style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round),
+                                    )
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color.Black.copy(alpha = 0.28f),
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(6.dp),
+                                ) {
+                                    Text(
+                                        text = farm.currentCrop,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                    )
+                                }
+
+                                if (manageMode) {
+                                    Box(
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .background(Color.Black.copy(alpha = 0.42f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = Color.White.copy(alpha = 0.92f),
+                                            modifier = Modifier.size(34.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Edit,
+                                                    contentDescription = "Edit Parcel",
+                                                    tint = Color(0xFF252525),
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (isActive && !manageMode) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color(0xFF14281F),
+                                    border = BorderStroke(1.dp, Color(0xFFB8CFA6)),
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = 6.dp, y = (-6).dp),
+                                ) {
+                                    Text(
+                                        text = "ACTIVE",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = Color(0xFFEBF2E4),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+
+                            if (manageMode) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = colors.statusDangerText,
+                                    border = BorderStroke(1.5.dp, Color.White),
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = 6.dp, y = (-6).dp)
+                                        .size(26.dp)
+                                        .clickable { onDeleteFarm(farm) },
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Delete Parcel",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = farm.farmName,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            text = "${farm.acreage ?: 2.0} ac • ${farm.district ?: farm.state ?: "India"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.width(104.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = colors.subtleSurface,
+                        border = BorderStroke(1.5.dp, colors.borderStrong),
+                        modifier = Modifier
+                            .size(96.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable(onClick = onAddFarm),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, colors.borderDefault),
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Add,
+                                        contentDescription = stringResource(R.string.profile_add_farm),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.profile_add_farm),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = colors.textSecondary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            if (manageMode) {
+                Button(onClick = onToggleManage) {
+                    Text("DONE MANAGING")
+                }
+            } else {
+                OutlinedButton(onClick = onToggleManage) {
+                    Text("MANAGE PARCELS")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ParcelEditorDialog(
+    initialFarm: FarmOut?,
+    isSaving: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (String, String, String, String, String, Double, Double?, Double?) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
-    var crop by remember { mutableStateOf("Wheat") }
-    var stage by remember { mutableStateOf("Vegetative") }
-    var stateName by remember { mutableStateOf("West Bengal") }
-    var district by remember { mutableStateOf("Bardhaman") }
-    var acreage by remember { mutableStateOf("2.5") }
-    var lat by remember { mutableStateOf<Double?>(null) }
-    var lon by remember { mutableStateOf<Double?>(null) }
+    val isEdit = initialFarm != null
+    var name by remember(initialFarm?.id) { mutableStateOf(initialFarm?.farmName ?: "") }
+    var crop by remember(initialFarm?.id) { mutableStateOf(initialFarm?.currentCrop ?: "Wheat") }
+    var stage by remember(initialFarm?.id) { mutableStateOf(initialFarm?.cropStage ?: "Vegetative") }
+    var stateName by remember(initialFarm?.id) { mutableStateOf(initialFarm?.state ?: "West Bengal") }
+    var district by remember(initialFarm?.id) { mutableStateOf(initialFarm?.district ?: "Bardhaman") }
+    var acreage by remember(initialFarm?.id) { mutableStateOf((initialFarm?.acreage ?: 2.5).toString()) }
+    var lat by remember(initialFarm?.id) { mutableStateOf(initialFarm?.latitude) }
+    var lon by remember(initialFarm?.id) { mutableStateOf(initialFarm?.longitude) }
 
     val fetchGps = rememberGpsFetcher(
         onLocation = { la, lo ->
@@ -297,7 +552,7 @@ private fun AddFarmDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.profile_add_farm)) },
+        title = { Text(if (isEdit) "Edit Farm Parcel" else stringResource(R.string.profile_add_farm)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Farm Name") })
@@ -314,9 +569,12 @@ private fun AddFarmDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                onConfirm(name, crop, stage, stateName, district, acreage.toDoubleOrNull() ?: 2.0, lat, lon)
-            }) {
+            Button(
+                enabled = !isSaving,
+                onClick = {
+                    onConfirm(name, crop, stage, stateName, district, acreage.toDoubleOrNull() ?: 2.0, lat, lon)
+                },
+            ) {
                 Text(stringResource(R.string.common_save))
             }
         },

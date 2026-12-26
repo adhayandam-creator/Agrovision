@@ -28,6 +28,7 @@ data class ProfileUiState(
     val farms: List<FarmOut> = emptyList(),
     val healthStatus: String? = null,
     val isLoading: Boolean = true,
+    val isSavingParcel: Boolean = false,
     val isDeletingAccount: Boolean = false,
     val requiresGoogleReauthForDelete: Boolean = false,
     val errorMessage: String? = null,
@@ -90,6 +91,7 @@ class ProfileViewModel @Inject constructor(
     ) {
         val fid = _uiState.value.session.farmerId ?: return
         viewModelScope.launch {
+            _uiState.update { it.copy(isSavingParcel = true, errorMessage = null) }
             val res = authFarmRepository.createFarm(
                 FarmCreateRequest(
                     farmerId = fid,
@@ -104,16 +106,62 @@ class ProfileViewModel @Inject constructor(
                 )
             )
             when (res) {
-                is ApiResult.Success -> refresh()
-                is ApiResult.Error -> _uiState.update { it.copy(errorMessage = res.message) }
+                is ApiResult.Success -> {
+                    _uiState.update { it.copy(isSavingParcel = false) }
+                    refresh()
+                }
+                is ApiResult.Error -> _uiState.update { it.copy(isSavingParcel = false, errorMessage = res.message) }
+            }
+        }
+    }
+
+    fun updateFarm(
+        farmId: String,
+        farmName: String,
+        crop: String,
+        stage: String,
+        state: String,
+        district: String,
+        acreage: Double,
+        lat: Double?,
+        lon: Double?,
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavingParcel = true, errorMessage = null) }
+            val res = authFarmRepository.updateFarm(
+                farmId,
+                com.agrovision.agro.data.model.FarmUpdateRequest(
+                    farmName = farmName.ifBlank { "Farm Plot" },
+                    latitude = lat,
+                    longitude = lon,
+                    state = state.ifBlank { "West Bengal" },
+                    district = district.ifBlank { "Bardhaman" },
+                    acreage = acreage,
+                    currentCrop = crop.ifBlank { "Wheat" },
+                    cropStage = stage.ifBlank { "Vegetative" },
+                ),
+            )
+            when (res) {
+                is ApiResult.Success -> {
+                    _uiState.update { it.copy(isSavingParcel = false) }
+                    refresh()
+                }
+                is ApiResult.Error -> _uiState.update { it.copy(isSavingParcel = false, errorMessage = res.message) }
             }
         }
     }
 
     fun deleteFarm(farmId: String) {
         viewModelScope.launch {
+            val activeWasDeleted = _uiState.value.session.farmId == farmId
             when (val res = authFarmRepository.deleteFarm(farmId)) {
-                is ApiResult.Success -> refresh()
+                is ApiResult.Success -> {
+                    if (activeWasDeleted) {
+                        val nextFarm = _uiState.value.farms.firstOrNull { it.id != farmId }
+                        if (nextFarm != null) authFarmRepository.setActiveFarm(nextFarm)
+                    }
+                    refresh()
+                }
                 is ApiResult.Error -> _uiState.update { it.copy(errorMessage = res.message) }
             }
         }

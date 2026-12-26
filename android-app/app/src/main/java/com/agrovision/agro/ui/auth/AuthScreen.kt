@@ -1,5 +1,11 @@
 package com.agrovision.agro.ui.auth
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.media.MediaRecorder
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -25,8 +31,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,14 +51,22 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import java.io.File
+import kotlin.math.max
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -122,6 +139,10 @@ fun AuthScreen(
         onSendOtp = { purpose -> viewModel.sendOtp(purpose) },
         onSubmit = { viewModel.submit() },
         onDemoLogin = { viewModel.submit(demoShortcut = true) },
+        onAppealNoteChange = viewModel::onAppealNoteChange,
+        onAppealRecorded = viewModel::onAppealRecorded,
+        onSubmitAppeal = viewModel::submitUnlockAppeal,
+        onDismissLock = viewModel::dismissLockedAccount,
     )
 }
 
@@ -145,6 +166,10 @@ fun AuthScreenContent(
     onSendOtp: (String) -> Unit,
     onSubmit: () -> Unit,
     onDemoLogin: () -> Unit,
+    onAppealNoteChange: (String) -> Unit = {},
+    onAppealRecorded: (String?, Int?) -> Unit = { _, _ -> },
+    onSubmitAppeal: () -> Unit = {},
+    onDismissLock: () -> Unit = {},
 ) {
     val colors = AgroThemeTokens.colors
 
@@ -586,6 +611,194 @@ fun AuthScreenContent(
             }
         }
     }
+
+    state.lockedAccount?.let { lockInfo ->
+        LockedAccountAppealDialog(
+            state = state,
+            lockInfo = lockInfo,
+            onAppealNoteChange = onAppealNoteChange,
+            onAppealRecorded = onAppealRecorded,
+            onSubmitAppeal = onSubmitAppeal,
+            onDismiss = onDismissLock,
+        )
+    }
+}
+
+@Composable
+private fun LockedAccountAppealDialog(
+    state: AuthUiState,
+    lockInfo: com.agrovision.agro.core.network.AccountLockInfo,
+    onAppealNoteChange: (String) -> Unit,
+    onAppealRecorded: (String?, Int?) -> Unit,
+    onSubmitAppeal: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val colors = AgroThemeTokens.colors
+    val localizedReason = lockInfo.reasonI18n[state.selectedLanguage]
+        ?: lockInfo.reasonI18n["en"]
+        ?: lockInfo.reason
+
+    var isRecording by remember { mutableStateOf(false) }
+    var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var recStartMs by remember { mutableLongStateOf(0L) }
+    var localRecError by remember { mutableStateOf<String?>(null) }
+
+    fun startRecording() {
+        localRecError = null
+        runCatching {
+            val outFile = File(context.cacheDir, "appeal_${System.currentTimeMillis()}.m4a")
+            val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MediaRecorder(context)
+            } else {
+                @Suppress("DEPRECATION")
+                MediaRecorder()
+            }
+            mr.setAudioSource(MediaRecorder.AudioSource.MIC)
+            mr.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            mr.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            mr.setOutputFile(outFile.absolutePath)
+            mr.prepare()
+            mr.start()
+            recorder = mr
+            recStartMs = System.currentTimeMillis()
+            isRecording = true
+            onAppealRecorded(outFile.absolutePath, null)
+        }.onFailure { err ->
+            localRecError = err.localizedMessage ?: "Unable to start audio recording."
+            isRecording = false
+        }
+    }
+
+    fun stopRecording() {
+        val elapsedSec = max(1, ((System.currentTimeMillis() - recStartMs) / 1000L).toInt())
+        runCatching {
+            recorder?.stop()
+            recorder?.release()
+        }
+        recorder = null
+        isRecording = false
+        onAppealRecorded(state.appealAudioPath, elapsedSec)
+    }
+
+    val micPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) startRecording()
+        else localRecError = "Microphone permission is required to record a voice note appeal."
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { recorder?.release() }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isRecording && !state.isSubmittingAppeal) onDismiss() },
+        title = { Text("Account Locked") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = lockInfo.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textPrimary,
+                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.statusDangerBg,
+                    border = BorderStroke(1.dp, colors.statusDangerBorder),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        Text("Reason", style = MaterialTheme.typography.labelSmall, color = colors.statusDangerText)
+                        Text(localizedReason, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+                    }
+                }
+
+                if (!state.appealSubmittedMessage.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = colors.statusGoodBg,
+                        border = BorderStroke(1.dp, colors.statusGoodBorder),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = state.appealSubmittedMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.statusGoodText,
+                            modifier = Modifier.padding(10.dp),
+                        )
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = {
+                            if (isRecording) {
+                                stopRecording()
+                            } else {
+                                val granted = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.RECORD_AUDIO,
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (granted) startRecording()
+                                else micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            imageVector = if (isRecording) Icons.Outlined.Stop else Icons.Outlined.Mic,
+                            contentDescription = null,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            when {
+                                isRecording -> "Stop Voice Recording"
+                                state.appealDurationSec != null -> "Voice Note Ready (${state.appealDurationSec}s) · Re-record"
+                                else -> "Record Voice Note Appeal"
+                            }
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = state.appealNote,
+                        onValueChange = onAppealNoteChange,
+                        label = { Text("Optional message to admin") },
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                (localRecError ?: state.errorMessage)?.let { err ->
+                    Text(err, style = MaterialTheme.typography.bodySmall, color = colors.statusDangerText)
+                }
+            }
+        },
+        confirmButton = {
+            if (state.appealSubmittedMessage.isNullOrBlank()) {
+                Button(
+                    enabled = !isRecording && !state.isSubmittingAppeal && !state.appealAudioPath.isNullOrBlank(),
+                    onClick = onSubmitAppeal,
+                ) {
+                    Text(if (state.isSubmittingAppeal) "Sending..." else "Send Appeal")
+                }
+            } else {
+                Button(onClick = onDismiss) {
+                    Text("Done")
+                }
+            }
+        },
+        dismissButton = {
+            if (state.appealSubmittedMessage.isNullOrBlank()) {
+                TextButton(
+                    enabled = !isRecording && !state.isSubmittingAppeal,
+                    onClick = onDismiss,
+                ) {
+                    Text("Back to Login")
+                }
+            }
+        },
+    )
 }
 
 @Preview(name = "Auth PIN Sign In")

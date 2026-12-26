@@ -124,55 +124,40 @@ fun DashboardScreen(
     val colors = AgroThemeTokens.colors
     val baseUrl = state.session.serverBaseUrl
 
-    var showAddParcelDialog by remember { mutableStateOf(false) }
-    var parcelPendingDelete by remember { mutableStateOf<FarmOut?>(null) }
-
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Horizontal Parcel Switcher + Add / Delete Parcel
+        // Active Parcel Summary Pill (switching/managing parcels lives in Profile -> My Registered Farm Parcels)
         item {
-            Row(
+            val activeFarm = state.activeFarm
+            AgroCard(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                warmBackground = false,
             ) {
-                Text(
-                    text = "Farm Parcels (${state.farms.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.textPrimary,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    state.activeFarm?.takeIf { state.farms.size > 1 }?.let { active ->
-                        IconButton(onClick = { parcelPendingDelete = active }) {
-                            Icon(
-                                Icons.Outlined.DeleteOutline,
-                                contentDescription = "Delete Parcel",
-                                tint = colors.statusDangerText,
-                            )
-                        }
-                    }
-                    OutlinedButton(onClick = { showAddParcelDialog = true }) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Parcel")
-                    }
-                }
-            }
-
-            if (state.farms.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(state.farms, key = { it.id }) { farm ->
-                        val selected = farm.id == state.activeFarm?.id
-                        FilterChip(
-                            selected = selected,
-                            onClick = { viewModel.selectParcel(farm) },
-                            label = { Text("${farm.farmName} (${farm.currentCrop})") },
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "ACTIVE PARCEL",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textMuted,
+                        )
+                        Text(
+                            text = activeFarm?.farmName ?: state.session.farmName ?: "Primary Farm",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    AgroProvenanceTag(
+                        text = activeFarm?.currentCrop ?: state.dailyPrediction?.crop ?: "Wheat",
+                    )
                 }
             }
         }
@@ -510,41 +495,6 @@ fun DashboardScreen(
                 }
             }
         }
-    }
-
-    if (showAddParcelDialog) {
-        AddParcelDialog(
-            isSaving = state.isSavingParcel,
-            onDismiss = { showAddParcelDialog = false },
-            onSave = { name, crop, stage, st, dist, ac, sow, lat, lon ->
-                viewModel.addParcel(name, crop, stage, st, dist, ac, sow, lat, lon)
-                showAddParcelDialog = false
-            },
-        )
-    }
-
-    parcelPendingDelete?.let { parcel ->
-        AlertDialog(
-            onDismissRequest = { parcelPendingDelete = null },
-            title = { Text("Delete Parcel?") },
-            text = { Text("Remove ${parcel.farmName} (${parcel.currentCrop}) from your farm parcels?") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        parcelPendingDelete = null
-                        viewModel.deleteParcel(parcel.id)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.statusDangerText),
-                ) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { parcelPendingDelete = null }) {
-                    Text(stringResource(R.string.common_cancel))
-                }
-            },
-        )
     }
 }
 
@@ -888,84 +838,6 @@ private fun DiurnalTranspirationPreview() {
             )
         }
     }
-}
-
-@Composable
-private fun AddParcelDialog(
-    isSaving: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String, Double, String?, Double?, Double?) -> Unit,
-) {
-    var name by remember { mutableStateOf("") }
-    var crop by remember { mutableStateOf("Wheat") }
-    var stage by remember { mutableStateOf("Vegetative") }
-    var stateName by remember { mutableStateOf("West Bengal") }
-    var district by remember { mutableStateOf("Bardhaman") }
-    var acreage by remember { mutableStateOf("2.5") }
-    var sowingDate by remember { mutableStateOf(LocalDate.now().minusDays(20).toString()) }
-    var lat by remember { mutableStateOf<Double?>(null) }
-    var lon by remember { mutableStateOf<Double?>(null) }
-
-    val fetchGps = rememberGpsFetcher(
-        onLocation = { la, lo ->
-            lat = la
-            lon = lo
-        },
-        onError = {},
-    )
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.profile_add_farm)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Parcel Name") }, singleLine = true)
-                OutlinedTextField(value = crop, onValueChange = { crop = it }, label = { Text("Crop") }, singleLine = true)
-                OutlinedTextField(value = stage, onValueChange = { stage = it }, label = { Text("Growth Stage") }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = stateName, onValueChange = { stateName = it }, label = { Text("State") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = district, onValueChange = { district = it }, label = { Text("District") }, singleLine = true, modifier = Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = acreage,
-                        onValueChange = { acreage = it },
-                        label = { Text("Acres") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = sowingDate,
-                        onValueChange = { sowingDate = it },
-                        label = { Text("Sowing Date") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1.4f),
-                    )
-                }
-                OutlinedButton(onClick = fetchGps, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Outlined.MyLocation, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (lat != null) "${"%.4f".format(lat)}, ${"%.4f".format(lon)}" else "Attach GPS")
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = !isSaving,
-                onClick = {
-                    onSave(name, crop, stage, stateName, district, acreage.toDoubleOrNull() ?: 2.0, sowingDate, lat, lon)
-                },
-            ) {
-                Text(stringResource(R.string.common_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel))
-            }
-        },
-    )
 }
 
 @Composable

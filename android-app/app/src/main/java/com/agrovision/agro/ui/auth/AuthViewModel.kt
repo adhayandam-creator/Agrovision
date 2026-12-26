@@ -8,8 +8,10 @@ import com.agrovision.agro.BuildConfig
 import com.agrovision.agro.core.auth.GoogleFirebaseAuthHelper
 import com.agrovision.agro.core.i18n.AppLanguage
 import com.agrovision.agro.core.i18n.LocaleManager
+import com.agrovision.agro.core.network.AccountLockInfo
 import com.agrovision.agro.core.network.ApiResult
 import com.agrovision.agro.core.network.BaseUrlProvider
+import java.io.File
 import com.agrovision.agro.core.session.SessionManager
 import com.agrovision.agro.data.model.AuthResponse
 import com.agrovision.agro.data.repository.AuthFarmRepository
@@ -48,6 +50,12 @@ data class AuthUiState(
     val otpCooldownSeconds: Int = 0,
     val otpNotice: String? = null,
     val errorMessage: String? = null,
+    val lockedAccount: AccountLockInfo? = null,
+    val appealNote: String = "",
+    val appealAudioPath: String? = null,
+    val appealDurationSec: Int? = null,
+    val isSubmittingAppeal: Boolean = false,
+    val appealSubmittedMessage: String? = null,
     val authenticatedUser: AuthResponse? = null,
 )
 
@@ -115,6 +123,70 @@ class AuthViewModel @Inject constructor(
     fun onFarmNameChange(v: String) = _uiState.update { it.copy(farmName = v) }
     fun onStateChange(v: String) = _uiState.update { it.copy(state = v) }
     fun onDistrictChange(v: String) = _uiState.update { it.copy(district = v) }
+
+    fun onAppealNoteChange(v: String) = _uiState.update { it.copy(appealNote = v.take(500), errorMessage = null) }
+
+    fun onAppealRecorded(path: String?, durationSec: Int?) {
+        _uiState.update {
+            it.copy(
+                appealAudioPath = path,
+                appealDurationSec = durationSec,
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun dismissLockedAccount() {
+        _uiState.update {
+            it.copy(
+                lockedAccount = null,
+                appealNote = "",
+                appealAudioPath = null,
+                appealDurationSec = null,
+                appealSubmittedMessage = null,
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun submitUnlockAppeal() {
+        val st = _uiState.value
+        val lock = st.lockedAccount ?: return
+        val audioPath = st.appealAudioPath ?: run {
+            _uiState.update { it.copy(errorMessage = "Please record a short voice note appeal before submitting.") }
+            return
+        }
+        val audioFile = File(audioPath)
+        if (!audioFile.exists() || audioFile.length() == 0L) {
+            _uiState.update { it.copy(errorMessage = "Recorded audio file is empty. Please record again.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingAppeal = true, errorMessage = null) }
+            when (
+                val res = authFarmRepository.submitUnlockRequest(
+                    farmerId = lock.farmerId,
+                    phone = lock.phone ?: st.phone,
+                    language = st.selectedLanguage,
+                    note = st.appealNote,
+                    durationSec = st.appealDurationSec,
+                    audioFile = audioFile,
+                )
+            ) {
+                is ApiResult.Success -> _uiState.update {
+                    it.copy(
+                        isSubmittingAppeal = false,
+                        appealSubmittedMessage = res.data.message.ifBlank {
+                            "Your voice note unblock request has been sent to the administrator."
+                        },
+                    )
+                }
+                is ApiResult.Error -> _uiState.update {
+                    it.copy(isSubmittingAppeal = false, errorMessage = formatNetworkError(res))
+                }
+            }
+        }
+    }
 
     fun onLanguageSelected(language: AppLanguage) {
         viewModelScope.launch {
@@ -197,7 +269,11 @@ class AuthViewModel @Inject constructor(
                         it.copy(isLoading = false, authenticatedUser = result.data)
                     }
                     is ApiResult.Error -> _uiState.update {
-                        it.copy(isLoading = false, errorMessage = formatNetworkError(result))
+                        it.copy(
+                            isLoading = false,
+                            lockedAccount = result.lockInfo,
+                            errorMessage = if (result.lockInfo != null) null else formatNetworkError(result),
+                        )
                     }
                 }
             } catch (_: GetCredentialCancellationException) {
@@ -296,11 +372,20 @@ class AuthViewModel @Inject constructor(
                     it.copy(isLoading = false, authenticatedUser = result.data)
                 }
                 is ApiResult.Error -> {
+                    if (result.lockInfo != null) {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                lockedAccount = result.lockInfo,
+                                errorMessage = null,
+                            )
+                        }
+                        return@launch
+                    }
                     val autoSwitchToOtp = !demoShortcut &&
                         !current.isSignUpMode &&
                         current.loginMethod == PhoneLoginMethod.PIN &&
                         (result.message.contains("Security PIN", ignoreCase = true) ||
-                            result.message.contains("locked", ignoreCase = true) ||
                             result.message.contains("WhatsApp OTP", ignoreCase = true))
 
                     _uiState.update {

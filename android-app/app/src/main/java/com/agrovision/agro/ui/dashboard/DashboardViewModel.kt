@@ -19,6 +19,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -51,6 +53,22 @@ class DashboardViewModel @Inject constructor(
 
     init {
         refresh()
+        viewModelScope.launch {
+            var lastSeenFarmId: String? = null
+            var initialized = false
+            sessionManager.sessionFlow
+                .map { it.farmId }
+                .distinctUntilChanged()
+                .collect { fid ->
+                    if (!initialized) {
+                        initialized = true
+                        lastSeenFarmId = fid
+                    } else if (fid != null && fid != lastSeenFarmId) {
+                        lastSeenFarmId = fid
+                        refresh(forceWeather = false)
+                    }
+                }
+        }
     }
 
     fun refresh(forceWeather: Boolean = false) {

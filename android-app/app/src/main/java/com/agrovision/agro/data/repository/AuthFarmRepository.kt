@@ -4,7 +4,14 @@ import com.agrovision.agro.core.i18n.AppLanguage
 import com.agrovision.agro.core.i18n.LocaleManager
 import com.agrovision.agro.core.network.AgroApiService
 import com.agrovision.agro.core.network.ApiResult
+import com.agrovision.agro.core.network.UnlockRequestResponse
 import com.agrovision.agro.core.network.safeApiCall
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import com.agrovision.agro.core.session.SessionManager
 import com.agrovision.agro.data.model.AuthResponse
 import com.agrovision.agro.data.model.DeleteAccountResponse
@@ -142,6 +149,31 @@ class AuthFarmRepository(
     suspend fun deleteBackendAccount(farmerId: String): ApiResult<DeleteAccountResponse> {
         val bearer = bearerHeader()
         return safeApiCall { api.deleteAccount(farmerId, authorization = bearer) }
+    }
+
+    suspend fun submitUnlockRequest(
+        farmerId: String?,
+        phone: String?,
+        language: String,
+        note: String?,
+        durationSec: Int?,
+        audioFile: File,
+    ): ApiResult<UnlockRequestResponse> {
+        val mediaType = "audio/mp4".toMediaType()
+        val filePart = MultipartBody.Part.createFormData(
+            "voice_note",
+            audioFile.name,
+            audioFile.asRequestBody(mediaType),
+        )
+        val textType = "text/plain".toMediaType()
+        val fields = buildMap<String, RequestBody> {
+            farmerId?.takeIf { it.isNotBlank() }?.let { put("farmer_id", it.toRequestBody(textType)) }
+            phone?.takeIf { it.isNotBlank() }?.let { put("phone", it.toRequestBody(textType)) }
+            put("language", language.ifBlank { "en" }.toRequestBody(textType))
+            note?.trim()?.takeIf { it.isNotEmpty() }?.let { put("note", it.toRequestBody(textType)) }
+            durationSec?.let { put("duration_sec", it.toString().toRequestBody(textType)) }
+        }
+        return safeApiCall { api.submitUnlockRequest(filePart, fields) }
     }
 
     suspend fun clearLocalSession() {
