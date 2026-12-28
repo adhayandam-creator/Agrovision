@@ -11,8 +11,8 @@ This prototype is a modern, enterprise-grade AI agricultural intelligence platfo
 
 ## 🚀 How to Run
 
-### Option 1: 1-Click Launcher (Recommended for Windows)
-Simply double-click `start_prototype.bat` in this folder. It starts the local server and automatically launches your browser at `http://localhost:3000`.
+### Option 1: 1-Click Full-Stack Launcher (Recommended for Windows)
+Double-click `START_ALL.bat` in the project root folder (`..\START_ALL.bat`). It starts the WhatsApp Bridge (`8005`), FastAPI AI backend (`8000`), and web frontend (`3000`), and launches your browser at `http://localhost:3000`.
 
 ### Option 2: Direct Browser Launch
 Open `index.html` directly in your web browser (Chrome, Edge, Firefox, or Brave).
