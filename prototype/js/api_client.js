@@ -430,6 +430,11 @@ window.AgriAPI = {
           return outP;
         })(),
         is_low_confidence: Boolean(data.prediction.is_low_confidence),
+        quality_warnings: Array.isArray(data.prediction.quality_warnings) ? data.prediction.quality_warnings : [],
+        is_ood_suspect: Boolean(data.prediction.is_ood_suspect),
+        leaf_lesion_pct: data.prediction.leaf_lesion_pct != null ? Number(data.prediction.leaf_lesion_pct) : null,
+        top_candidates: Array.isArray(data.prediction.top_candidates) ? data.prediction.top_candidates : [],
+        needs_differential: Boolean(data.prediction.needs_differential),
         sms_dispatched: Boolean(data.sms_dispatched),
         images: imgs,
         created_at: data.created_at || new Date().toISOString(),

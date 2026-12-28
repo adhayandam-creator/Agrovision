@@ -10,6 +10,11 @@ class PredictionOut(BaseModel):
     severity: str
     is_low_confidence: bool
     all_probabilities: Dict[str, float]
+    quality_warnings: List[str] = Field(default_factory=list)
+    is_ood_suspect: bool = False
+    leaf_lesion_pct: Optional[float] = None
+    top_candidates: List[Dict[str, Any]] = Field(default_factory=list)
+    needs_differential: bool = False
 
 class TelemetryItem(BaseModel):
     parameter: str

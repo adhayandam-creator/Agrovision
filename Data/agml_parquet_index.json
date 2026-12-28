@@ -1,0 +1,296 @@
+{
+  "Project-AgML/AgriVision4_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00011.parquet",
+      "raw/train-00001-of-00011.parquet",
+      "raw/train-00002-of-00011.parquet",
+      "raw/train-00003-of-00011.parquet",
+      "raw/train-00004-of-00011.parquet",
+      "raw/train-00005-of-00011.parquet",
+      "raw/train-00006-of-00011.parquet",
+      "raw/train-00007-of-00011.parquet",
+      "raw/train-00008-of-00011.parquet",
+      "raw/train-00009-of-00011.parquet",
+      "raw/train-00010-of-00011.parquet"
+    ]
+  },
+  "Project-AgML/bean_cowpea_leaf_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "default",
+    "parquets": [
+      "data/train-00000-of-00002.parquet",
+      "data/train-00001-of-00002.parquet"
+    ]
+  },
+  "Project-AgML/bean_disease_uganda": {
+    "license": "cc-by-4.0",
+    "prefer": "default",
+    "parquets": [
+      "data/test-00000-of-00001.parquet",
+      "data/train-00000-of-00001.parquet",
+      "data/validation-00000-of-00001.parquet"
+    ]
+  },
+  "Project-AgML/black_gram_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "default",
+    "parquets": [
+      "data/train-00000-of-00004.parquet",
+      "data/train-00001-of-00004.parquet",
+      "data/train-00002-of-00004.parquet",
+      "data/train-00003-of-00004.parquet"
+    ]
+  },
+  "Project-AgML/blackgram_plant_leaf_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "default",
+    "parquets": [
+      "data/train-00000-of-00001.parquet"
+    ]
+  },
+  "Project-AgML/cauliflower_leaf_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "default",
+    "parquets": [
+      "data/train-00000-of-00011.parquet",
+      "data/train-00001-of-00011.parquet",
+      "data/train-00002-of-00011.parquet",
+      "data/train-00003-of-00011.parquet",
+      "data/train-00004-of-00011.parquet",
+      "data/train-00005-of-00011.parquet",
+      "data/train-00006-of-00011.parquet",
+      "data/train-00007-of-00011.parquet",
+      "data/train-00008-of-00011.parquet",
+      "data/train-00009-of-00011.parquet",
+      "data/train-00010-of-00011.parquet"
+    ]
+  },
+  "Project-AgML/guava_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00004.parquet",
+      "raw/train-00001-of-00004.parquet",
+      "raw/train-00002-of-00004.parquet",
+      "raw/train-00003-of-00004.parquet"
+    ]
+  },
+  "Project-AgML/groundnut_leaf_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "default",
+    "parquets": [
+      "data/train-00000-of-00002.parquet",
+      "data/train-00001-of-00002.parquet"
+    ]
+  },
+  "Project-AgML/papaya_leaf_disease_classification_bangladesh": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00010.parquet",
+      "raw/train-00001-of-00010.parquet",
+      "raw/train-00002-of-00010.parquet",
+      "raw/train-00003-of-00010.parquet",
+      "raw/train-00004-of-00010.parquet",
+      "raw/train-00005-of-00010.parquet",
+      "raw/train-00006-of-00010.parquet",
+      "raw/train-00007-of-00010.parquet",
+      "raw/train-00008-of-00010.parquet",
+      "raw/train-00009-of-00010.parquet"
+    ]
+  },
+  "Project-AgML/plum_leaf_fruit_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00013.parquet",
+      "raw/train-00001-of-00013.parquet",
+      "raw/train-00002-of-00013.parquet",
+      "raw/train-00003-of-00013.parquet",
+      "raw/train-00004-of-00013.parquet",
+      "raw/train-00005-of-00013.parquet",
+      "raw/train-00006-of-00013.parquet",
+      "raw/train-00007-of-00013.parquet",
+      "raw/train-00008-of-00013.parquet",
+      "raw/train-00009-of-00013.parquet",
+      "raw/train-00010-of-00013.parquet",
+      "raw/train-00011-of-00013.parquet",
+      "raw/train-00012-of-00013.parquet"
+    ]
+  },
+  "Project-AgML/pomegranate_disease_classification_india": {
+    "license": "cc-by-4.0",
+    "prefer": "default",
+    "parquets": [
+      "data/train-00000-of-00011.parquet",
+      "data/train-00001-of-00011.parquet",
+      "data/train-00002-of-00011.parquet",
+      "data/train-00003-of-00011.parquet",
+      "data/train-00004-of-00011.parquet",
+      "data/train-00005-of-00011.parquet",
+      "data/train-00006-of-00011.parquet",
+      "data/train-00007-of-00011.parquet",
+      "data/train-00008-of-00011.parquet",
+      "data/train-00009-of-00011.parquet",
+      "data/train-00010-of-00011.parquet"
+    ]
+  },
+  "Project-AgML/potato_leaf_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "default",
+    "parquets": [
+      "data/train-00000-of-00002.parquet",
+      "data/train-00001-of-00002.parquet"
+    ]
+  },
+  "Project-AgML/potato_leaf_blight_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "default",
+    "parquets": []
+  },
+  "Project-AgML/rice_disease_classification_bangladesh": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00002.parquet",
+      "raw/train-00001-of-00002.parquet"
+    ]
+  },
+  "Project-AgML/three_plant_leaf_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00001.parquet"
+    ]
+  },
+  "Project-AgML/TOM2024_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00001.parquet"
+    ]
+  },
+  "Project-AgML/turmeric_leaf_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00007.parquet",
+      "raw/train-00001-of-00007.parquet",
+      "raw/train-00002-of-00007.parquet",
+      "raw/train-00003-of-00007.parquet",
+      "raw/train-00004-of-00007.parquet",
+      "raw/train-00005-of-00007.parquet",
+      "raw/train-00006-of-00007.parquet"
+    ]
+  },
+  "Project-AgML/pomegranate_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00002.parquet",
+      "raw/train-00001-of-00002.parquet"
+    ]
+  },
+  "Project-AgML/eggplant_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00006.parquet",
+      "raw/train-00001-of-00006.parquet",
+      "raw/train-00002-of-00006.parquet",
+      "raw/train-00003-of-00006.parquet",
+      "raw/train-00004-of-00006.parquet",
+      "raw/train-00005-of-00006.parquet"
+    ]
+  },
+  "Project-AgML/turmeric_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00001.parquet"
+    ]
+  },
+  "Project-AgML/MoringaLeafNet_disease_classification": {
+    "license": "cc-by-nc-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00003.parquet",
+      "raw/train-00001-of-00003.parquet",
+      "raw/train-00002-of-00003.parquet"
+    ]
+  },
+  "Project-AgML/ash_gourd_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00003.parquet",
+      "raw/train-00001-of-00003.parquet",
+      "raw/train-00002-of-00003.parquet"
+    ]
+  },
+  "Project-AgML/betel_leaf_disease_classification_2": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00001.parquet"
+    ]
+  },
+  "Project-AgML/CS-D_tea_leaf_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "default",
+    "parquets": []
+  },
+  "Project-AgML/malabar_spinach_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00002.parquet",
+      "raw/train-00001-of-00002.parquet"
+    ]
+  },
+  "Project-AgML/Hibiscus_Tea_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00001.parquet"
+    ]
+  },
+  "Project-AgML/arabica_coffee_leaf_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "default",
+    "parquets": [
+      "data/train-00000-of-00004.parquet",
+      "data/train-00001-of-00004.parquet",
+      "data/train-00002-of-00004.parquet",
+      "data/train-00003-of-00004.parquet"
+    ]
+  },
+  "Project-AgML/rice_leaf_disease_classification": {
+    "license": "agml-open",
+    "prefer": "default",
+    "parquets": [
+      "data/train-00000-of-00003.parquet",
+      "data/train-00001-of-00003.parquet",
+      "data/train-00002-of-00003.parquet"
+    ]
+  },
+  "Project-AgML/teaLeafBD_disease_classification": {
+    "license": "cc-by-4.0",
+    "prefer": "default",
+    "parquets": [
+      "data/train-00000-of-00003.parquet",
+      "data/train-00001-of-00003.parquet",
+      "data/train-00002-of-00003.parquet"
+    ]
+  },
+  "Project-AgML/eggplant_leaf_disease_classification": {
+    "license": "cc-by-nc-4.0",
+    "prefer": "raw",
+    "parquets": [
+      "raw/train-00000-of-00002.parquet",
+      "raw/train-00001-of-00002.parquet"
+    ]
+  }
+}

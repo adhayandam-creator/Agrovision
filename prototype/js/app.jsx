@@ -7170,7 +7170,7 @@ function DiagnosisView({ parcel, currentUser, onNavigate, onToast, onNewReport, 
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#3E4F47]">{t("diag_verif_title", "Inference Verification")}</span>
                 <span className="text-[10px] font-semibold bg-[#FDF4E7] px-2 py-0.5 rounded border border-[#E8CCA4]">
-                  <ShinyText text="EfficientNetV2B0-SAHI Ensemble" variant="amber" speed={4.2} />
+                  <ShinyText text="EfficientNetV2-S 320px SAHI v4.2" variant="amber" speed={4.2} />
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2 mt-1">
@@ -7203,8 +7203,35 @@ function DiagnosisView({ parcel, currentUser, onNavigate, onToast, onNewReport, 
               }`}>
                 {t("diag_risk_score", "Risk Score")}: <CountUp key={`${result.id}-risk`} to={Number(result.risk_score) || 0} decimals={0} duration={0.35} trigger="load" /> / 100
               </span>
+              {result.leaf_lesion_pct != null && (
+                <span className="text-xs font-bold bg-[#F3F5F0] text-[#3E4F47] px-3 py-1 rounded-full border border-[#DCE2D5] tabular-nums">
+                  Leaf Area Affected: {result.leaf_lesion_pct}%
+                </span>
+              )}
             </div>
           </div>
+
+          {(result.is_ood_suspect || (result.quality_warnings && result.quality_warnings.length > 0) || result.needs_differential) && (
+            <div className="p-3.5 rounded-xl border border-[#E8CCA4] bg-[#FDF4E7] space-y-2 text-xs text-[#252525]">
+              {(result.is_ood_suspect || (result.quality_warnings && result.quality_warnings.length > 0)) && (
+                <div className="font-bold text-[#9A6121]">
+                  {result.is_ood_suspect
+                    ? "Safety Guard: Photo looks unclear or non-agricultural — please retake a closer leaf photo before spraying."
+                    : `Photo Quality Notice: ${result.quality_warnings.map((w) => w.replace(/_/g, " ")).join(", ")} — clearer lighting/focus recommended.`}
+                </div>
+              )}
+              {result.needs_differential && result.top_candidates && result.top_candidates.length > 1 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-[#3E4F47]">Differential Diagnosis (Top Candidates):</span>
+                  {result.top_candidates.slice(0, 3).map((c) => (
+                    <span key={c.condition} className="px-2.5 py-0.5 rounded-full bg-white border border-[#E8CCA4] font-semibold">
+                      {`${c.display_name} (${Number(c.confidence_percent).toFixed(1)}%)`}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Model Class Probabilities Distribution */}
           {result.all_probabilities && Object.keys(result.all_probabilities).length > 0 && (

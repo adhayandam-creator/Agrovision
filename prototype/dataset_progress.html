@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AGROVISION — Live Dataset & Training Progress</title>
+  <style>
+    :root {
+      --bg: #F5F6E0; --card: #FFFDF4; --soft: #EFF1DC; --border: #D5D8B3;
+      --ink: #252525; --muted: #5A6459; --olive: #5E7F47; --earth: #835A32;
+      --teal: #2A7B88;
+    }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--ink); padding: 20px; }
+    .wrap { max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; }
+    h1 { margin: 0 0 4px; font-size: 20px; }
+    .sub { font-size: 13px; color: var(--muted); }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 12px; }
+    .stat { background: var(--soft); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .stat .k { font-size: 11px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+    .stat .v { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .bar-outer { width: 100%; height: 18px; background: var(--soft); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; margin-top: 12px; }
+    .bar-inner { height: 100%; background: linear-gradient(90deg, #5E7F47, #2A7B88); transition: width 0.4s ease; }
+    .mini-bar { width: 130px; height: 9px; background: var(--soft); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; }
+    .mini-fill { height: 100%; background: var(--olive); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; font-variant-numeric: tabular-nums; }
+    th { background: var(--soft); position: sticky; top: 0; font-size: 11px; text-transform: uppercase; color: var(--muted); }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--soft); border: 1px solid var(--border); }
+    .gate-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin-top: 8px; }
+    .gate-grid img { width: 100%; height: 82px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+    .cls-gate { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    select, input { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: #fff; font-size: 13px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <div>
+        <h1>AGROVISION Dataset &amp; Training Live Tracker</h1>
+        <div class="sub" id="status-line">Waiting for pipeline update...</div>
+      </div>
+      <span class="pill" id="phase-pill">PHASE: INITIALIZING</span>
+    </div>
+    <div class="bar-outer"><div class="bar-inner" id="overall-bar" style="width:0%"></div></div>
+    <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px;color:var(--muted);">
+      <span id="overall-label">0%</span>
+      <span id="updated-at">-</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">Phase 1 Unique</div><div class="v" id="st-p1">0</div></div>
+      <div class="stat"><div class="k">Phase 2 Multi-Angle</div><div class="v" id="st-p2">0</div></div>
+      <div class="stat"><div class="k">pHash Rejected</div><div class="v" id="st-phash">0</div></div>
+      <div class="stat"><div class="k">Embedding Rejected</div><div class="v" id="st-embed">0</div></div>
+      <div class="stat"><div class="k">Disk Free (D:)</div><div class="v" id="st-disk">-</div></div>
+    </div>
+  </div>
+
+  <div class="card" id="train-card" style="display:none;">
+    <h2 style="margin:0 0 8px;font-size:16px;">Phase 3: Training Progress</h2>
+    <div class="sub" id="train-status">-</div>
+    <div class="bar-outer"><div class="bar-inner" id="train-bar" style="width:0%"></div></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+      <h2 style="margin:0;font-size:16px;">Per-Class Progress &amp; Shortfall Table (Target: 20,000 Unique / Class)</h2>
+      <input id="filter-input" type="search" placeholder="Filter class..." />
+    </div>
+    <div style="max-height:460px;overflow:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Class</th>
+            <th>Phase 1 Unique</th>
+            <th>Shortfall vs 20k</th>
+            <th>Phase 2 Angles</th>
+            <th>Progress</th>
+            <th>Sources / Licences</th>
+          </tr>
+        </thead>
+        <tbody id="class-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" id="gate-card" style="display:none;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <h2 style="margin:0;font-size:16px;">GATE: 25 Random Samples Per Class</h2>
+      <select id="gate-class-select"></select>
+    </div>
+    <div id="gate-samples-root"></div>
+  </div>
+</div>
+<script>
+let lastData = null;
+function renderTable(d) {
+  const q = (document.getElementById('filter-input').value || '').trim().toLowerCase();
+  const tbody = document.getElementById('class-tbody');
+  const entries = Object.entries(d.classes || {}).sort((a,b) => a[0].localeCompare(b[0])).filter(([c]) => !q || c.includes(q));
+  tbody.innerHTML = entries.map(([cls, info]) => {
+    const p1 = info.phase1_unique || 0;
+    const p2 = info.phase2_angles || 0;
+    const target = d.target_per_class || 20000;
+    const shortfall = Math.max(0, target - p1);
+    const pct = Math.min(100, (p1 / target) * 100);
+    const srcs = Object.entries(info.sources || {}).slice(0, 4).map(([s,n]) => `${s}:${n}`).join(', ');
+    const lics = Object.keys(info.licences || {}).join(', ');
+    return `<tr>
+      <td><strong>${cls}</strong></td>
+      <td>${p1.toLocaleString()}</td>
+      <td>${shortfall.toLocaleString()}</td>
+      <td>${p2.toLocaleString()}</td>
+      <td><div class="mini-bar"><div class="mini-fill" style="width:${pct.toFixed(1)}%"></div></div> ${pct.toFixed(1)}%</td>
+      <td style="font-size:11px;color:var(--muted);">${srcs}${lics ? ' ['+lics+']' : ''}</td>
+    </tr>`;
+  }).join('');
+}
+function renderGate(d) {
+  const card = document.getElementById('gate-card');
+  if (!d.gate_ready || !d.gate_samples) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  const sel = document.getElementById('gate-class-select');
+  const keys = Object.keys(d.gate_samples).sort();
+  if (sel.options.length !== keys.length) {
+    sel.innerHTML = `<option value="__ALL__">All ${keys.length} Classes (25 each)</option>` + keys.map(k => `<option value="${k}">${k}</option>`).join('');
+  }
+  const chosen = sel.value === '__ALL__' ? keys : [sel.value];
+  document.getElementById('gate-samples-root').innerHTML = chosen.map(cls => {
+    const imgs = d.gate_samples[cls] || [];
+    return `<div class="cls-gate"><strong>${cls}</strong> (${imgs.length} random samples)
+      <div class="gate-grid">${imgs.map(u => `<img src="${u}" loading="lazy" alt="${cls}" />`).join('')}</div>
+    </div>`;
+  }).join('');
+}
+async function poll() {
+  try {
+    const r = await fetch('./curator_progress.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const d = await r.json();
+    lastData = d;
+    document.getElementById('phase-pill').textContent = 'PHASE: ' + (d.phase || '-');
+    document.getElementById('status-line').textContent = d.status || '-';
+    const pct = Math.max(0, Math.min(100, Number(d.overall_pct || 0)));
+    document.getElementById('overall-bar').style.width = pct.toFixed(1) + '%';
+    document.getElementById('overall-label').textContent = pct.toFixed(1) + '%';
+    document.getElementById('updated-at').textContent = d.updated_at ? 'Updated: ' + d.updated_at : '';
+    document.getElementById('st-p1').textContent = Number(d.phase1_total || 0).toLocaleString();
+    document.getElementById('st-p2').textContent = Number(d.phase2_total || 0).toLocaleString();
+    document.getElementById('st-phash').textContent = Number(d.dedup_phash_rejected || 0).toLocaleString();
+    document.getElementById('st-embed').textContent = Number(d.dedup_embed_rejected || 0).toLocaleString();
+    document.getElementById('st-disk').textContent = d.disk_free_gb != null ? d.disk_free_gb + ' GB' : '-';
+    if (d.train && d.train.active) {
+      document.getElementById('train-card').style.display = 'block';
+      document.getElementById('train-status').textContent = d.train.status || '-';
+      document.getElementById('train-bar').style.width = (d.train.pct || 0).toFixed(1) + '%';
+    }
+    renderTable(d);
+    renderGate(d);
+  } catch (e) {}
+}
+document.getElementById('filter-input').addEventListener('input', () => lastData && renderTable(lastData));
+document.getElementById('gate-class-select').addEventListener('change', () => lastData && renderGate(lastData));
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>

@@ -494,6 +494,11 @@ async def analyze_crop(
             severity=vision_result["severity"],
             is_low_confidence=vision_result["is_low_confidence"],
             all_probabilities=vision_result["all_probabilities"],
+            quality_warnings=vision_result.get("quality_warnings", []),
+            is_ood_suspect=bool(vision_result.get("is_ood_suspect", False)),
+            leaf_lesion_pct=vision_result.get("leaf_lesion_pct"),
+            top_candidates=vision_result.get("top_candidates", []),
+            needs_differential=bool(vision_result.get("needs_differential", False)),
         ),
         risk_assessment=RiskAssessmentOut(
             risk_score=risk_info["risk_score"],

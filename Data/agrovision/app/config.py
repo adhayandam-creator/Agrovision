@@ -23,6 +23,7 @@ FIXED_SENDER_PHONE = os.getenv("FIXED_SENDER_PHONE", "9046249846")
 DEFAULT_RECIPIENT_PHONE = os.getenv("DEFAULT_TEST_PHONE", "9382657200")
 
 # AI & Data Asset Paths
+MODEL_V4_PT_PATH = DATA_ROOT / "pest_vision_v4.pt"
 MODEL_PATH = DATA_ROOT / "pest_vision_model.keras"
 MODEL_CLASSES_PATH = DATA_ROOT / "model_classes.json"
 GIS_TELEMETRY_PATH = DATA_ROOT / "gis_telemetry_2.csv"

@@ -1,0 +1,702 @@
+{
+  "Project-AgML/AgriVision4_disease_classification": {
+    "raw": {
+      "names": [
+        "Alternaria_Leaf_Blight",
+        "Angular_Leaf_Spot",
+        "Anthracnose",
+        "Bacterial_Blight",
+        "Carica_Insect_Hole",
+        "Curled_Yellow_Spot",
+        "Downy_Mildew",
+        "Dry_Leaf",
+        "Early_Alternaria_Leaf_Blight",
+        "Fungal_Damage_Leaf",
+        "Healthy",
+        "Healthy_leaf",
+        "Insect_Damage",
+        "Iron_Chlorosis_Damage",
+        "Mosaic",
+        "Mosaic_Virus",
+        "Pathogen_symptoms",
+        "Spot",
+        "White_spot",
+        "Xanthomonas_Leaf_Spot",
+        "Yellow_Mosaic_Virus",
+        "Yellow_Necrotic_Spots_Holes"
+      ],
+      "splits": {
+        "train": 5246
+      }
+    },
+    "augmented": {
+      "names": [
+        "Alternaria_Leaf_Blight",
+        "Angular_Leaf_Spot",
+        "Anthracnose",
+        "Bacterial_Blight",
+        "Carica_Insect_Hole",
+        "Curled_Yellow_Spot",
+        "Downy",
+        "Downy_Mildew",
+        "Dry_Leaf",
+        "Early_Alternaria_Leaf_Blight",
+        "Fungal_Damage_Leaf",
+        "Healthy",
+        "Healthy_leaf",
+        "Insect_Damage",
+        "Iron_Chlorosis_Damage",
+        "Mosaic",
+        "Mosaic_Virus",
+        "Pathogen_symptoms",
+        "Spot",
+        "White_spot",
+        "Xanthomonas_Leaf_Spot",
+        "Yellow_Mosaic_Virus",
+        "Yellow_Necrotic_Spots_Holes"
+      ],
+      "splits": {
+        "train": 22875
+      }
+    }
+  },
+  "Project-AgML/bean_cowpea_leaf_disease_classification": {
+    "default": {
+      "names": [
+        "Bacterial wilt",
+        "Blight",
+        "Fresh Leaf",
+        "Mosaic Virus",
+        "Rust",
+        "Septoria leaf spot"
+      ],
+      "splits": {
+        "train": 4467
+      }
+    }
+  },
+  "Project-AgML/bean_disease_uganda": {
+    "default": {
+      "names": [
+        "angular_leaf_spot",
+        "bean_rust",
+        "healthy"
+      ],
+      "splits": {
+        "train": 1034,
+        "validation": 133,
+        "test": 128
+      }
+    }
+  },
+  "Project-AgML/black_gram_disease_classification": {
+    "default": {
+      "names": [
+        "Cercospora leaf spot",
+        "Healthy",
+        "Insect",
+        "Leaf Crinkle",
+        "Yellow Mosaic"
+      ],
+      "splits": {
+        "train": 4038
+      }
+    }
+  },
+  "Project-AgML/blackgram_plant_leaf_disease_classification": {
+    "default": {
+      "names": [
+        "anthracnose",
+        "healthy",
+        "leaf_crinckle",
+        "powdery_mildew",
+        "yellow_mosaic"
+      ],
+      "splits": {
+        "train": 1007
+      }
+    }
+  },
+  "Project-AgML/cauliflower_leaf_disease_classification": {
+    "default": {
+      "names": [
+        "Black Rot",
+        "Healthy",
+        "Insect Hole"
+      ],
+      "splits": {
+        "train": 2661
+      }
+    }
+  },
+  "Project-AgML/guava_disease_classification": {
+    "raw": {
+      "names": [
+        "Anthracnose",
+        "Canker",
+        "Dot",
+        "Healthy",
+        "Rust",
+        "Scab",
+        "Styler end root"
+      ],
+      "splits": {
+        "train": 3049
+      }
+    },
+    "augmented": {
+      "names": [
+        "Anthracnose",
+        "Canker",
+        "Dot",
+        "Healthy",
+        "Rust",
+        "Scab",
+        "Styler end root"
+      ],
+      "splits": {
+        "train": 20344
+      }
+    }
+  },
+  "Project-AgML/groundnut_leaf_disease_classification": {
+    "default": {
+      "names": [
+        "ALTERNARIA LEAF SPOT",
+        "HEALTHY",
+        "LEAF SPOT",
+        "ROSETTE",
+        "RUST"
+      ],
+      "splits": {
+        "train": 1720
+      }
+    }
+  },
+  "Project-AgML/papaya_leaf_disease_classification_bangladesh": {
+    "raw": {
+      "names": [
+        "Healthy Leaf",
+        "Leaf Curl",
+        "Mealybug",
+        "Mite Disease",
+        "Mosaic",
+        "Ring Spot"
+      ],
+      "splits": {
+        "train": 1400
+      }
+    },
+    "augmented": {
+      "names": [
+        "Healthy Leaf",
+        "Leaf Curl",
+        "Mealybug",
+        "Mite Disease",
+        "Mosaic",
+        "Ring Spot"
+      ],
+      "splits": {
+        "train": 6618
+      }
+    }
+  },
+  "Project-AgML/plum_leaf_fruit_disease_classification": {
+    "raw": {
+      "names": [
+        "Dead Leaf",
+        "Healthy Fruit",
+        "Healthy Leaf",
+        "Insect Hole",
+        "Unhealthy Fruit",
+        "Yellow"
+      ],
+      "splits": {
+        "train": 3554
+      }
+    },
+    "augmented": {
+      "names": [
+        "Bacterial Spot",
+        "Healthy Fruit",
+        "Healthy Leaf",
+        "Shot Hole",
+        "Unhealthy Fruit",
+        "Wilted Leaf"
+      ],
+      "splits": {
+        "train": 18000
+      }
+    }
+  },
+  "Project-AgML/pomegranate_disease_classification_india": {
+    "default": {
+      "names": [
+        "Alternaria",
+        "Anthracnose",
+        "Bacterial_Blight",
+        "Cercospora",
+        "Healthy"
+      ],
+      "splits": {
+        "train": 5099
+      }
+    }
+  },
+  "Project-AgML/potato_leaf_disease_classification": {
+    "default": {
+      "names": [
+        "Bacteria",
+        "Fungi",
+        "Healthy",
+        "Nematode",
+        "Pest",
+        "Phytopthora",
+        "Virus"
+      ],
+      "splits": {
+        "train": 3076
+      }
+    }
+  },
+  "Project-AgML/potato_leaf_blight_classification": {
+    "default": {
+      "names": null,
+      "splits": {
+        "train": 58709
+      }
+    }
+  },
+  "Project-AgML/rice_disease_classification_bangladesh": {
+    "raw": {
+      "names": [
+        "Healthy",
+        "Insect",
+        "Leaf Scald",
+        "Rice",
+        "Rice Blast",
+        "Rice Leaffolder",
+        "Rice Stripes",
+        "Rice Tungro"
+      ],
+      "splits": {
+        "train": 2769
+      }
+    },
+    "augmented": {
+      "names": [
+        "Healthy",
+        "Insect",
+        "Leaf scald",
+        "Rice",
+        "Rice Blast",
+        "Rice Leaffolder",
+        "Rice Stripes",
+        "Rice Tungro"
+      ],
+      "splits": {
+        "train": 18536
+      }
+    }
+  },
+  "Project-AgML/three_plant_leaf_disease_classification": {
+    "raw": {
+      "names": [
+        "Anthracnose",
+        "Caterpillars_Infestation",
+        "Cercospora_Leaf",
+        "Citrus",
+        "Healthy_Leaf",
+        "Heathy_Leaf",
+        "Leaf_Curl",
+        "Leaf_Spot",
+        "Sooty_Mold"
+      ],
+      "splits": {
+        "train": 3941
+      }
+    },
+    "augmented": {
+      "names": [
+        "Anthracnose",
+        "Caterpillars_Infestation",
+        "Cercospora_Leaf",
+        "Citrus",
+        "Healthy",
+        "Healthy_Leaf",
+        "Leaf_Curl",
+        "Leaf_Spot",
+        "Sooty_Mold"
+      ],
+      "splits": {
+        "train": 12295
+      }
+    }
+  },
+  "Project-AgML/TOM2024_disease_classification": {
+    "raw": {
+      "names": [
+        "abiotic-disease-d",
+        "alternaria-d",
+        "alternaria-mite-d",
+        "aphids-p",
+        "bacterial-floundering-d",
+        "blossom-end-rot-d",
+        "bulb-blight-d",
+        "caterpillar-p",
+        "curvulariosis-d",
+        "excess-nitrogen-d",
+        "fusarium-d",
+        "healthy-fruit",
+        "healthy-leaf",
+        "helicoverpa-armigera-p",
+        "helminthosporiosis-d",
+        "mite-d",
+        "rust-d",
+        "spodoptera-frugiperda-a",
+        "spodoptera-frugiperda-p",
+        "stripe-d",
+        "sunburn-d",
+        "tomato-late-blight-d",
+        "tuta-absoluta-p",
+        "virosis-d"
+      ],
+      "splits": {
+        "train": 12082
+      }
+    },
+    "augmented": {
+      "names": [
+        "abiotics-disease-d",
+        "alternaria-d",
+        "alternaria-mite-d",
+        "aphids-p",
+        "bacterial-floundering-d",
+        "blossom-end-rot-d",
+        "bulb-blight-d",
+        "caterpillars-p",
+        "curvulariosis-d",
+        "excess-nitrogen-d",
+        "fusarium-d",
+        "healthy-fruit",
+        "healthy-leaf",
+        "helicoverpa-armigera-p",
+        "helminthosporiosis-d",
+        "mite-d",
+        "rust-d",
+        "spodoptera-frugiperda-a",
+        "spodoptera-frugiperda-p",
+        "stripe-d",
+        "sunburn-d",
+        "tomato-late-blight-d",
+        "tuta-absoluta-p",
+        "virosis-d"
+      ],
+      "splits": {
+        "train": 79749
+      }
+    }
+  },
+  "Project-AgML/turmeric_leaf_disease_classification": {
+    "raw": {
+      "names": [
+        "Aphids_Disease",
+        "Blotch",
+        "Healthy_Leaf",
+        "Leaf_Spot"
+      ],
+      "splits": {
+        "train": 865
+      }
+    },
+    "augmented": {
+      "names": [
+        "Aphids_Disease",
+        "Blotch",
+        "Healthy_Leaf",
+        "Leaf_Spot"
+      ],
+      "splits": {
+        "train": 3496
+      }
+    }
+  },
+  "Project-AgML/pomegranate_disease_classification": {
+    "raw": {
+      "names": [
+        "Colletotrichum spp",
+        "Ectomyelois ceratoniae",
+        "Healthy",
+        "Sunburn"
+      ],
+      "splits": {
+        "train": 2178
+      }
+    }
+  },
+  "Project-AgML/eggplant_disease_classification": {
+    "raw": {
+      "names": [
+        "Healthy Leaf",
+        "Insect Pest Disease",
+        "Leaf Spot Disease",
+        "Mosaic Virus Disease",
+        "White Mold Disease",
+        "Wilt Disease"
+      ],
+      "splits": {
+        "train": 4089
+      }
+    },
+    "augmented": {
+      "names": [
+        "Healthy Leaf",
+        "Insect Pest Disease",
+        "Leaf Spot Disease",
+        "Mosaic Virus Disease",
+        "White Mold Disease",
+        "Wilt Disease"
+      ],
+      "splits": {
+        "train": 20353
+      }
+    }
+  },
+  "Project-AgML/turmeric_disease_classification": {
+    "raw": {
+      "names": [
+        "Dry Leaf",
+        "Healthy Leaf",
+        "Leaf Blotch",
+        "Rhizome Disease Root",
+        "Rhizome Healthy Root"
+      ],
+      "splits": {
+        "train": 1063
+      }
+    },
+    "augmented": {
+      "names": [
+        "Dry Leaf",
+        "Healthy Leaf",
+        "Leaf Blotch",
+        "Rhizome Disease Root",
+        "Rhizome Healthy Root"
+      ],
+      "splits": {
+        "train": 4548
+      }
+    }
+  },
+  "Project-AgML/MoringaLeafNet_disease_classification": {
+    "raw": {
+      "names": [
+        "Bacterial Leaf Spot",
+        "Cercospora Leaf Spot",
+        "Healthy",
+        "Yellow"
+      ],
+      "splits": {
+        "train": 2817
+      }
+    },
+    "augmented": {
+      "names": [
+        "Bacterial Leaf Spot",
+        "Cercospora Leaf Spot",
+        "Healthy",
+        "Yellow"
+      ],
+      "splits": {
+        "train": 11268
+      }
+    }
+  },
+  "Project-AgML/ash_gourd_disease_classification": {
+    "raw": {
+      "names": [
+        "Aphid",
+        "Downy mildew",
+        "Healthy",
+        "Leaf curl",
+        "Leaf miner"
+      ],
+      "splits": {
+        "train": 2676
+      }
+    }
+  },
+  "Project-AgML/betel_leaf_disease_classification_2": {
+    "raw": {
+      "names": [
+        "Healthy_Leaf",
+        "Leaf_Rot",
+        "Leaf_Spot"
+      ],
+      "splits": {
+        "train": 2037
+      }
+    },
+    "augmented": {
+      "names": [
+        "Healthy_Leaf",
+        "Leaf_Rot",
+        "Leaf_Spot"
+      ],
+      "splits": {
+        "train": 10185
+      }
+    }
+  },
+  "Project-AgML/CS-D_tea_leaf_disease_classification": {
+    "default": {
+      "names": null,
+      "splits": {
+        "train": 80329
+      }
+    }
+  },
+  "Project-AgML/malabar_spinach_disease_classification": {
+    "raw": {
+      "names": [
+        "anthracnose_leaf_spot",
+        "healthy",
+        "straw_mite"
+      ],
+      "splits": {
+        "train": 603
+      }
+    },
+    "augmented": {
+      "names": [
+        "anthracnose_leaf_spot",
+        "healthy",
+        "straw_mite"
+      ],
+      "splits": {
+        "train": 5868
+      }
+    }
+  },
+  "Project-AgML/Hibiscus_Tea_disease_classification": {
+    "raw": {
+      "names": [
+        "Tea Algal Spot",
+        "Tea Brown Blight",
+        "Citruspot",
+        "Early_Mild_Spotting",
+        "Fungal_Infected",
+        "Tea Grey Blight",
+        "Healthy",
+        "Mild_Edge_Damage",
+        "Tea Red Spot",
+        "Senescent",
+        "Slightly_Diseased",
+        "Wrinkled_Leaf"
+      ],
+      "splits": {
+        "train": 1411
+      }
+    },
+    "augmented": {
+      "names": [
+        "Tea Algal Spotout",
+        "Tea Brown Blight",
+        "Hibiscus Citruspot",
+        "Hibiscus Early_Mild_Spotting",
+        "Hibiscus Fungal",
+        "Tea Grey Blight",
+        "Hibiscus Healthy",
+        "Hibiscus Mild_Edge__Damage",
+        "Tea Red Spot",
+        "Hibiscus Senescent",
+        "Hibiscus Slightly_Diseased",
+        "Hibiscus Wrinkled_Leaf"
+      ],
+      "splits": {
+        "train": 12417
+      }
+    }
+  },
+  "Project-AgML/arabica_coffee_leaf_disease_classification": {
+    "default": {
+      "names": [
+        "Cerscospora",
+        "Healthy",
+        "Leaf_rust",
+        "Miner",
+        "Phoma"
+      ],
+      "splits": {
+        "train": 58549
+      }
+    }
+  },
+  "Project-AgML/rice_leaf_disease_classification": {
+    "default": {
+      "names": [
+        "Bacterial_Leaf_Blight",
+        "Brown_Spot",
+        "Healthy_Rice_Leaf",
+        "Leaf_Blast",
+        "Leaf_Scald",
+        "Sheath_Blight"
+      ],
+      "splits": {
+        "train": 3829
+      }
+    }
+  },
+  "Project-AgML/teaLeafBD_disease_classification": {
+    "default": {
+      "names": [
+        "Brown Blight",
+        "Gray Blight",
+        "Green mirid bug",
+        "Healthy leaf",
+        "Helopeltis",
+        "Red spider",
+        "Tea algal leaf spot"
+      ],
+      "splits": {
+        "train": 5278
+      }
+    }
+  },
+  "Project-AgML/eggplant_leaf_disease_classification": {
+    "raw": {
+      "names": [
+        "Aphids",
+        "Cercospora Leaf Spot",
+        "Defect Eggplant",
+        "Flea Beetles",
+        "Fresh Eggplant",
+        "Fresh Eggplant Leaf",
+        "Leaf Wilt",
+        "Phytophthora Blight",
+        "Powdery Mildew",
+        "Tobacco Mosaic Virus"
+      ],
+      "splits": {
+        "train": 3116
+      }
+    },
+    "augmented": {
+      "names": [
+        "Aphids",
+        "Cercospora Leaf Spot",
+        "Defect Eggplant",
+        "Flea Beetles",
+        "Fresh Eggplant",
+        "Fresh Eggplant Leaf",
+        "Leaf Wilt",
+        "Phytophthora Blight",
+        "Powdery Mildew",
+        "Tobacco Mosaic Virus"
+      ],
+      "splits": {
+        "train": 10000
+      }
+    }
+  }
+}

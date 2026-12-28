@@ -1,12 +1,13 @@
 import os
 import json
 import logging
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any, Tuple, Optional
 import numpy as np
 import cv2
 import tensorflow as tf
 
 from app.config import (
+    MODEL_V4_PT_PATH,
     MODEL_PATH,
     MODEL_CLASSES_PATH,
     DEFAULT_CLASS_NAMES,
@@ -79,6 +80,10 @@ DISPLAY_NAMES: Dict[str, str] = {
 class VisionAIService:
     _instance = None
     _model = None
+    _pt_model = None
+    _pt_device = None
+    _pt_img_size: int = 256
+    _pt_temperature: float = 1.0
     _classes: List[str] = []
 
     def __new__(cls):
@@ -93,18 +98,43 @@ class VisionAIService:
             try:
                 with open(MODEL_CLASSES_PATH, "r", encoding="utf-8") as f:
                     self._classes = json.load(f)
-                logger.info(f"Loaded class names from {MODEL_CLASSES_PATH}: {self._classes}")
+                logger.info(f"Loaded class names from {MODEL_CLASSES_PATH}: {len(self._classes)} classes")
             except Exception as e:
                 logger.warning(f"Error loading {MODEL_CLASSES_PATH}: {e}. Using defaults.")
                 self._classes = DEFAULT_CLASS_NAMES
         else:
             self._classes = DEFAULT_CLASS_NAMES
 
-        # Load MobileNetV2 Keras model
+        self._pt_model = None
+        self._model = None
+
+        # Prefer upgraded PyTorch v4 model (92.91%+ test accuracy) when available
+        if MODEL_V4_PT_PATH.exists():
+            try:
+                import torch
+                import timm
+                device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+                ckpt = torch.load(str(MODEL_V4_PT_PATH), map_location=device, weights_only=False)
+                pt_classes = ckpt.get("classes") or self._classes
+                backbone = ckpt.get("backbone", "tf_efficientnetv2_s.in21k_ft_in1k")
+                self._pt_img_size = int(ckpt.get("img_size", 256))
+                self._pt_temperature = float(ckpt.get("temperature", 1.0))
+                net = timm.create_model(backbone, pretrained=False, num_classes=len(pt_classes)).to(device)
+                net.load_state_dict(ckpt["model"])
+                net.eval()
+                self._pt_model = net
+                self._pt_device = device
+                self._classes = list(pt_classes)
+                logger.info(f"Loaded Vision AI PyTorch model from {MODEL_V4_PT_PATH} on {device} ({len(self._classes)} classes, img={self._pt_img_size}, T={self._pt_temperature:.4f})")
+                return
+            except Exception as e:
+                logger.warning(f"Failed loading PyTorch v4 model ({e}); falling back to Keras.")
+
+        # Fallback: load Keras model
         if MODEL_PATH.exists():
             try:
                 self._model = tf.keras.models.load_model(str(MODEL_PATH))
-                logger.info(f"Successfully loaded Vision AI model from {MODEL_PATH}")
+                logger.info(f"Successfully loaded Vision AI Keras model from {MODEL_PATH}")
             except Exception as e:
                 logger.error(f"Failed to load Vision AI model from {MODEL_PATH}: {e}")
                 self._model = None
@@ -114,7 +144,7 @@ class VisionAIService:
 
     @property
     def is_ready(self) -> bool:
-        return self._model is not None
+        return (self._pt_model is not None) or (self._model is not None)
 
     @property
     def class_names(self) -> List[str]:
@@ -125,9 +155,11 @@ class VisionAIService:
         self._load_resources()
 
     def _extract_sahi_views(self, img_bgr: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-        """Builds weighted multi-scale TTA + center-focused SAHI views matching v3 training."""
+        """Builds weighted multi-scale TTA + center-focused SAHI views at native model resolution."""
         h, w, _ = img_bgr.shape
-        rgb_full = cv2.cvtColor(cv2.resize(img_bgr, IMAGE_SIZE), cv2.COLOR_BGR2RGB).astype(np.float32)
+        target_sz = (self._pt_img_size, self._pt_img_size) if self._pt_model is not None else IMAGE_SIZE
+        slice_min = self._pt_img_size if self._pt_model is not None else SAHI_SLICE_SIZE
+        rgb_full = cv2.cvtColor(cv2.resize(img_bgr, target_sz), cv2.COLOR_BGR2RGB).astype(np.float32)
 
         views: List[np.ndarray] = [
             rgb_full,
@@ -139,19 +171,19 @@ class VisionAIService:
         cw, ch = max(48, int(w * 0.75)), max(48, int(h * 0.75))
         cx0, cy0 = max(0, (w - cw) // 2), max(0, (h - ch) // 2)
         center_crop = img_bgr[cy0:cy0 + ch, cx0:cx0 + cw]
-        center_rgb = cv2.cvtColor(cv2.resize(center_crop, IMAGE_SIZE), cv2.COLOR_BGR2RGB).astype(np.float32)
+        center_rgb = cv2.cvtColor(cv2.resize(center_crop, target_sz), cv2.COLOR_BGR2RGB).astype(np.float32)
         views.append(center_rgb)
         weights.append(0.25)
 
         # Quadrant SAHI views only for larger high-res uploads (>= 320px shortest side)
         if min(h, w) >= 320:
-            tw = min(w, max(SAHI_SLICE_SIZE, int(w * 0.60)))
-            th = min(h, max(SAHI_SLICE_SIZE, int(h * 0.60)))
+            tw = min(w, max(slice_min, int(w * 0.60)))
+            th = min(h, max(slice_min, int(h * 0.60)))
             tiles: List[np.ndarray] = []
             for y0 in (0, max(0, h - th)):
                 for x0 in (0, max(0, w - tw)):
                     patch = img_bgr[y0:y0 + th, x0:x0 + tw]
-                    patch_rgb = cv2.cvtColor(cv2.resize(patch, IMAGE_SIZE), cv2.COLOR_BGR2RGB).astype(np.float32)
+                    patch_rgb = cv2.cvtColor(cv2.resize(patch, target_sz), cv2.COLOR_BGR2RGB).astype(np.float32)
                     tiles.append(patch_rgb)
             per_tile_w = 0.15 / len(tiles)
             views.extend(tiles)
@@ -173,8 +205,34 @@ class VisionAIService:
         if img is None:
             raise ValueError(f"Failed to decode image from {img_path}")
 
+        quality_warnings = self._assess_image_quality(img)
+        leaf_lesion_pct = self._estimate_leaf_lesion_pct(img)
+        ood_energy = None
+
         batch, view_weights = self._extract_sahi_views(img)
-        preds = self._model.predict(batch, verbose=0)
+        if self._pt_model is not None:
+            import torch
+            sz = self._pt_img_size
+            # Resize SAHI/TTA RGB patches [0..255] to v4 model input size & ImageNet normalize
+            t = torch.from_numpy(batch).permute(0, 3, 1, 2).float() / 255.0
+            if t.shape[-1] != sz or t.shape[-2] != sz:
+                t = torch.nn.functional.interpolate(t, size=(sz, sz), mode="bilinear", align_corners=False)
+            mean = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
+            std = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
+            t = ((t - mean) / std).to(self._pt_device)
+            with torch.no_grad():
+                if self._pt_device.type == "cuda":
+                    with torch.amp.autocast("cuda"):
+                        logits = self._pt_model(t)
+                else:
+                    logits = self._pt_model(t)
+                temp = max(0.2, float(self._pt_temperature))
+                scaled_logits = logits.float() / temp
+                w_t = torch.tensor(view_weights, device=scaled_logits.device, dtype=torch.float32)
+                ood_energy = float((-temp * torch.logsumexp(scaled_logits, dim=-1) * w_t).sum().item())
+                preds = torch.softmax(scaled_logits, dim=1).cpu().numpy()
+        else:
+            preds = self._model.predict(batch, verbose=0)
         mean_probs = np.sum(preds * view_weights[:, None], axis=0)
 
         probs_dict = {
@@ -185,13 +243,54 @@ class VisionAIService:
         best_idx = int(np.argmax(mean_probs))
         primary_class = self._classes[best_idx]
         confidence_pct = round(float(mean_probs[best_idx]) * 100, 1)
+        is_ood_suspect = (primary_class == "non_crop") or (ood_energy is not None and ood_energy > -4.2)
 
         return {
             "primary_condition": primary_class,
             "confidence_percent": confidence_pct,
             "probabilities": probs_dict,
             "num_patches": len(batch),
+            "quality_warnings": quality_warnings,
+            "leaf_lesion_pct": leaf_lesion_pct,
+            "ood_energy": round(ood_energy, 3) if ood_energy is not None else None,
+            "is_ood_suspect": is_ood_suspect,
         }
+
+    def _assess_image_quality(self, img_bgr: np.ndarray) -> List[str]:
+        """Checks resolution, focus blur, and exposure extremes before diagnosis."""
+        h, w = img_bgr.shape[:2]
+        gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+        blur_var = float(cv2.Laplacian(gray, cv2.CV_32F).var())
+        mean_luma = float(np.mean(gray))
+        warnings: List[str] = []
+        if min(h, w) < 160:
+            warnings.append("low_resolution")
+        if blur_var < 35.0:
+            warnings.append("motion_blur_or_out_of_focus")
+        if mean_luma < 35.0:
+            warnings.append("underexposed_dark")
+        elif mean_luma > 225.0:
+            warnings.append("overexposed_glare")
+        return warnings
+
+    def _estimate_leaf_lesion_pct(self, img_bgr: np.ndarray) -> Optional[float]:
+        """Estimates visible chlorotic/necrotic/fungal lesion area (%) within foliar pixels."""
+        h, w = img_bgr.shape[:2]
+        y0, y1 = int(h * 0.10), max(int(h * 0.90), int(h * 0.10) + 1)
+        x0, x1 = int(w * 0.10), max(int(w * 0.90), int(w * 0.10) + 1)
+        roi = cv2.resize(img_bgr[y0:y1, x0:x1], (160, 160))
+        hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+        hue, sat, val = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+
+        healthy_green = (hue >= 34) & (hue <= 90) & (sat >= 30) & (val >= 35)
+        damaged_tissue = (
+            ((hue < 34) & (sat >= 28) & (val >= 28))
+            | ((hue >= 145) & (sat >= 25) & (val >= 25))
+        )
+        plant_pixels = int(np.sum(healthy_green | damaged_tissue))
+        if plant_pixels < 300:
+            return None
+        return round(float(np.sum(damaged_tissue)) * 100.0 / float(plant_pixels), 1)
 
     def predict_multi_images(self, img_paths: List[str]) -> Dict[str, Any]:
         """
@@ -203,11 +302,23 @@ class VisionAIService:
 
         all_probs_list = []
         total_patches = 0
+        quality_warnings: List[str] = []
+        lesion_pcts: List[float] = []
+        energies: List[float] = []
+        ood_flags: List[bool] = []
 
         for path in img_paths:
             res = self.predict_single_image(path)
             all_probs_list.append(res["probabilities"])
             total_patches += res["num_patches"]
+            for qw in res.get("quality_warnings") or []:
+                if qw not in quality_warnings:
+                    quality_warnings.append(qw)
+            if res.get("leaf_lesion_pct") is not None:
+                lesion_pcts.append(float(res["leaf_lesion_pct"]))
+            if res.get("ood_energy") is not None:
+                energies.append(float(res["ood_energy"]))
+            ood_flags.append(bool(res.get("is_ood_suspect")))
 
         # Average probability across all images
         avg_probs = {}
@@ -215,13 +326,28 @@ class VisionAIService:
             vals = [p.get(cls, 0.0) for p in all_probs_list]
             avg_probs[cls] = round(float(np.mean(vals)), 2)
 
-        best_condition = max(avg_probs, key=avg_probs.get)
-        confidence_percent = avg_probs[best_condition]
+        ranked = sorted(avg_probs.items(), key=lambda kv: kv[1], reverse=True)
+        best_condition, confidence_percent = ranked[0]
+        second_conf = ranked[1][1] if len(ranked) > 1 else 0.0
+        top2_margin = round(float(confidence_percent - second_conf), 2)
+        top_candidates = [
+            {
+                "condition": c,
+                "display_name": DISPLAY_NAMES.get(c, c.replace("_", " ").title()),
+                "confidence_percent": round(float(v), 2),
+            }
+            for c, v in ranked[:3]
+        ]
 
-        # Determine severity rating
-        severity = self._compute_severity(best_condition, confidence_percent)
+        leaf_lesion_pct = round(float(np.mean(lesion_pcts)), 1) if lesion_pcts else None
+        mean_energy = round(float(np.mean(energies)), 3) if energies else None
+        is_ood_suspect = (best_condition == "non_crop") or any(ood_flags) or (mean_energy is not None and mean_energy > -4.2)
 
-        is_low_conf = confidence_percent < (LOW_CONFIDENCE_THRESHOLD * 100)
+        # Determine severity rating decoupled from classification confidence via leaf lesion %
+        severity = self._compute_severity(best_condition, confidence_percent, leaf_lesion_pct)
+
+        is_low_conf = (confidence_percent < (LOW_CONFIDENCE_THRESHOLD * 100)) or is_ood_suspect or (best_condition == "non_crop")
+        needs_differential = (not is_ood_suspect) and (best_condition != "healthy_leaf") and ((confidence_percent < 80.0) or (top2_margin < 20.0))
 
         return {
             "primary_condition": best_condition,
@@ -234,9 +360,16 @@ class VisionAIService:
             "all_probabilities": avg_probs,
             "image_count": len(img_paths),
             "patch_count": total_patches,
+            "quality_warnings": quality_warnings,
+            "is_ood_suspect": is_ood_suspect,
+            "ood_energy": mean_energy,
+            "leaf_lesion_pct": leaf_lesion_pct,
+            "top_candidates": top_candidates,
+            "top2_margin": top2_margin,
+            "needs_differential": needs_differential,
         }
 
-    def _compute_severity(self, condition: str, confidence: float) -> str:
+    def _compute_severity(self, condition: str, confidence: float, leaf_lesion_pct: Optional[float] = None) -> str:
         if condition in ("healthy_leaf", "non_crop"):
             return "None"
         critical_set = {
@@ -250,6 +383,27 @@ class VisionAIService:
             "coffee_leaf_rust", "citrus_canker", "bollworm_pod_borer", "brown_fruit_rot",
             "botrytis_gray_mold", "purple_blotch_blight", "smut_bunt", "peach_leaf_curl", "clubroot_crown_gall",
         }
+        if leaf_lesion_pct is not None:
+            if condition in critical_set:
+                if leaf_lesion_pct >= 25.0:
+                    return "Critical"
+                if leaf_lesion_pct >= 8.0:
+                    return "High"
+                return "Moderate"
+            if condition in high_mod_set:
+                if leaf_lesion_pct >= 45.0:
+                    return "Critical"
+                if leaf_lesion_pct >= 20.0:
+                    return "High"
+                if leaf_lesion_pct >= 5.0:
+                    return "Moderate"
+                return "Low"
+            if leaf_lesion_pct >= 40.0:
+                return "High"
+            if leaf_lesion_pct >= 12.0:
+                return "Moderate"
+            return "Low"
+
         if condition in critical_set:
             return "Critical" if confidence >= 70.0 else "High"
         if condition in high_mod_set:

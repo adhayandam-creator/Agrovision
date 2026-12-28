@@ -50,8 +50,17 @@ whatsapp_bridge/auth_info/
 # Large Datasets & Model Weights (exclude raw training sets from Git)
 Data/dataset/
 Data/dataset_v3/
+Data/dataset_v4/**
+!Data/dataset_v4/
+!Data/dataset_v4/*.md
+!Data/dataset_v4/confusion_matrix_54x54*.csv
+!Data/dataset_v4/confusion_matrix_54x54*.png
+Data/_tmp/
 Data/trusted_sources/
 Data/pest_vision_v3_best.keras
+Data/pest_vision_v4*.pt
+prototype/gate_samples/
+prototype/curator_progress.json
 
 # Android App Secrets & Build Artifacts
 android-app/.gradle/
