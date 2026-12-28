@@ -19,6 +19,13 @@ data class ImageScanOut(
 )
 
 @Serializable
+data class DifferentialCandidateOut(
+    val condition: String = "",
+    @SerialName("display_name") val displayName: String = "",
+    @SerialName("confidence_percent") val confidencePercent: Double = 0.0,
+)
+
+@Serializable
 data class PredictionOut(
     @SerialName("primary_condition") val primaryCondition: String = "",
     @SerialName("condition_display_name") val conditionDisplayName: String = "",
@@ -26,6 +33,11 @@ data class PredictionOut(
     val severity: String = "Low",
     @SerialName("is_low_confidence") val isLowConfidence: Boolean = false,
     @SerialName("all_probabilities") val allProbabilities: Map<String, Double> = emptyMap(),
+    @SerialName("quality_warnings") val qualityWarnings: List<String> = emptyList(),
+    @SerialName("is_ood_suspect") val isOodSuspect: Boolean = false,
+    @SerialName("leaf_lesion_pct") val leafLesionPct: Double? = null,
+    @SerialName("top_candidates") val topCandidates: List<DifferentialCandidateOut> = emptyList(),
+    @SerialName("needs_differential") val needsDifferential: Boolean = false,
 )
 
 @Serializable

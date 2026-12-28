@@ -148,7 +148,15 @@ class AgroCoreAndSerializationTest {
                 "confidence_percent": 92.4,
                 "severity": "Moderate",
                 "is_low_confidence": false,
-                "all_probabilities": {"leaf_rust": 92.4}
+                "all_probabilities": {"leaf_rust": 92.4},
+                "quality_warnings": ["motion_blur_or_out_of_focus"],
+                "is_ood_suspect": false,
+                "leaf_lesion_pct": 14.5,
+                "needs_differential": true,
+                "top_candidates": [
+                  {"condition": "leaf_rust", "display_name": "Leaf Rust", "confidence_percent": 92.4},
+                  {"condition": "leaf_spot", "display_name": "Leaf Spot", "confidence_percent": 3.1}
+                ]
               },
               "risk_assessment": {
                 "risk_score": 68,
@@ -165,6 +173,10 @@ class AgroCoreAndSerializationTest {
         val rep = NetworkModule.json.decodeFromString<DiagnosisReportOut>(reportJson)
         assertEquals("rep-99", rep.reportId)
         assertEquals(92.4, rep.prediction.confidencePercent, 0.01)
+        assertEquals(14.5, rep.prediction.leafLesionPct ?: 0.0, 0.01)
+        assertEquals(1, rep.prediction.qualityWarnings.size)
+        assertTrue(rep.prediction.needsDifferential)
+        assertEquals(2, rep.prediction.topCandidates.size)
         assertEquals(14, rep.advisory.harvestSafetyIntervalDays)
 
         val googleReq = NetworkModule.json.encodeToString(

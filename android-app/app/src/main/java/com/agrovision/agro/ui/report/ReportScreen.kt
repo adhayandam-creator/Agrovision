@@ -150,10 +150,20 @@ fun ReportDetailContent(
                                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
                                 )
                             }
-                            AgroStatusBadge(
-                                text = report.prediction.severity,
-                                level = report.prediction.severity,
-                            )
+                            Column(horizontalAlignment = Alignment.End) {
+                                AgroStatusBadge(
+                                    text = report.prediction.severity,
+                                    level = report.prediction.severity,
+                                )
+                                report.prediction.leafLesionPct?.let { pct ->
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = "Leaf Area: ${"%.1f".format(pct)}%",
+                                        style = AgroMonoMetricStyle,
+                                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
+                                    )
+                                }
+                            }
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         Button(
@@ -170,6 +180,47 @@ fun ReportDetailContent(
                                     if (isPlaying) R.string.report_stop_btn else R.string.report_listen_btn
                                 )
                             )
+                        }
+                    }
+                }
+            }
+
+            if (report.prediction.isOodSuspect || report.prediction.qualityWarnings.isNotEmpty() || report.prediction.needsDifferential) {
+                item {
+                    AgroCard(modifier = Modifier.fillMaxWidth(), warmBackground = true) {
+                        if (report.prediction.isOodSuspect || report.prediction.qualityWarnings.isNotEmpty()) {
+                            Text(
+                                text = if (report.prediction.isOodSuspect) {
+                                    "Safety Guard: Photo looks unclear or non-agricultural — please retake a closer leaf photo before spraying."
+                                } else {
+                                    "Photo Quality Notice: ${
+                                        report.prediction.qualityWarnings.joinToString(", ") { it.replace('_', ' ') }
+                                    } — clearer lighting/focus recommended."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.statusWarnText,
+                            )
+                        }
+                        if (report.prediction.needsDifferential && report.prediction.topCandidates.size > 1) {
+                            if (report.prediction.isOodSuspect || report.prediction.qualityWarnings.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                            Text(
+                                text = "Differential Diagnosis (Top Candidates)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.textPrimary,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            report.prediction.topCandidates.take(3).forEach { cand ->
+                                val label = cand.displayName.ifBlank { cand.condition.replace('_', ' ') }
+                                Text(
+                                    text = "• $label (${"%.1f".format(cand.confidencePercent)}%)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                )
+                            }
                         }
                     }
                 }
