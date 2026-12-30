@@ -152,23 +152,26 @@ class DashboardViewModel @Inject constructor(
         activeFarm: FarmOut?,
         forceWeather: Boolean,
     ) {
-        val crop = activeFarm?.currentCrop ?: "Wheat"
         val stateName = activeFarm?.state ?: session.state ?: "West Bengal"
         val district = activeFarm?.district ?: session.district ?: "Bardhaman"
         val lat = activeFarm?.latitude
         val lon = activeFarm?.longitude
 
-        val predDeferred = viewModelScope.async {
-            geospatialAnalyticsRepository.getDailyPredictions(
-                farmId = activeFarm?.id ?: session.farmId ?: "farm_wb_01",
-                lat = lat,
-                lon = lon,
-                crop = crop,
-                sowingDate = activeFarm?.sowingDate,
-                state = stateName,
-                district = district,
-                force = forceWeather,
-            )
+        val predDeferred = if (activeFarm != null) {
+            viewModelScope.async {
+                geospatialAnalyticsRepository.getDailyPredictions(
+                    farmId = activeFarm.id,
+                    lat = lat,
+                    lon = lon,
+                    crop = activeFarm.currentCrop,
+                    sowingDate = activeFarm.sowingDate,
+                    state = stateName,
+                    district = district,
+                    force = forceWeather,
+                )
+            }
+        } else {
+            null
         }
         val forecastDeferred = viewModelScope.async {
             geospatialAnalyticsRepository.getLiveForecast(
@@ -186,11 +189,11 @@ class DashboardViewModel @Inject constructor(
             )
         }
 
-        val predRes = predDeferred.await()
+        val predRes = predDeferred?.await()
         val forecastRes = forecastDeferred.await()
         val reportsRes = reportsDeferred.await()
 
-        val firstError = listOf(predRes, forecastRes, reportsRes)
+        val firstError = listOfNotNull(predRes, forecastRes, reportsRes)
             .filterIsInstance<ApiResult.Error>()
             .firstOrNull()?.message
 
@@ -200,7 +203,7 @@ class DashboardViewModel @Inject constructor(
                 liveForecast = (forecastRes as? ApiResult.Success)?.data,
                 recentReports = (reportsRes as? ApiResult.Success)?.data ?: emptyList(),
                 isLoading = false,
-                errorMessage = if (predRes is ApiResult.Error && forecastRes is ApiResult.Error) firstError else null,
+                errorMessage = if ((predRes == null || predRes is ApiResult.Error) && forecastRes is ApiResult.Error) firstError else null,
             )
         }
     }

@@ -126,8 +126,11 @@ fun GeospatialScreen(
         item {
             SectionHeader(
                 title = stringResource(R.string.geo_title),
-                subtitle = state.summary?.let {
-                    "${it.totalFarms} IoT Nodes • ${it.surveyedParcelsCount} Surveyed Polygons (${it.boundaryCoveragePct}%)"
+                subtitle = buildString {
+                    append(if (state.ownParcelCount == 0) "0 Personal Parcels • " else "${state.ownParcelCount} My Parcels • ")
+                    state.summary?.let {
+                        append("${it.totalFarms} Regional IoT Nodes • ${it.surveyedParcelsCount} Polygons")
+                    }
                 },
             )
         }
@@ -409,6 +412,7 @@ private fun SelectedFarmPreviewCard(
     onOpenSheet: () -> Unit,
 ) {
     val colors = AgroThemeTokens.colors
+    val isOwn = farm.surveyStatus == "My Registered Farm Parcel"
     AgroCard(
         modifier = Modifier.fillMaxWidth(),
         onClick = onOpenSheet,
@@ -420,6 +424,11 @@ private fun SelectedFarmPreviewCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
+                    text = if (isOwn) "MY FARM PARCEL • ${farm.crop}" else "REGIONAL SURVEILLANCE NODE • ${farm.crop}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isOwn) colors.oliveDeep else colors.earthDark,
+                )
+                Text(
                     text = "${farm.farmId} • ${farm.crop}",
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textPrimary,
@@ -430,7 +439,7 @@ private fun SelectedFarmPreviewCard(
                     color = colors.textMuted,
                 )
                 Text(
-                    text = "Tap to inspect parcel soil, moisture & sporulation sheet",
+                    text = if (isOwn) "Tap to inspect your parcel telemetry" else "Regional IoT node (not your farm) — tap to inspect",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.oliveDeep,
                 )

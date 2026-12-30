@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,8 +25,10 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
@@ -81,6 +84,7 @@ import com.agrovision.agro.core.network.SseStreamState
 import com.agrovision.agro.core.notifications.AgroLocalNotifier
 import com.agrovision.agro.core.session.SessionManager
 import com.agrovision.agro.core.session.SessionState
+import com.agrovision.agro.core.session.ThemeMode
 import com.agrovision.agro.core.theme.AgroThemeTokens
 import com.agrovision.agro.data.repository.AssistantNotificationRepository
 import com.agrovision.agro.data.repository.AuthFarmRepository
@@ -228,15 +232,13 @@ fun AgroAppRoot(
                                     style = MaterialTheme.typography.titleMedium,
                                     maxLines = 1,
                                 )
-                                loadedSession.farmName?.let { farm ->
-                                    Text(
-                                        text = farm,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.textMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                Text(
+                                    text = if (loadedSession.farmId.isNullOrBlank()) "No Parcel Added" else (loadedSession.farmName ?: "Active Farm"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     },
@@ -273,6 +275,29 @@ fun AgroAppRoot(
                                     )
                                 }
                             }
+                        }
+
+                        val isCurrentlyDark = when (loadedSession.themeMode) {
+                            ThemeMode.DARK -> true
+                            ThemeMode.LIGHT -> false
+                            ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                        }
+                        IconButton(
+                            onClick = {
+                                val nextMode = if (isCurrentlyDark) ThemeMode.LIGHT else ThemeMode.DARK
+                                scope.launch {
+                                    sessionManager.updateThemeMode(nextMode)
+                                    authFarmRepository?.updatePreferences(
+                                        theme = nextMode.wire,
+                                        version = loadedSession.preferencesVersion,
+                                    )
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = if (isCurrentlyDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                                contentDescription = if (isCurrentlyDark) "Switch to light mode" else "Switch to dark mode",
+                            )
                         }
 
                         IconButton(onClick = { showGlobalSearch = true }) {

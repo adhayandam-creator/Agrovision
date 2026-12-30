@@ -131,18 +131,19 @@ fun DashboardScreen(
     val isPlaying by viewModel.isAudioPlaying.collectAsStateWithLifecycle()
     val colors = AgroThemeTokens.colors
     val baseUrl = state.session.serverBaseUrl
+    var showAddParcelDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Active Parcel Summary Pill (switching/managing parcels lives in Profile -> My Registered Farm Parcels)
+        // Active Parcel Summary Pill (or explicit 0-Parcel Empty Header with + Add Parcel CTA)
         item {
             val activeFarm = state.activeFarm
             AgroCard(
                 modifier = Modifier.fillMaxWidth(),
-                warmBackground = false,
+                warmBackground = activeFarm == null,
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -151,21 +152,27 @@ fun DashboardScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "ACTIVE PARCEL",
+                            text = if (activeFarm != null) "ACTIVE PARCEL" else "FARM PARCELS (${state.farms.size})",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textMuted,
                         )
                         Text(
-                            text = activeFarm?.farmName ?: state.session.farmName ?: "Primary Farm",
+                            text = activeFarm?.farmName ?: "No farm parcels added yet",
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    AgroProvenanceTag(
-                        text = activeFarm?.currentCrop ?: state.dailyPrediction?.crop ?: "Wheat",
-                    )
+                    if (activeFarm != null) {
+                        AgroProvenanceTag(text = activeFarm.currentCrop)
+                    } else {
+                        OutlinedButton(onClick = { showAddParcelDialog = true }) {
+                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Add Parcel")
+                        }
+                    }
                 }
             }
         }
@@ -176,6 +183,10 @@ fun DashboardScreen(
             val daily = state.dailyPrediction
             val current = daily?.currentPrediction
             val forecast = state.liveForecast
+            val regionLabel = listOfNotNull(
+                farm?.district ?: state.session.district,
+                farm?.state ?: state.session.state,
+            ).filter { it.isNotBlank() }.joinToString(", ").ifBlank { "Bardhaman, West Bengal" }
 
             AgroReveal(index = 0) {
                 AgroHeroCard {
@@ -186,12 +197,16 @@ fun DashboardScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = farm?.farmName ?: state.session.farmName ?: "AGROVISION Farm",
+                            text = farm?.farmName ?: "Regional Weather",
                             style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onPrimary,
                         )
                         Text(
-                            text = "${farm?.currentCrop ?: daily?.crop ?: "Wheat"} • ${farm?.district ?: state.session.district ?: "India"}",
+                            text = if (farm != null) {
+                                "${farm.currentCrop} • $regionLabel"
+                            } else {
+                                "$regionLabel • Live Open-Meteo"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
                         )
@@ -206,24 +221,25 @@ fun DashboardScreen(
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
-                val temp = forecast?.temperature ?: current?.ambientTempC ?: 27.5
-                val rh = forecast?.humidity ?: current?.relativeHumidityPct ?: 68.0
-                val wind = forecast?.windSpeedKmh ?: current?.windSpeedKmh ?: 6.2
-                val dewPoint = forecast?.dewPointC ?: current?.dewPointC ?: 20.4
-                val rain = forecast?.rainfall ?: current?.rainfallMm ?: 0.0
+                val temp = forecast?.temperature ?: current?.ambientTempC
+                val rh = forecast?.humidity ?: current?.relativeHumidityPct
+                val wind = forecast?.windSpeedKmh ?: current?.windSpeedKmh
+                val dewPoint = forecast?.dewPointC ?: current?.dewPointC
+                val rain = forecast?.rainfall ?: current?.rainfallMm
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    HeroMetric(label = "TEMP", value = "${temp}°C")
-                    HeroMetric(label = "HUMIDITY", value = "${rh}%")
-                    HeroMetric(label = "DEW PT", value = "${dewPoint}°C")
-                    HeroMetric(label = "WIND", value = "$wind km/h")
-                    HeroMetric(label = "RAIN", value = "$rain mm")
+                    HeroMetric(label = "TEMP", value = temp?.let { "${it}°C" } ?: "--")
+                    HeroMetric(label = "HUMIDITY", value = rh?.let { "${it}%" } ?: "--")
+                    HeroMetric(label = "DEW PT", value = dewPoint?.let { "${it}°C" } ?: "--")
+                    HeroMetric(label = "WIND", value = wind?.let { "$it km/h" } ?: "--")
+                    HeroMetric(label = "RAIN", value = rain?.let { "$it mm" } ?: "--")
                 }
 
-                daily?.phenology?.let { phenology ->
+                if (farm != null && daily?.phenology != null) {
+                    val phenology = daily.phenology
                     Spacer(modifier = Modifier.height(14.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -263,6 +279,13 @@ fun DashboardScreen(
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f),
                         )
                     }
+                } else if (farm == null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Regional weather only — add a parcel to track crop stage, soil moisture & disease risk.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AgroSage,
+                    )
                 }
             }
             }
@@ -324,6 +347,33 @@ fun DashboardScreen(
             item { AgroErrorBanner(message = err, onRetry = { viewModel.refresh(true) }) }
         }
 
+        // Only render parcel-specific KPI telemetry & diurnal curves when a real parcel exists
+        if (state.activeFarm == null && !state.isLoading) {
+            item {
+                AgroCard(modifier = Modifier.fillMaxWidth(), warmBackground = true) {
+                    Text(
+                        text = "Add Your First Farm Parcel",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "You currently have 0 registered parcels, so soil moisture, canopy health, crop growth stage, and SGI alerts are hidden instead of showing placeholder values.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = { showAddParcelDialog = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Add Farm Parcel")
+                    }
+                }
+            }
+        } else if (state.activeFarm != null) {
         // 4 KPI Cards (Soil Moisture, Canopy Health, Sporulation SGI, Spray Window)
         item {
             val cur = state.dailyPrediction?.currentPrediction
@@ -444,6 +494,7 @@ fun DashboardScreen(
                 DiurnalTranspirationCard(slots = diurnalSlots)
             }
         }
+        }
 
         // Recent Specimen Diagnostic Scans
         item {
@@ -517,6 +568,129 @@ fun DashboardScreen(
             }
         }
     }
+
+    if (showAddParcelDialog) {
+        DashboardQuickAddParcelDialog(
+            defaultState = state.session.state ?: "West Bengal",
+            defaultDistrict = state.session.district ?: "Bardhaman",
+            isSaving = state.isSavingParcel,
+            onDismiss = { showAddParcelDialog = false },
+            onSave = { name, crop, stage, st, dist, acreage, sowing ->
+                viewModel.addParcel(
+                    farmName = name,
+                    crop = crop,
+                    stage = stage,
+                    stateName = st,
+                    district = dist,
+                    acreage = acreage,
+                    sowingDate = sowing,
+                    lat = null,
+                    lon = null,
+                )
+                showAddParcelDialog = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun DashboardQuickAddParcelDialog(
+    defaultState: String,
+    defaultDistrict: String,
+    isSaving: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, String, String, Double, String?) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var crop by remember { mutableStateOf("") }
+    var stage by remember { mutableStateOf("Vegetative") }
+    var stateName by remember { mutableStateOf(defaultState) }
+    var district by remember { mutableStateOf(defaultDistrict) }
+    var acreageText by remember { mutableStateOf("2.5") }
+    var sowingDate by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add Farm Parcel") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Parcel Name (e.g. North Field)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = crop,
+                    onValueChange = { crop = it },
+                    label = { Text("Crop Grown (e.g. Wheat, Rice, Potato)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = district,
+                    onValueChange = { district = it },
+                    label = { Text("District") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = stateName,
+                    onValueChange = { stateName = it },
+                    label = { Text("State") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = acreageText,
+                        onValueChange = { acreageText = it },
+                        label = { Text("Acres") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = stage,
+                        onValueChange = { stage = it },
+                        label = { Text("Stage") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                OutlinedTextField(
+                    value = sowingDate,
+                    onValueChange = { sowingDate = it },
+                    label = { Text("Sowing Date (YYYY-MM-DD, optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isSaving && crop.isNotBlank(),
+                onClick = {
+                    val acres = acreageText.toDoubleOrNull()?.coerceAtLeast(0.1) ?: 2.5
+                    onSave(
+                        name.ifBlank { "${crop.trim()} Parcel" },
+                        crop.trim(),
+                        stage.ifBlank { "Vegetative" },
+                        stateName,
+                        district,
+                        acres,
+                        sowingDate.ifBlank { null },
+                    )
+                },
+            ) {
+                Text(if (isSaving) "Saving..." else "Save Parcel")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
 }
 
 @Composable

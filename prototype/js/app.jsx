@@ -4664,8 +4664,21 @@ function App() {
 
   // Fetch free Open-Meteo live telemetry & persistent daily prediction model whenever active parcel or day changes
   useEffect(() => {
-    if (!currentUser || !currentUser.onboarded || !parcels.length || !currentParcel) return;
+    if (!currentUser || !currentUser.onboarded) return undefined;
     let active = true;
+    if (!parcels.length || !currentParcel) {
+      setDailyPrediction(null);
+      window.AgriAPI.getLiveForecast(
+        DEFAULT_PARCELS[0].lat,
+        DEFAULT_PARCELS[0].lon,
+        currentUser.district || currentUser.state || "Regional",
+        ""
+      ).then((data) => {
+        if (!active) return;
+        if (data) setLiveForecast(data);
+      });
+      return () => { active = false; };
+    }
     Promise.all([
       window.AgriAPI.getLiveForecast(currentParcel.lat, currentParcel.lon, currentParcel.block, currentParcel.id),
       window.AgriAPI.getDailyPredictions({
@@ -4710,7 +4723,7 @@ function App() {
       }
     });
     return () => { active = false; };
-  }, [currentUser?.onboarded, currentParcel?.id, currentParcel?.lat, currentParcel?.lon, currentParcel?.crop, currentParcel?.rawSowingDate, telemetryTick, todayDateKey]);
+  }, [currentUser?.onboarded, parcels.length, currentParcel?.id, currentParcel?.lat, currentParcel?.lon, currentParcel?.crop, currentParcel?.rawSowingDate, telemetryTick, todayDateKey]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
   const markAllRead = () => {
@@ -5135,7 +5148,7 @@ function App() {
                     {currentUser?.name || "Adhayan Dam"}
                   </div>
                   <div className="text-[9px] font-semibold text-[#646E62]">
-                    {currentParcel.shortName}
+                    {parcels.length > 0 ? currentParcel.shortName : t("no_parcel_added", "No Parcel Added")}
                   </div>
                 </div>
                 <div className="w-7 h-7 rounded-lg bg-[#5E7F47] text-white flex items-center justify-center text-xs font-extrabold shadow-xs overflow-hidden">
@@ -5775,6 +5788,12 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
     if (onToast) onToast("Voice Briefing Playing", `Reading live briefing for ${parcel.shortName}...`);
   };
 
+  const hasRegisteredParcels = Array.isArray(parcels) && parcels.length > 0;
+  const regionalTempStr = liveForecast?.temperature != null ? `${liveForecast.temperature}°C` : "--";
+  const regionalHumStr = liveForecast?.humidity != null ? `${liveForecast.humidity}%` : "--";
+  const regionalWindStr = liveForecast?.wind_speed_kmh != null ? `${liveForecast.wind_speed_kmh} km/h` : "--";
+  const regionalRainStr = liveForecast?.rainfall != null ? `${liveForecast.rainfall} mm` : "--";
+
   return (
     <div className="space-y-6">
       
@@ -5784,33 +5803,55 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
           <span className="text-[11px] font-extrabold text-[#646E62] uppercase tracking-wider shrink-0">
             {t("active_parcel", "Active Parcel")}:
           </span>
-          <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
-            <span className="text-sm font-extrabold text-[#252525] truncate">
-              {parcel?.name || parcel?.shortName || "Primary Farm"}
-            </span>
-            <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-[#EBF2E4] border border-[#B8CFA6] text-[11px] font-bold text-[#425C31] shrink-0 leading-none">
-              {parcel?.crop || "Wheat"}
-            </span>
-            {parcel?.block && (
-              <span className="hidden md:inline text-xs text-[#646E62] truncate">
-                · {parcel.block}
+          {hasRegisteredParcels ? (
+            <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
+              <span className="text-sm font-extrabold text-[#252525] truncate">
+                {parcel?.name || parcel?.shortName || "Primary Farm"}
               </span>
-            )}
-          </div>
+              <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-[#EBF2E4] border border-[#B8CFA6] text-[11px] font-bold text-[#425C31] shrink-0 leading-none">
+                {parcel?.crop || "Wheat"}
+              </span>
+              {parcel?.block && (
+                <span className="hidden md:inline text-xs text-[#646E62] truncate">
+                  · {parcel.block}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
+              <span className="text-sm font-extrabold text-[#252525] truncate">
+                {t("no_parcel_added", "No Farm Parcel Added")}
+              </span>
+              <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-[#FDF4E7] border border-[#E8CCA4] text-[11px] font-bold text-[#9A6121] shrink-0 leading-none">
+                0 {t("parcels_count", "Parcels")}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="shrink-0 md:ml-auto w-full md:w-auto">
           <ClickSpark sparkColor="#5E7F47" sparkRadius={14} sparkSize={6} sparkCount={6}>
             <div className="grid grid-cols-1 xs:grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2 w-full md:w-auto">
-              <button
-                data-tour="dash-voice-btn"
-                onClick={handlePlayVoiceBriefing}
-                className="th-btn-secondary text-xs px-3.5 py-2 sm:py-1.5 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
-                title="Listen to today's agronomic advisory read aloud"
-              >
-                <AgroIcon name="volume" />
-                <span>{t("daily_voice_briefing", "Daily Voice Briefing")}</span>
-              </button>
+              {hasRegisteredParcels ? (
+                <button
+                  data-tour="dash-voice-btn"
+                  onClick={handlePlayVoiceBriefing}
+                  className="th-btn-secondary text-xs px-3.5 py-2 sm:py-1.5 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
+                  title="Listen to today's agronomic advisory read aloud"
+                >
+                  <AgroIcon name="volume" />
+                  <span>{t("daily_voice_briefing", "Daily Voice Briefing")}</span>
+                </button>
+              ) : (
+                onOpenParcelModal && (
+                  <button
+                    onClick={() => onOpenParcelModal("add")}
+                    className="th-btn-secondary text-xs px-3.5 py-2 sm:py-1.5 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
+                  >
+                    <span>+ {t("add_parcel_btn", "Add Farm Parcel")}</span>
+                  </button>
+                )
+              )}
               <Magnet padding={8} magnetStrength={2}>
                 <button
                   onClick={() => onNavigate("diagnosis")}
@@ -5826,6 +5867,101 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
           </ClickSpark>
         </div>
       </div>
+
+      {!hasRegisteredParcels ? (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-8 space-y-5">
+              <div className="th-card p-6 space-y-3 border-2 border-dashed border-[#B8CFA6] bg-[#F8FAF5]">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-extrabold text-[#252525]">
+                      {t("add_first_parcel_title", "Add Your First Farm Parcel")}
+                    </h3>
+                    <p className="text-xs text-[#646E62] mt-1 max-w-2xl leading-relaxed">
+                      {t("add_first_parcel_desc", "You currently have 0 registered farm parcels. Soil moisture, crop growth stage (phenology), NPK uptake, and disease sporulation (SGI) telemetry only calculate after you add your crop parcel.")}
+                    </p>
+                  </div>
+                  {onOpenParcelModal && (
+                    <button
+                      onClick={() => onOpenParcelModal("add")}
+                      className="th-btn-primary text-xs px-4 py-2.5 rounded-xl font-bold shrink-0"
+                    >
+                      + {t("add_parcel_btn", "Add Farm Parcel")}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="th-card p-5 space-y-4">
+                <div className="flex items-center justify-between border-b border-[#DCE2D5] pb-3">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-[#252525]">{t("regional_weather_only", "Regional Live Weather")}</h3>
+                    <span className="text-[11px] font-medium text-[#646E62]">
+                      {(currentUser?.district || currentUser?.state || "Regional")} • Open-Meteo (No Farm Crop Telemetry Active)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onRefreshDaily && onRefreshDaily()}
+                    className="agro-inline-micro text-[10px] font-bold bg-[#EBF2E4] text-[#425C31] px-2.5 py-1 rounded-full border border-[#B8CFA6] inline-flex items-center gap-1.5"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#88A76E]"></span>
+                    <span>Live Open-Meteo</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                  <div className="p-3 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5]">
+                    <div className="text-[10px] text-[#646E62] font-semibold">{t("temperature", "Temperature")}</div>
+                    <div className="text-base font-extrabold text-[#252525] mt-0.5 tabular-nums">{regionalTempStr}</div>
+                  </div>
+                  <div className="p-3 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5]">
+                    <div className="text-[10px] text-[#646E62] font-semibold">{t("humidity", "Humidity")}</div>
+                    <div className="text-base font-extrabold text-[#252525] mt-0.5 tabular-nums">{regionalHumStr}</div>
+                  </div>
+                  <div className="p-3 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5]">
+                    <div className="text-[10px] text-[#646E62] font-semibold">{t("wind_speed", "Wind Speed")}</div>
+                    <div className="text-base font-extrabold text-[#252525] mt-0.5 tabular-nums">{regionalWindStr}</div>
+                  </div>
+                  <div className="p-3 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5]">
+                    <div className="text-[10px] text-[#646E62] font-semibold">{t("rain_risk", "Rain Risk")}</div>
+                    <div className="text-base font-extrabold text-[#5E7F47] mt-0.5 tabular-nums">{regionalRainStr}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-4 space-y-5">
+              <div className="th-card p-5 space-y-3">
+                <span className="text-xs font-bold text-[#252525]">{t("field_actions", "Field Actions")}</span>
+                <div className="space-y-2">
+                  <button
+                    onClick={() => onNavigate("diagnosis")}
+                    className="w-full text-left p-2.5 rounded-xl bg-[#EBF2E4] border border-[#DCE2D5] hover:border-[#B8CFA6] transition text-xs flex items-center justify-between"
+                  >
+                    <div>
+                      <div className="font-bold text-[#252525]">{t("run_vision_ai", "Run Vision AI Diagnosis")}</div>
+                      <div className="text-[10px] text-[#646E62]">{t("multimodal_test", "Multimodal pathology test")}</div>
+                    </div>
+                    <span className="text-[#5E7F47] font-bold">→</span>
+                  </button>
+                  <button
+                    onClick={() => onNavigate("geospatial")}
+                    className="w-full text-left p-2.5 rounded-xl bg-[#EBF2E4] border border-[#DCE2D5] hover:border-[#B8CFA6] transition text-xs flex items-center justify-between"
+                  >
+                    <div>
+                      <div className="font-bold text-[#252525]">{t("gis_farm_map", "GIS Farm Map")}</div>
+                      <div className="text-[10px] text-[#646E62]">{t("regional_contagion_buffer", "Regional contagion buffer")}</div>
+                    </div>
+                    <span className="text-[#5E7F47] font-bold">→</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
 
       {/* ROW 1: 4 TEAMHUB-STYLE CIRCULAR PROGRESS METRIC CARDS */}
       <div data-tour="dash-kpis" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -6539,6 +6675,8 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
 
         </div>
       </div>
+        </>
+      )}
 
       {/* ROW 3: RECENT CLINICAL SCANS TABLE (Full Width) */}
       <div data-tour="dash-reports" className="th-card p-5 space-y-4">
@@ -7505,7 +7643,11 @@ function GeospatialView({ parcel, parcels = [], lang }) {
         acreage_hectares: Math.round((p.acreageNum || 2.5) * 0.4047 * 100) / 100,
         isOwnParcel: true,
       }));
-      const combined = [...ownPoints, ...(Array.isArray(data) ? data : [])];
+      const regionalPoints = (Array.isArray(data) ? data : []).map((rf) => ({
+        ...rf,
+        isOwnParcel: Boolean(rf?.isOwnParcel),
+      }));
+      const combined = [...ownPoints, ...regionalPoints];
       setFarms(combined);
       if (combined.length > 0) setSelectedFarm(combined[0]);
       if (mapInstanceRef.current && parcel?.lat && parcel?.lon) {
@@ -7680,8 +7822,18 @@ function GeospatialView({ parcel, parcels = [], lang }) {
         const tempLabel = t("gis_temp", "Temp");
         const riskLabel = t("gis_risk_label", "Risk");
 
+        const ownershipLabel = f.isOwnParcel
+          ? t("gis_my_farm_parcel", "MY FARM PARCEL")
+          : t("gis_regional_node", "REGIONAL SURVEILLANCE NODE (NOT YOUR FARM)");
+        const ownershipBg = f.isOwnParcel ? "#EBF2E4" : "#F3F5F0";
+        const ownershipBorder = f.isOwnParcel ? "#B8CFA6" : "#DCE2D5";
+        const ownershipText = f.isOwnParcel ? "#425C31" : "#646E62";
+
         marker.bindPopup(`
           <div style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 11px; padding: 4px; line-height: 1.4;">
+            <div style="display:inline-block; margin-bottom:4px; padding:2px 6px; border-radius:4px; font-weight:800; font-size:9px; background:${ownershipBg}; color:${ownershipText}; border:1px solid ${ownershipBorder};">
+              ${ownershipLabel}
+            </div>
             <div style="font-size: 12px; font-weight: 800; color: #252525; border-bottom: 1px solid #DCE2D5; padding-bottom: 3px; margin-bottom: 4px;">
               ${f.district} • ${f.block}
             </div>
@@ -7834,10 +7986,17 @@ function GeospatialView({ parcel, parcels = [], lang }) {
           {/* PARCEL LIST (4 COLS) */}
           <div className="lg:col-span-4 space-y-3 flex flex-col" style={{ height: "520px" }}>
             
-            <div className="flex items-center justify-between pb-1 shrink-0">
-              <span className="text-xs font-extrabold text-[#646E62] uppercase tracking-wider">
-                {t("gis_parcels_title", "Indian Farm Parcels")} ({filteredFarms.length})
-              </span>
+            <div className="flex items-center justify-between pb-1 shrink-0 gap-2">
+              <div className="min-w-0">
+                <span className="text-xs font-extrabold text-[#646E62] uppercase tracking-wider block">
+                  {t("gis_parcels_title", "Indian Farm Parcels")} ({filteredFarms.length})
+                </span>
+                <span className="text-[10px] font-semibold text-[#646E62] block truncate">
+                  {(parcels || []).length > 0
+                    ? `${(parcels || []).length} ${t("gis_my_parcels_count", "My Parcels")} • Regional IoT Nodes`
+                    : t("gis_zero_personal_parcels", "0 Personal Parcels • Showing Regional Surveillance Nodes")}
+                </span>
+              </div>
               <div className="flex gap-1 text-[11px]">
                 <button
                   onClick={() => setFilter("all")}
@@ -7879,6 +8038,15 @@ function GeospatialView({ parcel, parcels = [], lang }) {
                   const isHigh = f.risk_level === "High" || f.risk_score > 60;
                   return (
                     <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`text-[9px] font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded border ${
+                          f.isOwnParcel
+                            ? "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6]"
+                            : "bg-[#F3F5F0] text-[#646E62] border-[#DCE2D5]"
+                        }`}>
+                          {f.isOwnParcel ? t("gis_my_farm_parcel", "MY FARM PARCEL") : t("gis_regional_node_short", "REGIONAL NODE (NOT YOUR FARM)")}
+                        </span>
+                      </div>
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-[#252525]">{f.district} • {f.block}</span>
                         <span className={`text-[10px] font-bold px-2 py-0.2 rounded-full border ${

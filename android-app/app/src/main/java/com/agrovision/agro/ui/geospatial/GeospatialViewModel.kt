@@ -3,9 +3,11 @@ package com.agrovision.agro.ui.geospatial
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.agrovision.agro.core.network.ApiResult
+import com.agrovision.agro.core.session.SessionManager
 import com.agrovision.agro.data.model.GeoFarmPoint
 import com.agrovision.agro.data.model.GeospatialLayersOut
 import com.agrovision.agro.data.model.GeospatialSummaryOut
+import com.agrovision.agro.data.repository.AuthFarmRepository
 import com.agrovision.agro.data.repository.GeospatialAnalyticsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
@@ -18,6 +20,7 @@ import javax.inject.Inject
 
 data class GeospatialUiState(
     val farms: List<GeoFarmPoint> = emptyList(),
+    val ownParcelCount: Int = 0,
     val summary: GeospatialSummaryOut? = null,
     val layers: GeospatialLayersOut? = null,
     val selectedFarm: GeoFarmPoint? = null,
@@ -33,6 +36,8 @@ data class GeospatialUiState(
 @HiltViewModel
 class GeospatialViewModel @Inject constructor(
     private val geospatialAnalyticsRepository: GeospatialAnalyticsRepository,
+    private val authFarmRepository: AuthFarmRepository,
+    private val sessionManager: SessionManager,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(GeospatialUiState())
@@ -46,6 +51,8 @@ class GeospatialViewModel @Inject constructor(
         val s = _uiState.value
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            val session = sessionManager.getCurrentSession()
+            val ownFarmsDef = async { authFarmRepository.listFarms(session.farmerId) }
             val summaryDef = async { geospatialAnalyticsRepository.getGeospatialSummary() }
             val layersDef = async { geospatialAnalyticsRepository.getGeospatialLayers() }
             val farmsDef = async {
@@ -58,16 +65,45 @@ class GeospatialViewModel @Inject constructor(
                 )
             }
 
+            val ownFarmsRaw = (ownFarmsDef.await() as? ApiResult.Success)?.data ?: emptyList()
             val summaryRes = summaryDef.await()
             val layersRes = layersDef.await()
             val farmsRes = farmsDef.await()
 
-            val farmsList = (farmsRes as? ApiResult.Success)?.data ?: emptyList()
+            val ownGeoPoints = ownFarmsRaw
+                .sortedByDescending { it.id == session.farmId }
+                .filter { f ->
+                    (s.stateFilter == null || f.state.equals(s.stateFilter, ignoreCase = true)) &&
+                        (s.cropFilter == null || f.currentCrop.equals(s.cropFilter, ignoreCase = true))
+                }
+                .map { f ->
+                    GeoFarmPoint(
+                        farmId = f.id,
+                        state = f.state ?: "India",
+                        district = f.district ?: "Registered District",
+                        block = "My Parcel: ${f.farmName}",
+                        latitude = f.latitude ?: 23.2324,
+                        longitude = f.longitude ?: 87.8615,
+                        crop = f.currentCrop,
+                        liveMoisturePct = 48.0,
+                        liveTempC = 26.0,
+                        liveHumidityPct = 68.0,
+                        visualDiagnosis = "${f.currentCrop} (${f.cropStage})",
+                        riskScore = 28,
+                        riskLevel = "Optimal",
+                        acreageHectares = (f.acreage ?: 1.0) * 0.4047,
+                        surveyStatus = "My Registered Farm Parcel",
+                    )
+                }
+
+            val regionalFarms = (farmsRes as? ApiResult.Success)?.data ?: emptyList()
+            val farmsList = ownGeoPoints + regionalFarms
             _uiState.update {
                 it.copy(
                     summary = (summaryRes as? ApiResult.Success)?.data ?: it.summary,
                     layers = (layersRes as? ApiResult.Success)?.data ?: it.layers,
                     farms = farmsList,
+                    ownParcelCount = ownFarmsRaw.size,
                     selectedFarm = it.selectedFarm?.let { prev ->
                         farmsList.firstOrNull { f -> f.farmId == prev.farmId }
                     } ?: farmsList.firstOrNull(),
