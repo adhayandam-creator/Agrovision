@@ -1193,11 +1193,11 @@ window.AgriAPI = {
       return await res.json();
     } catch (err) {
       return [
-        { farm_id: "GEO-WB-001", state: "West Bengal", district: "Bardhaman", block: "Galsi-I", crop: "Wheat", latitude: 23.2324, longitude: 87.8615, risk_score: 35, risk_level: "Low", live_temp_c: 24.5, live_moisture_pct: 48.2, live_humidity_pct: 78, visual_diagnosis: "Healthy Vegetative", acreage_hectares: 1.82 },
-        { farm_id: "GEO-WB-002", state: "West Bengal", district: "Bardhaman", block: "Kalna-II", crop: "Paddy", latitude: 23.2189, longitude: 88.3648, risk_score: 72, risk_level: "High", live_temp_c: 26.1, live_moisture_pct: 62.0, live_humidity_pct: 85, visual_diagnosis: "Aphid Cluster", acreage_hectares: 1.29 },
-        { farm_id: "GEO-WB-003", state: "West Bengal", district: "Hooghly", block: "Polba", crop: "Potato", latitude: 22.9250, longitude: 88.3000, risk_score: 48, risk_level: "Moderate", live_temp_c: 23.8, live_moisture_pct: 54.0, live_humidity_pct: 80, visual_diagnosis: "Early Blight Specks", acreage_hectares: 2.10 },
-        { farm_id: "GEO-MP-001", state: "Madhya Pradesh", district: "Indore", block: "Depalpur", crop: "Soybean", latitude: 22.7196, longitude: 75.8577, risk_score: 22, risk_level: "Low", live_temp_c: 29.0, live_moisture_pct: 41.5, live_humidity_pct: 64, visual_diagnosis: "Pod Development Normal", acreage_hectares: 2.02 },
-        { farm_id: "GEO-PB-001", state: "Punjab", district: "Ludhiana", block: "Samrala", crop: "Cotton", latitude: 30.9010, longitude: 75.8573, risk_score: 55, risk_level: "Moderate", live_temp_c: 27.8, live_moisture_pct: 44.0, live_humidity_pct: 70, visual_diagnosis: "Whitefly Early Sign", acreage_hectares: 2.43 }
+        { farm_id: "GEO-WB-001", state: "West Bengal", district: "Bardhaman", block: "Galsi-I", crop: "Wheat", latitude: 23.217692, longitude: 87.844208, risk_score: 35, risk_level: "Low", live_temp_c: 24.5, live_moisture_pct: 48.2, live_humidity_pct: 78, visual_diagnosis: "Healthy Vegetative", acreage_hectares: 1.82 },
+        { farm_id: "GEO-WB-002", state: "West Bengal", district: "Bardhaman", block: "Kalna-II", crop: "Paddy", latitude: 23.228692, longitude: 88.364092, risk_score: 72, risk_level: "High", live_temp_c: 26.1, live_moisture_pct: 62.0, live_humidity_pct: 85, visual_diagnosis: "Aphid Cluster", acreage_hectares: 1.29 },
+        { farm_id: "GEO-WB-003", state: "West Bengal", district: "Hooghly", block: "Polba", crop: "Potato", latitude: 22.924958, longitude: 88.300042, risk_score: 48, risk_level: "Moderate", live_temp_c: 23.8, live_moisture_pct: 54.0, live_humidity_pct: 80, visual_diagnosis: "Early Blight Specks", acreage_hectares: 2.10 },
+        { farm_id: "GEO-MP-001", state: "Madhya Pradesh", district: "Indore", block: "Depalpur", crop: "Soybean", latitude: 22.744058, longitude: 75.832742, risk_score: 22, risk_level: "Low", live_temp_c: 29.0, live_moisture_pct: 41.5, live_humidity_pct: 64, visual_diagnosis: "Pod Development Normal", acreage_hectares: 2.02 },
+        { farm_id: "GEO-PB-001", state: "Punjab", district: "Ludhiana", block: "Samrala", crop: "Cotton", latitude: 30.941125, longitude: 75.894508, risk_score: 55, risk_level: "Moderate", live_temp_c: 27.8, live_moisture_pct: 44.0, live_humidity_pct: 70, visual_diagnosis: "Whitefly Early Sign", acreage_hectares: 2.43 }
       ];
     }
   },
