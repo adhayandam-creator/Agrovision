@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.agrovision.agro.R
+import com.agrovision.agro.core.i18n.LocalAppLanguage
 import com.agrovision.agro.core.theme.AgroMonoMetricStyle
 import com.agrovision.agro.core.theme.AgroTheme
 import com.agrovision.agro.core.theme.AgroThemeTokens
@@ -45,6 +46,7 @@ import com.agrovision.agro.ui.components.AgroLoadingState
 import com.agrovision.agro.ui.components.AgroProvenanceTag
 import com.agrovision.agro.ui.components.AgroStatusBadge
 import com.agrovision.agro.ui.components.SectionHeader
+import com.agrovision.agro.ui.components.agroTr
 
 @Composable
 fun AnalyticsScreen(
@@ -70,11 +72,12 @@ fun AnalyticsContent(
     onSyncDaily: () -> Unit,
 ) {
     val colors = AgroThemeTokens.colors
+    val lang = LocalAppLanguage.current.code
     val tabs = listOf(
-        "7-Day Forecast",
-        "Sporulation",
-        "Weather & Soil",
-        "Mandi MSP",
+        agroTr(lang, "7-Day Forecast", "7-दिन पूर्वानुमान", "7-ਦਿਨ ਭਵਿੱਖਬਾਣੀ"),
+        agroTr(lang, "Sporulation", "बीजाणु जोखिम", "ਉੱਲੀ ਜੋਖ਼ਮ"),
+        agroTr(lang, "Weather & Soil", "मौसम और मिट्टी", "ਮੌਸਮ ਅਤੇ ਮਿੱਟੀ"),
+        agroTr(lang, "Mandi MSP", "मंडी और MSP", "ਮੰਡੀ ਅਤੇ MSP"),
     )
 
     LazyColumn(
@@ -144,13 +147,17 @@ fun AnalyticsContent(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = if (live.canSpray) "Spray Window Open" else "Hold Spray Operation",
+                                            text = if (live.canSpray) {
+                                                agroTr(lang, "Spray Window Open", "छिड़काव विंडो खुली है", "ਸਪਰੇਅ ਸਮਾਂ ਖੁੱਲ੍ਹਾ ਹੈ")
+                                            } else {
+                                                agroTr(lang, "Hold Spray Operation", "छिड़काव अभी रोकें", "ਸਪਰੇਅ ਹਾਲੇ ਰੋਕੋ")
+                                            },
                                             style = MaterialTheme.typography.headlineSmall,
                                             color = MaterialTheme.colorScheme.onPrimary,
                                         )
                                         Text(
                                             text = live.sprayWindow.ifBlank {
-                                                "${"%.1f".format(live.temperature)}°C • ${"%.0f".format(live.humidity)}% RH • Wind ${"%.1f".format(live.windSpeedKmh)} km/h"
+                                                "${"%.1f".format(live.temperature)}°C • ${"%.0f".format(live.humidity)}% RH • ${agroTr(lang, "Wind", "हवा", "ਹਵਾ")} ${"%.1f".format(live.windSpeedKmh)} km/h"
                                             },
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
@@ -163,7 +170,7 @@ fun AnalyticsContent(
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Text(
-                                    text = "Temp ${"%.1f".format(live.temperature)}°C | Dew ${"%.1f".format(live.dewPointC)}°C | Rain 6h ${live.rainProbability6h}% | Soil Moist ${"%.0f".format(live.soilMoistureEst)}%",
+                                    text = "${agroTr(lang, "Temp", "तापमान", "ਤਾਪਮਾਨ")} ${"%.1f".format(live.temperature)}°C | ${agroTr(lang, "Dew", "ओस", "ਤ੍ਰੇਲ")} ${"%.1f".format(live.dewPointC)}°C | ${agroTr(lang, "Rain 6h", "6घं बारिश", "6ਘੰ ਮੀਂਹ")} ${live.rainProbability6h}% | ${agroTr(lang, "Soil Moist", "मिट्टी नमी", "ਮਿੱਟੀ ਨਮੀ")} ${"%.0f".format(live.soilMoistureEst)}%",
                                     style = AgroMonoMetricStyle,
                                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
                                 )
@@ -173,7 +180,7 @@ fun AnalyticsContent(
                         if (live.dailyForecast.isNotEmpty()) {
                             item {
                                 Text(
-                                    text = "7-Day Spray Windows (${live.source.ifBlank { "Open-Meteo" }})",
+                                    text = "${agroTr(lang, "7-Day Spray Windows", "7-दिन छिड़काव विंडो", "7-ਦਿਨ ਸਪਰੇਅ ਵਿੰਡੋ")} (${live.source.ifBlank { "Open-Meteo" }})",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = colors.textPrimary,
                                 )
@@ -206,7 +213,7 @@ fun AnalyticsContent(
                                         }
                                         Spacer(modifier = Modifier.width(8.dp))
                                         AgroStatusBadge(
-                                            text = if (day.canSpray) "Clear" else "Hold",
+                                            text = if (day.canSpray) agroTr(lang, "Clear", "स्पष्ट", "ਸਾਫ਼") else agroTr(lang, "Hold", "रोकें", "ਰੋਕੋ"),
                                             level = if (day.canSpray) "Optimal" else "Moderate",
                                         )
                                     }
@@ -219,7 +226,7 @@ fun AnalyticsContent(
                         item {
                             AgroCard(modifier = Modifier.fillMaxWidth(), warmBackground = true) {
                                 Text(
-                                    text = "Field Risk Synthesis • ${risk.compositeRiskScore}/100 (${risk.riskLevel})",
+                                    text = "${agroTr(lang, "Field Risk Synthesis", "खेत जोखिम सारांश", "ਖੇਤ ਜੋਖ਼ਮ ਸਾਰ")} • ${risk.compositeRiskScore}/100 (${risk.riskLevel})",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = colors.textPrimary,
                                 )
@@ -261,7 +268,7 @@ fun AnalyticsContent(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Monsoon Peak: ${tr.seasonalMonsoonPeak} | Sporulation Window: ${tr.primarySporulationWindow}",
+                                    text = "${agroTr(lang, "Monsoon Peak", "मानसून चरम", "ਮਾਨਸੂਨ ਸਿਖਰ")}: ${tr.seasonalMonsoonPeak} | ${agroTr(lang, "Sporulation Window", "रोग अवधि", "ਬਿਮਾਰੀ ਸਮਾਂ")}: ${tr.primarySporulationWindow}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary,
                                 )
@@ -291,7 +298,7 @@ fun AnalyticsContent(
                     if (state.soilIndicators.isNotEmpty()) {
                         item {
                             Text(
-                                text = "Soil & Salinity Indicators",
+                                text = agroTr(lang, "Soil & Salinity Indicators", "मिट्टी और लवणता संकेतक", "ਮਿੱਟੀ ਅਤੇ ਖਾਰਾਪਣ ਸੰਕੇਤਕ"),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = colors.textPrimary,
                             )
@@ -323,7 +330,7 @@ fun AnalyticsContent(
                     if (state.waterTable.isNotEmpty()) {
                         item {
                             Text(
-                                text = "Block Aquifer & Water Table Depths",
+                                text = agroTr(lang, "Block Aquifer & Water Table Depths", "ब्लॉक भूजल स्तर गहराई", "ਬਲਾਕ ਧਰਤੀ ਹੇਠਲਾ ਪਾਣੀ ਪੱਧਰ"),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = colors.textPrimary,
                             )
@@ -338,7 +345,7 @@ fun AnalyticsContent(
                                     Column {
                                         Text(text = "${wt.block} (${wt.state})", style = MaterialTheme.typography.titleSmall)
                                         Text(
-                                            text = "Depth: ${wt.depthMeters} m bgl",
+                                            text = "${agroTr(lang, "Depth", "गहराई", "ਡੂੰਘਾਈ")}: ${wt.depthMeters} m bgl",
                                             style = AgroMonoMetricStyle,
                                             color = colors.textSecondary,
                                         )
@@ -355,7 +362,7 @@ fun AnalyticsContent(
                     state.marketEnvelope?.let { env ->
                         item {
                             AgroProvenanceTag(
-                                text = "${env.source.ifBlank { "Live Mandi Feed" }} • USD/INR ${"%.2f".format(env.usdInr)}",
+                                text = "${env.source.ifBlank { agroTr(lang, "Live Mandi Feed", "लाइव मंडी फ़ीड", "ਲਾਈਵ ਮੰਡੀ ਫੀਡ") }} • USD/INR ${"%.2f".format(env.usdInr)}",
                             )
                         }
                     }
@@ -374,18 +381,18 @@ fun AnalyticsContent(
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     )
                                     Text(
-                                        text = "Mandi ₹${"%.0f".format(mandi)}/qtl | MSP ₹${"%.0f".format(msp)}/qtl",
+                                        text = "${agroTr(lang, "Mandi", "मंडी", "ਮੰਡੀ")} ₹${"%.0f".format(mandi)}/qtl | MSP ₹${"%.0f".format(msp)}/qtl",
                                         style = AgroMonoMetricStyle,
                                         color = colors.textSecondary,
                                     )
                                     Text(
-                                        text = "Demand: ${m.demandForecast} • ${m.priceTrend} (${if (m.changePct >= 0) "+" else ""}${"%.1f".format(m.changePct)}%)",
+                                        text = "${agroTr(lang, "Demand", "मांग", "ਮੰਗ")}: ${m.demandForecast} • ${m.priceTrend} (${if (m.changePct >= 0) "+" else ""}${"%.1f".format(m.changePct)}%)",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textMuted,
                                     )
                                 }
                                 AgroStatusBadge(
-                                    text = m.priceTrend.ifBlank { "Stable" },
+                                    text = m.priceTrend.ifBlank { agroTr(lang, "Stable", "स्थिर", "ਸਥਿਰ") },
                                     level = if (m.changePct >= 0) "Optimal" else "Moderate",
                                 )
                             }

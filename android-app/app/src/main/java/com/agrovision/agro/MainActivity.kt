@@ -3,6 +3,7 @@ package com.agrovision.agro
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
@@ -12,27 +13,31 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import com.agrovision.agro.core.audio.AgroVoicePlayer
 import com.agrovision.agro.core.i18n.AppLanguage
+import com.agrovision.agro.core.i18n.LocalAppLanguage
 import com.agrovision.agro.core.i18n.LocaleManager
 import com.agrovision.agro.core.notifications.AgroLocalNotifier
 import com.agrovision.agro.core.notifications.HourlyFarmAlertWorker
 import com.agrovision.agro.core.session.SessionManager
-import com.agrovision.agro.core.session.SessionState
 import com.agrovision.agro.core.session.ThemeMode
 import com.agrovision.agro.core.theme.AgroTheme
 import com.agrovision.agro.data.repository.AssistantNotificationRepository
 import com.agrovision.agro.data.repository.AuthFarmRepository
 import com.agrovision.agro.ui.navigation.AgroAppRoot
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import java.util.Locale
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -80,17 +85,29 @@ class MainActivity : AppCompatActivity() {
             false,
         ) == true
 
-        lifecycleScope.launch {
-            val session = sessionManager.getCurrentSession()
-            LocaleManager.applyLanguage(AppLanguage.fromCode(session.preferredLanguage))
-        }
-
         requestNotificationsPermissionIfNeeded()
+
+        val initialSession = runBlocking { sessionManager.getCurrentSession() }
+        LocaleManager.applyLanguage(AppLanguage.fromCode(initialSession.preferredLanguage))
 
         setContent {
             val sessionState by sessionManager.sessionFlow.collectAsStateWithLifecycle(
-                initialValue = SessionState(),
+                initialValue = initialSession,
             )
+            val activeLang = remember(sessionState.preferredLanguage) {
+                AppLanguage.fromCode(sessionState.preferredLanguage).also {
+                    LocaleManager.applyLanguage(it)
+                }
+            }
+            val baseContext = LocalContext.current
+            val localizedContext = remember(baseContext, activeLang) {
+                val locale = Locale.forLanguageTag(activeLang.bcp47Tag)
+                val cfg = Configuration(baseContext.resources.configuration).apply {
+                    setLocale(locale)
+                    setLayoutDirection(locale)
+                }
+                baseContext.createConfigurationContext(cfg)
+            }
             val darkTheme = when (sessionState.themeMode) {
                 ThemeMode.DARK -> true
                 ThemeMode.LIGHT -> false
@@ -104,15 +121,21 @@ class MainActivity : AppCompatActivity() {
                 }
                 enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
             }
-            AgroTheme(darkTheme = darkTheme) {
-                AgroAppRoot(
-                    sessionManager = sessionManager,
-                    localNotifier = localNotifier,
-                    assistantNotificationRepository = assistantNotificationRepository,
-                    authFarmRepository = authFarmRepository,
-                    voicePlayer = voicePlayer,
-                    openNotificationsOnLaunch = openNotificationsOnLaunch,
-                )
+            CompositionLocalProvider(
+                LocalContext provides localizedContext,
+                LocalConfiguration provides localizedContext.resources.configuration,
+                LocalAppLanguage provides activeLang,
+            ) {
+                AgroTheme(darkTheme = darkTheme) {
+                    AgroAppRoot(
+                        sessionManager = sessionManager,
+                        localNotifier = localNotifier,
+                        assistantNotificationRepository = assistantNotificationRepository,
+                        authFarmRepository = authFarmRepository,
+                        voicePlayer = voicePlayer,
+                        openNotificationsOnLaunch = openNotificationsOnLaunch,
+                    )
+                }
             }
         }
     }

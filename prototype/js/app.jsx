@@ -3412,20 +3412,20 @@ function useDebouncedDraftAutosave(storageKey, data, { enabled = true, excludeKe
   return { status, lastSavedAt, retrySave: persistNow, clearDraft };
 }
 
-function DraftStatusBadge({ status, onRetry }) {
+function DraftStatusBadge({ status, onRetry, lang = (typeof window !== "undefined" && window.currentAgroLang) || "en" }) {
   if (!status || status === "idle") return null;
   if (status === "saving") {
-    return <span className="text-[11px] font-bold text-[#646E62]">Saving draft…</span>;
+    return <span className="text-[11px] font-bold text-[#646E62]">{agroTr(lang, "Saving draft…", "ड्राफ़्ट सहेजा जा रहा है…", "ਡਰਾਫਟ ਸੰਭਾਲਿਆ ਜਾ ਰਿਹਾ ਹੈ…")}</span>;
   }
   if (status === "saved") {
-    return <span className="text-[11px] font-bold text-[#4D6B39]">Draft saved locally</span>;
+    return <span className="text-[11px] font-bold text-[#4D6B39]">{agroTr(lang, "Draft saved locally", "ड्राफ़्ट स्थानीय रूप से सहेजा गया", "ਡਰਾਫਟ ਸਥਾਨਕ ਤੌਰ 'ਤੇ ਸੰਭਾਲਿਆ ਗਿਆ")}</span>;
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#B43C2E]">
-      <span>Autosave failed</span>
+      <span>{agroTr(lang, "Autosave failed", "ऑटो-सेव विफल", "ਆਟੋ-ਸੇਵ ਅਸਫਲ")}</span>
       {onRetry && (
         <button type="button" onClick={onRetry} className="agro-inline-micro underline font-extrabold">
-          Retry
+          {agroTr(lang, "Retry", "पुनः प्रयास", "ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼")}
         </button>
       )}
     </span>
@@ -6047,7 +6047,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
                     className="agro-inline-micro text-[10px] font-bold bg-[#EBF2E4] text-[#425C31] px-2.5 py-1 rounded-full border border-[#B8CFA6] inline-flex items-center gap-1.5"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-[#88A76E]"></span>
-                    <span>Live Open-Meteo</span>
+                    <span>{agroTr(lang, "Live Open-Meteo", "लाइव Open-Meteo", "ਲਾਈਵ Open-Meteo")}</span>
                   </button>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
@@ -6121,7 +6121,11 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
             <div className="text-2xl font-extrabold text-[#252525] mt-1 tabular-nums">
               <CountUp to={Number(moistureVal) || 0} decimals={1} suffix="%" duration={0.75} easing="easeOut" trigger="load" replayOnHover />
             </div>
-            <div className="text-[10px] font-semibold text-[#5E7F47] mt-0.5">{parcel.statusBadge || "Optimal Holding (40-65%)"}</div>
+            <div className="text-[10px] font-semibold text-[#5E7F47] mt-0.5">
+              {parcel.statusBadge && parcel.statusBadge !== "Root-Zone Monitored"
+                ? parcel.statusBadge
+                : agroTr(lang, "Root-Zone Monitored", "जड़-क्षेत्र निगरानी चालू", "ਜੜ੍ਹ-ਖੇਤਰ ਨਿਗਰਾਨੀ ਚਾਲੂ")}
+            </div>
           </div>
           <div className="w-14 h-14">
             <svg viewBox="0 0 36 36" className="th-circular-chart">
@@ -6152,7 +6156,9 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
               <CountUp to={healthIndex} mode="roll" duration={0.85} suffix=" / 100" trigger="load" replayOnHover />
             </div>
             <div className="text-[10px] font-semibold text-[#3E4F47] mt-0.5">
-              {reports ? `${reports.filter((r) => (r.risk_score || 0) >= 60).length} High Risk Scans` : t("active_outbreaks", "0 Active Outbreaks")}
+              {reports
+                ? `${reports.filter((r) => (r.risk_score || 0) >= 60).length} ${agroTr(lang, "High Risk Scans", "उच्च जोखिम जांच", "ਉੱਚ ਜੋਖ਼ਮ ਜਾਂਚਾਂ")}`
+                : t("active_outbreaks", "0 Active Outbreaks")}
             </div>
           </div>
           <div className="w-14 h-14">
@@ -6183,8 +6189,13 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
               <span>{t("card_sporulation_sgi", "Sporulation SGI")}</span>
               <AgroTooltip
                 tourId="dash-sgi-btn"
-                term="Sporulation Growth Index (SGI)"
-                description="0–10 fungal spore germination risk model driven by ambient temperature, relative humidity, and leaf wetness duration."
+                term={agroTr(lang, "Sporulation Growth Index (SGI)", "स्पोरुलेशन ग्रोथ इंडेक्स (SGI)", "ਸਪੋਰੂਲੇਸ਼ਨ ਗ੍ਰੋਥ ਇੰਡੈਕਸ (SGI)")}
+                description={agroTr(
+                  lang,
+                  "0–10 fungal spore germination risk model driven by ambient temperature, relative humidity, and leaf wetness duration.",
+                  "0–10 फफूंद बीजाणु जोखिम मॉडल जो तापमान, सापेक्ष आर्द्रता और पत्ती के गीले रहने के समय से गणना होता है।",
+                  "0–10 ਉੱਲੀ ਬੀਜਾਣੂ ਖ਼ਤਰਾ ਮਾਡਲ ਜੋ ਤਾਪਮਾਨ, ਨਮੀ ਅਤੇ ਪੱਤੇ ਗਿੱਲੇ ਰਹਿਣ ਦੇ ਸਮੇਂ 'ਤੇ ਆਧਾਰਿਤ ਹੈ।",
+                )}
               />
             </div>
             <div className="text-2xl font-extrabold text-[#646E62] mt-1 tabular-nums">
@@ -6216,7 +6227,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
             <div className="text-2xl font-extrabold text-[#252525] mt-1 tabular-nums">
               <CountUp to={liveForecast?.temperature != null ? liveForecast.temperature : (parcel.tempNum || 24.5)} decimals={1} suffix="°C" duration={0.75} easing="easeOut" trigger="load" replayOnHover />
             </div>
-            <div className="text-[10px] font-semibold text-[#5E7F47] mt-0.5 tabular-nums">Wind: {windStr} • RH: {humStr}</div>
+            <div className="text-[10px] font-semibold text-[#5E7F47] mt-0.5 tabular-nums">{agroTr(lang, "Wind", "हवा", "ਹਵਾ")}: {windStr} • RH: {humStr}</div>
           </div>
           <span className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold ${
             canSpray
@@ -6224,7 +6235,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
               : "bg-[#FDF4E7] text-[#9A6121] border-[#E8CCA4]"
           }`}>
             <span className={`w-2 h-2 rounded-full ${canSpray ? "bg-[#5E7F47]" : "bg-[#C98842]"}`}></span>
-            <span>{canSpray ? t("spray_open", "Open") : "Hold"}</span>
+            <span>{canSpray ? t("spray_open", "Open") : agroTr(lang, "Hold", "रोकें", "ਰੋਕੋ")}</span>
           </span>
         </SpotlightCard>
       </div>
@@ -6285,7 +6296,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
               </div>
               <div className="flex justify-between py-1">
                 <span className="text-[#646E62]">{t("pathology_shield", "Pathology Shield")}</span>
-                <span className="font-bold text-[#5E7F47] tabular-nums">100% Active</span>
+                <span className="font-bold text-[#5E7F47] tabular-nums">{agroTr(lang, "100% Active", "100% सक्रिय", "100% ਚਾਲੂ")}</span>
               </div>
             </div>
 
@@ -6405,7 +6416,9 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
                   {t("canopy_curve", "Canopy Transpiration & Health Curve")}
                 </h3>
                 <span className="text-[11px] font-medium text-[#646E62]">
-                  {curveMode === "7day" ? "7-Day Auto-Updated Health Trajectory" : t("diurnal_telemetry", "Diurnal Agronomic Telemetry")}
+                  {curveMode === "7day"
+                    ? agroTr(lang, "7-Day Auto-Updated Health Trajectory", "7-दिन स्वचालित स्वास्थ्य ट्रेंड", "7-ਦਿਨ ਆਟੋ-ਅੱਪਡੇਟ ਸਿਹਤ ਗ੍ਰਾਫ")
+                    : t("diurnal_telemetry", "Diurnal Agronomic Telemetry")}
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -6638,7 +6651,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
             <div className="p-3.5 bg-white rounded-xl border border-[#DCE2D5] space-y-2">
               <div className="flex justify-between items-center gap-2 text-xs">
                 <span className="font-bold text-[#252525]">{t("phenology_stage", "Phenology Stage")}: {effectiveStage}</span>
-                <span className="text-[10px] font-bold text-[#5E7F47] tabular-nums shrink-0">{effectivePhenPct}% of Season Complete</span>
+                <span className="text-[10px] font-bold text-[#5E7F47] tabular-nums shrink-0">{effectivePhenPct}% {agroTr(lang, "of Season Complete", "सीज़न पूर्ण", "ਸੀਜ਼ਨ ਪੂਰਾ")}</span>
               </div>
               <div className="w-full h-2 rounded-full bg-[#F3F5F0] border border-[#DCE2D5] overflow-hidden">
                 <div
@@ -6647,13 +6660,13 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
                 ></div>
               </div>
               <div className="flex flex-wrap justify-between gap-2 text-[10px] text-[#646E62] tabular-nums">
-                <span>Sown: {effectiveSowing}</span>
+                <span>{agroTr(lang, "Sown", "बुवाई", "ਬਿਜਾਈ")}: {effectiveSowing}</span>
                 {livePhen?.gdd_cumulative != null && (
                   <span className="text-[#425C31] font-semibold">
-                    GDD: {livePhen.gdd_cumulative} °C·d (+{livePhen.gdd_today} today)
+                    GDD: {livePhen.gdd_cumulative} °C·d (+{livePhen.gdd_today} {agroTr(lang, "today", "आज", "ਅੱਜ")})
                   </span>
                 )}
-                <span>Estimated Harvest: {effectiveHarvest}</span>
+                <span>{t("estimated_harvest", "Estimated Harvest")}: {effectiveHarvest}</span>
               </div>
             </div>
           </div>
@@ -6705,7 +6718,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
               </div>
 
             <div className="p-3 bg-[#EBF2E4] border border-[#B8CFA6] rounded-xl text-xs text-[#425C31] flex items-center justify-between gap-2 flex-wrap">
-              <span className="font-bold">Automated Spray Verdict:</span>
+              <span className="font-bold">{agroTr(lang, "Automated Spray Verdict:", "स्वचालित छिड़काव निर्णय:", "ਆਟੋਮੈਟਿਕ ਸਪਰੇਅ ਫੈਸਲਾ:")}</span>
               <span className="font-semibold">{sprayVerdict}</span>
             </div>
             {hasHardwareProbe && (
@@ -6736,7 +6749,12 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
             </div>
             
             <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-[#646E62] pt-1">
-              {["S","M","T","W","T","F","S"].map((d, i) => (
+              {(lang === "hi"
+                ? ["र", "सो", "मं", "बु", "गु", "शु", "श"]
+                : lang === "pa"
+                ? ["ਐ", "ਸੋ", "ਮੰ", "ਬੁੱ", "ਵੀ", "ਸ਼ੁੱ", "ਸ਼"]
+                : ["S", "M", "T", "W", "T", "F", "S"]
+              ).map((d, i) => (
                 <div key={i} className="py-1">{d}</div>
               ))}
               {Array.from({ length: firstDayOffset }).map((_, i) => (
@@ -6909,13 +6927,13 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
                   <div className="font-bold text-[#252525] capitalize">{cond}</div>
                   <p className="text-[11px] text-[#646E62] line-clamp-2">{actionSummary}</p>
                   <div className="flex items-center justify-between pt-1 border-t border-[#DCE2D5]/70">
-                    <span className="font-bold text-[#3E4F47] tabular-nums">{confNum.toFixed(1)}% Conf.</span>
+                    <span className="font-bold text-[#3E4F47] tabular-nums">{confNum.toFixed(1)}% {agroTr(lang, "Conf.", "सटीकता", "ਭਰੋਸਾ")}</span>
                     <button
                       data-tour={i === 0 ? "dash-view-report" : undefined}
                       onClick={() => (onOpenReport ? onOpenReport(row) : onNavigate("diagnosis"))}
                       className="text-xs font-extrabold text-[#5E7F47] hover:text-[#3E4F47]"
                     >
-                      View Report →
+                      {agroTr(lang, "View Report →", "रिपोर्ट देखें →", "ਰਿਪੋਰਟ ਵੇਖੋ →")}
                     </button>
                   </div>
                 </div>
@@ -6977,7 +6995,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
                           onClick={() => (onOpenReport ? onOpenReport(row) : onNavigate("diagnosis"))}
                           className="text-xs font-bold text-[#5E7F47] hover:text-[#3E4F47] transition"
                         >
-                          View Report →
+                          {agroTr(lang, "View Report →", "रिपोर्ट देखें →", "ਰਿਪੋਰਟ ਵੇਖੋ →")}
                         </button>
                       </td>
                     </tr>
@@ -8514,9 +8532,9 @@ function AnalyticsView({ parcel, liveForecast: parentLiveForecast, dailyPredicti
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-[#252525]">{t("climate_trajectory_title", "Tracked Multi-Day History & 7-Day SGI Trajectory")}</span>
               <div className="flex items-center gap-3 text-[10px] font-semibold text-[#646E62]">
-                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-[#B8CFA6]"></span> Tracked History</span>
-                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-[#5E7F47]"></span> Today Live</span>
-                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-[#C98842]"></span> Forward Forecast</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-[#B8CFA6]"></span> {agroTr(lang, "Tracked History", "पिछला रिकॉर्ड", "ਪਿਛਲਾ ਰਿਕਾਰਡ")}</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-[#5E7F47]"></span> {agroTr(lang, "Today Live", "आज लाइव", "ਅੱਜ ਲਾਈਵ")}</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-[#C98842]"></span> {agroTr(lang, "Forward Forecast", "आगामी पूर्वानुमान", "ਅਗਲੀ ਭਵਿੱਖਬਾਣੀ")}</span>
               </div>
             </div>
             <div className="overflow-x-auto pb-1">
@@ -8566,7 +8584,7 @@ function AnalyticsView({ parcel, liveForecast: parentLiveForecast, dailyPredicti
               disabled={syncingPred}
               className="px-2.5 py-1 rounded-lg bg-[#F3F5F0] border border-[#DCE2D5] hover:border-[#88A76E] text-[11px] font-bold text-[#3E4F47] transition disabled:opacity-50"
             >
-              {syncingPred ? "Updating..." : "Refresh"}
+              {syncingPred ? agroTr(lang, "Updating...", "अपडेट हो रहा है...", "ਅੱਪਡੇਟ ਹੋ ਰਿਹਾ ਹੈ...") : agroTr(lang, "Refresh", "रीफ़्रेश", "ਰੀਫ੍ਰੈਸ਼")}
             </button>
           </div>
         </div>
@@ -8657,7 +8675,7 @@ function AnalyticsView({ parcel, liveForecast: parentLiveForecast, dailyPredicti
               disabled={syncingMarket}
               className="px-2.5 py-1 rounded-lg bg-[#F3F5F0] border border-[#DCE2D5] hover:border-[#88A76E] text-[11px] font-bold text-[#3E4F47] transition disabled:opacity-50"
             >
-              {syncingMarket ? "Fetching..." : "Refresh"}
+              {syncingMarket ? agroTr(lang, "Fetching...", "ला रहे हैं...", "ਲਿਆ ਰਹੇ ਹਾਂ...") : agroTr(lang, "Refresh", "रीफ़्रेश", "ਰੀਫ੍ਰੈਸ਼")}
             </button>
           </div>
         </div>
@@ -8670,7 +8688,7 @@ function AnalyticsView({ parcel, liveForecast: parentLiveForecast, dailyPredicti
                 <th className="pb-2.5">{t("climate_th_msp", "Govt MSP (₹)")}</th>
                 <th className="pb-2.5">{t("climate_th_spot", "Mandi Spot Price (₹)")}</th>
                 <th className="pb-2.5">{t("climate_th_trend", "Market Trend")}</th>
-                <th className="pb-2.5">Live Source / Reporting</th>
+                <th className="pb-2.5">{agroTr(lang, "Live Source / Reporting", "लाइव स्रोत / मंडी रिपोर्ट", "ਲਾਈਵ ਸਰੋਤ / ਮੰਡੀ ਰਿਪੋਰਟ")}</th>
                 <th className="pb-2.5 text-right">{t("climate_th_demand", "Demand Outlook")}</th>
               </tr>
             </thead>
@@ -8685,7 +8703,7 @@ function AnalyticsView({ parcel, liveForecast: parentLiveForecast, dailyPredicti
                   <td className="py-3 font-bold text-[#252525]">
                     <span>{m.crop}</span>
                     {isActiveCrop && (
-                      <span className="ml-2 text-[9px] font-extrabold bg-[#5E7F47] text-white px-1.5 py-0.5 rounded">My Parcel</span>
+                      <span className="ml-2 text-[9px] font-extrabold bg-[#5E7F47] text-white px-1.5 py-0.5 rounded">{agroTr(lang, "My Parcel", "मेरा खेत", "ਮੇਰਾ ਖੇਤ")}</span>
                     )}
                   </td>
                   <td className="py-3 font-mono text-[#646E62] tabular-nums">₹{m.msp_inr}</td>
@@ -8885,7 +8903,7 @@ function AdvisoryView({ lang, parcel, parcels = [], onSelectParcel, onOpenParcel
                   </span>
                 </div>
                 <p className="text-xs text-[#646E62]">
-                  Primary Pathology Watch: <b className="text-[#96473A]">{activeCrop.common_disease || "Foliar Blight"}</b>
+                  {agroTr(lang, "Primary Pathology Watch:", "प्रमुख रोग निगरानी:", "ਮੁੱਖ ਬਿਮਾਰੀ ਨਿਗਰਾਨੀ:")} <b className="text-[#96473A]">{activeCrop.common_disease || "Foliar Blight"}</b>
                 </p>
               </div>
 
@@ -8898,7 +8916,7 @@ function AdvisoryView({ lang, parcel, parcels = [], onSelectParcel, onOpenParcel
                       className="th-btn-primary text-xs px-3.5 py-2 rounded-xl font-bold shadow-xs"
                     >
                       <AgroIcon name="microscope" className="w-3.5 h-3.5" />
-                      <span>Scan {activeCrop.crop_name} Leaf</span>
+                      <span>{agroTr(lang, `Scan ${activeCrop.crop_name} Leaf`, `${activeCrop.crop_name} पत्ती जांचें`, `${activeCrop.crop_name} ਪੱਤਾ ਜਾਂਚੋ`)}</span>
                     </button>
                   </Magnet>
                 </ClickSpark>
@@ -8910,14 +8928,14 @@ function AdvisoryView({ lang, parcel, parcels = [], onSelectParcel, onOpenParcel
               {/* Macro Nutrient Ratio Panel */}
               <div className="p-4 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-[#252525]">Target N-P-K Nutrient Profile</span>
-                  <span className="text-[11px] font-bold text-[#646E62] tabular-nums">kg / hectare</span>
+                  <span className="text-xs font-extrabold text-[#252525]">{agroTr(lang, "Target N-P-K Nutrient Profile", "लक्षित N-P-K पोषक अनुपात", "ਲੋੜੀਂਦਾ N-P-K ਪੋਸ਼ਣ ਅਨੁਪਾਤ")}</span>
+                  <span className="text-[11px] font-bold text-[#646E62] tabular-nums">{agroTr(lang, "kg / hectare", "किग्रा / हेक्टेयर", "ਕਿਲੋ / ਹੈਕਟੇਅਰ")}</span>
                 </div>
 
                 {[
-                  { label: "Nitrogen (N)", val: Number(activeCrop.ideal_n || 0), color: "#5E7F47" },
-                  { label: "Phosphorus (P)", val: Number(activeCrop.ideal_p || 0), color: "#88A76E" },
-                  { label: "Potassium (K)", val: Number(activeCrop.ideal_k || 0), color: "#C98842" },
+                  { label: agroTr(lang, "Nitrogen (N)", "नाइट्रोजन (N)", "ਨਾਈਟ੍ਰੋਜਨ (N)"), val: Number(activeCrop.ideal_n || 0), color: "#5E7F47" },
+                  { label: agroTr(lang, "Phosphorus (P)", "फॉस्फोरस (P)", "ਫਾਸਫੋਰਸ (P)"), val: Number(activeCrop.ideal_p || 0), color: "#88A76E" },
+                  { label: agroTr(lang, "Potassium (K)", "पोटाश (K)", "ਪੋਟਾਸ਼ (K)"), val: Number(activeCrop.ideal_k || 0), color: "#C98842" },
                 ].map((n) => (
                   <div key={n.label} className="space-y-1">
                     <div className="flex justify-between text-xs">
@@ -8937,7 +8955,7 @@ function AdvisoryView({ lang, parcel, parcels = [], onSelectParcel, onOpenParcel
 
                 {activeCrop.critical_micronutrients && (
                   <div className="pt-2 border-t border-[#DCE2D5] text-[11px] text-[#3E4F47]">
-                    Critical Micronutrients: <b className="text-[#252525]">{activeCrop.critical_micronutrients}</b>
+                    {agroTr(lang, "Critical Micronutrients:", "मुख्य सूक्ष्म पोषक:", "ਮੁੱਖ ਸੂਖਮ ਤੱਤ:")} <b className="text-[#252525]">{activeCrop.critical_micronutrients}</b>
                   </div>
                 )}
               </div>
@@ -8945,7 +8963,7 @@ function AdvisoryView({ lang, parcel, parcels = [], onSelectParcel, onOpenParcel
               {/* Soil pH Gauge & Climate Envelope */}
               <div className="p-4 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-[#252525]">Optimal Soil & Microclimate</span>
+                  <span className="text-xs font-extrabold text-[#252525]">{agroTr(lang, "Optimal Soil & Microclimate", "अनुकूल मिट्टी एवं सूक्ष्म जलवायु", "ਅਨੁਕੂਲ ਮਿੱਟੀ ਅਤੇ ਮੌਸਮ")}</span>
                   <span className="text-xs font-extrabold text-[#425C31] tabular-nums">
                     <CountUp key={`${activeCrop.crop_name}-ph`} to={Number(activeCrop.optimal_ph) || 6.5} prefix="pH " duration={0.45} trigger="load" />
                   </span>
@@ -8959,33 +8977,33 @@ function AdvisoryView({ lang, parcel, parcels = [], onSelectParcel, onOpenParcel
                     ></span>
                   </div>
                   <div className="flex justify-between text-[10px] text-[#646E62] tabular-nums">
-                    <span>4.0 (Acidic)</span>
-                    <span>7.0 (Neutral)</span>
-                    <span>9.0 (Alkaline)</span>
+                    <span>4.0 ({agroTr(lang, "Acidic", "अम्लीय", "ਤੇਜ਼ਾਬੀ")})</span>
+                    <span>7.0 ({agroTr(lang, "Neutral", "उदासीन", "ਨਿਰਪੱਖ")})</span>
+                    <span>9.0 ({agroTr(lang, "Alkaline", "क्षारीय", "ਖਾਰੀ")})</span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5 pt-1 text-xs tabular-nums">
                   <div className="p-2.5 bg-white rounded-lg border border-[#DCE2D5]">
-                    <div className="text-[10px] text-[#646E62]">Optimal Temp</div>
+                    <div className="text-[10px] text-[#646E62]">{agroTr(lang, "Optimal Temp", "अनुकूल तापमान", "ਅਨੁਕੂਲ ਤਾਪਮਾਨ")}</div>
                     <div className="text-sm font-extrabold text-[#252525]">
                       <CountUp key={`${activeCrop.crop_name}-temp`} to={Number(activeCrop.optimal_temp_c) || 24} suffix="°C" duration={0.45} trigger="load" />
                     </div>
                   </div>
                   <div className="p-2.5 bg-white rounded-lg border border-[#DCE2D5]">
-                    <div className="text-[10px] text-[#646E62]">Optimal Humidity</div>
+                    <div className="text-[10px] text-[#646E62]">{agroTr(lang, "Optimal Humidity", "अनुकूल नमी", "ਅਨੁਕੂਲ ਨਮੀ")}</div>
                     <div className="text-sm font-extrabold text-[#252525]">
                       <CountUp key={`${activeCrop.crop_name}-rh`} to={Number(activeCrop.optimal_humidity_pct) || 70} suffix="%" duration={0.45} trigger="load" />
                     </div>
                   </div>
                   <div className="p-2.5 bg-white rounded-lg border border-[#DCE2D5]">
-                    <div className="text-[10px] text-[#646E62]">Seasonal Rainfall</div>
+                    <div className="text-[10px] text-[#646E62]">{agroTr(lang, "Seasonal Rainfall", "मौसमी वर्षा", "ਮੌਸਮੀ ਮੀਂਹ")}</div>
                     <div className="text-sm font-extrabold text-[#252525]">
                       <CountUp key={`${activeCrop.crop_name}-rain`} to={Number(activeCrop.optimal_rainfall_mm) || 800} decimals={0} suffix=" mm" duration={0.45} trigger="load" />
                     </div>
                   </div>
                   <div className="p-2.5 bg-white rounded-lg border border-[#DCE2D5]">
-                    <div className="text-[10px] text-[#646E62]">Root Moisture Band</div>
+                    <div className="text-[10px] text-[#646E62]">{agroTr(lang, "Root Moisture Band", "जड़ नमी सीमा", "ਜੜ੍ਹ ਨਮੀ ਹੱਦ")}</div>
                     <div className="text-sm font-extrabold text-[#252525]">
                       {activeCrop.irrigation_min_moisture ?? 35}% - {activeCrop.waterlogging_max_moisture ?? 75}%
                     </div>
@@ -8997,21 +9015,21 @@ function AdvisoryView({ lang, parcel, parcels = [], onSelectParcel, onOpenParcel
             {/* Environmental Risk Threshold Strip */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
               <div className="p-3 rounded-xl bg-white border border-[#DCE2D5]">
-                <div className="text-[10px] text-[#646E62] font-semibold">Cold Limit</div>
+                <div className="text-[10px] text-[#646E62] font-semibold">{agroTr(lang, "Cold Limit", "शीत सीमा", "ਠੰਡ ਹੱਦ")}</div>
                 <div className="text-sm font-extrabold text-[#252525] mt-0.5">{activeCrop.chilling_injury_threshold_c ?? 5}°C</div>
               </div>
               <div className="p-3 rounded-xl bg-white border border-[#DCE2D5]">
-                <div className="text-[10px] text-[#646E62] font-semibold">Heat Stress Limit</div>
+                <div className="text-[10px] text-[#646E62] font-semibold">{agroTr(lang, "Heat Stress Limit", "गर्मी तनाव सीमा", "ਗਰਮੀ ਤਣਾਅ ਹੱਦ")}</div>
                 <div className="text-sm font-extrabold text-[#96473A] mt-0.5">{activeCrop.heat_stress_threshold_c ?? 35}°C</div>
               </div>
               <div className="p-3 rounded-xl bg-white border border-[#DCE2D5]">
-                <div className="text-[10px] text-[#646E62] font-semibold">Disease Window</div>
+                <div className="text-[10px] text-[#646E62] font-semibold">{agroTr(lang, "Disease Window", "रोग जोखिम स्थिति", "ਬਿਮਾਰੀ ਖ਼ਤਰਾ ਸਥਿਤੀ")}</div>
                 <div className="text-sm font-extrabold text-[#9A6121] mt-0.5">
                   {activeCrop.disease_risk_temp_c ?? 22}°C • ≥{activeCrop.disease_risk_humidity_pct ?? 80}% RH
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-white border border-[#DCE2D5]">
-                <div className="text-[10px] text-[#646E62] font-semibold">Flood Alert</div>
+                <div className="text-[10px] text-[#646E62] font-semibold">{agroTr(lang, "Flood Alert", "जलभराव चेतावनी", "ਪਾਣੀ ਭਰਨ ਚੇਤਾਵਨੀ")}</div>
                 <div className="text-sm font-extrabold text-[#3E4F47] mt-0.5">{activeCrop.flood_risk_rainfall_mm ?? 150} mm</div>
               </div>
             </div>
@@ -9024,16 +9042,16 @@ function AdvisoryView({ lang, parcel, parcels = [], onSelectParcel, onOpenParcel
                   <span>{t("crops_ideal_npk", "Fertilizer & Micronutrient Schedule")}</span>
                 </div>
                 <p className="text-xs text-[#252525] leading-relaxed font-medium">
-                  {activeCrop.fertilisers || "Apply balanced NPK fertilizer split across basal and vegetative stages."}
+                  {activeCrop.fertilisers || agroTr(lang, "Apply balanced NPK fertilizer split across basal and vegetative stages.", "बुवाई और वनस्पति अवस्था में संतुलित NPK उर्वरक दें।", "ਬਿਜਾਈ ਅਤੇ ਵਾਧੇ ਦੇ ਪੜਾਅ ਵਿੱਚ ਸੰਤੁਲਿਤ NPK ਖਾਦ ਪਾਓ।")}
                 </p>
                 {activeCrop.micronutrient_advisory && (
                   <p className="text-[11px] text-[#3E4F47] pt-1.5 border-t border-[#B8CFA6]/60 leading-relaxed">
-                    <b>Micronutrient Guide:</b> {activeCrop.micronutrient_advisory}
+                    <b>{agroTr(lang, "Micronutrient Guide:", "सूक्ष्म पोषक सलाह:", "ਸੂਖਮ ਪੋਸ਼ਕ ਸਲਾਹ:")}</b> {activeCrop.micronutrient_advisory}
                   </p>
                 )}
                 {activeCrop.deficiency_symptoms && (
                   <p className="text-[11px] text-[#646E62] leading-relaxed">
-                    <b>Deficiency Sign:</b> {activeCrop.deficiency_symptoms}
+                    <b>{agroTr(lang, "Deficiency Sign:", "कमी के लक्षण:", "ਕਮੀ ਦੇ ਲੱਛਣ:")}</b> {activeCrop.deficiency_symptoms}
                   </p>
                 )}
               </div>
@@ -9051,8 +9069,8 @@ function AdvisoryView({ lang, parcel, parcels = [], onSelectParcel, onOpenParcel
                 </p>
                 {(activeCrop.custom_heat_alert || activeCrop.custom_flood_alert) && (
                   <div className="pt-1.5 border-t border-[#E8C4BE]/70 space-y-1 text-[11px] text-[#646E62]">
-                    {activeCrop.custom_heat_alert && <div><b>Heat Impact:</b> {activeCrop.custom_heat_alert}</div>}
-                    {activeCrop.custom_flood_alert && <div><b>Waterlogging Impact:</b> {activeCrop.custom_flood_alert}</div>}
+                    {activeCrop.custom_heat_alert && <div><b>{agroTr(lang, "Heat Impact:", "गर्मी का प्रभाव:", "ਗਰਮੀ ਦਾ ਅਸਰ:")}</b> {activeCrop.custom_heat_alert}</div>}
+                    {activeCrop.custom_flood_alert && <div><b>{agroTr(lang, "Waterlogging Impact:", "जलभराव प्रभाव:", "ਪਾਣੀ ਖੜ੍ਹਨ ਦਾ ਅਸਰ:")}</b> {activeCrop.custom_flood_alert}</div>}
                   </div>
                 )}
               </div>
@@ -9289,7 +9307,7 @@ function AssistantView({ parcel, currentUser, lang }) {
                         title="Read advice aloud"
                       >
                         <AgroIcon name={speakingIndex === idx ? "stop" : "volume"} className="w-3 h-3" />
-                        <span>{speakingIndex === idx ? "Stop" : "Listen"}</span>
+                        <span>{speakingIndex === idx ? agroTr(lang, "Stop", "रोकें", "ਰੋਕੋ") : agroTr(lang, "Listen", "सुनें", "ਸੁਣੋ")}</span>
                       </button>
                     </div>
                   )}
@@ -9300,7 +9318,7 @@ function AssistantView({ parcel, currentUser, lang }) {
             {loading && (
               <div className="flex items-center gap-2 text-xs text-[#646E62] italic">
                 <div className="w-3 h-3 border-2 border-[#3E4F47] border-t-transparent rounded-full animate-spin"></div>
-                <span>Agronomist analyzing parcel conditions...</span>
+                <span>{agroTr(lang, "Agronomist analyzing parcel conditions...", "कृषि विशेषज्ञ खेत की स्थिति का विश्लेषण कर रहे हैं...", "ਖੇਤੀ ਮਾਹਰ ਖੇਤ ਦੀ ਸਥਿਤੀ ਦੀ ਜਾਂਚ ਕਰ ਰਹੇ ਹਨ...")}</span>
               </div>
             )}
           </div>
@@ -11545,7 +11563,7 @@ function ReportDetailModal({ report, parcel, currentUser, lang, onClose, onNewSc
             </button>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold bg-[#EBF2E4] text-[#425C31] border border-[#B8CFA6] px-2.5 py-1.5 rounded-xl">
               <span>🤖</span>
-              <span>Hourly Auto-Briefings Active</span>
+              <span>{agroTr(lang, "Hourly Auto-Briefings Active", "प्रति घंटा ऑटो-ब्रीफिंग सक्रिय", "ਹਰ ਘੰਟੇ ਆਟੋ-ਬ੍ਰੀਫਿੰਗ ਚਾਲੂ")}</span>
             </span>
           </div>
 
@@ -11556,7 +11574,7 @@ function ReportDetailModal({ report, parcel, currentUser, lang, onClose, onNewSc
               className="px-3.5 py-2 rounded-xl bg-[#EBF2E4] border border-[#DCE2D5] text-xs font-bold text-[#425C31] hover:border-[#B8CFA6] inline-flex items-center gap-1.5"
             >
               <AgroIcon name="microscope" />
-              <span>New Scan</span>
+              <span>{agroTr(lang, "New Scan", "नई जांच", "ਨਵੀਂ ਜਾਂਚ")}</span>
             </button>
             <button
               type="button"

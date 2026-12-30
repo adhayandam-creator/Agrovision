@@ -47,12 +47,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.agrovision.agro.core.i18n.LocalAppLanguage
 import com.agrovision.agro.core.theme.AgroMonoMetricStyle
 import com.agrovision.agro.core.theme.AgroOliveDark
 import com.agrovision.agro.core.theme.AgroTheme
 import com.agrovision.agro.core.theme.AgroThemeTokens
 import com.agrovision.agro.data.model.CurrentDailyPrediction
 import com.agrovision.agro.data.model.DailyPredictionOut
+import com.agrovision.agro.ui.components.agroTr
 import com.agrovision.agro.data.model.Forecast7dItem
 import com.agrovision.agro.data.model.HistorySeriesItem
 import com.agrovision.agro.data.model.PhenologyOut
@@ -93,14 +95,15 @@ fun AutonomousSporulationModelCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = AgroThemeTokens.colors
+    val lang = LocalAppLanguage.current.code
     val cur = daily.currentPrediction
     val ph = daily.phenology
     val syncTimeLabel = remember(daily.lastUpdatedIso) { formatSyncTime(daily.lastUpdatedIso) }
 
     val urgencyText = when (cur.riskLevel.lowercase()) {
-        "high", "critical" -> "High Pathogen Urgency"
-        "moderate", "medium" -> "Moderate Pathogen Urgency"
-        else -> "Low Pathogen Urgency"
+        "high", "critical" -> agroTr(lang, "High Pathogen Urgency", "उच्च रोग जोखिम", "ਉੱਚ ਬਿਮਾਰੀ ਖ਼ਤਰਾ")
+        "moderate", "medium" -> agroTr(lang, "Moderate Pathogen Urgency", "मध्यम रोग जोखिम", "ਦਰਮਿਆਨਾ ਬਿਮਾਰੀ ਖ਼ਤਰਾ")
+        else -> agroTr(lang, "Low Pathogen Urgency", "कम रोग जोखिम", "ਘੱਟ ਬਿਮਾਰੀ ਖ਼ਤਰਾ")
     }
     val (urgencyBg, urgencyFg, urgencyBorder) = when (cur.riskLevel.lowercase()) {
         "high", "critical" -> Triple(colors.statusDangerBg, colors.statusDangerText, colors.statusDangerBorder)
@@ -124,13 +127,13 @@ fun AutonomousSporulationModelCard(
         AgroReveal(index = 0) {
             AgroCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Autonomous Daily Disease & Sporulation Model",
+                    text = agroTr(lang, "Autonomous Daily Disease & Sporulation Model", "स्वायत्त दैनिक रोग और बीजाणु मॉडल", "ਆਟੋਮੈਟਿਕ ਰੋਜ਼ਾਨਾ ਬਿਮਾਰੀ ਅਤੇ ਉੱਲੀ ਮਾਡਲ"),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = colors.textPrimary,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Self-updating epidemiological & thermal prediction engine synced daily from live meteorological feeds.",
+                    text = agroTr(lang, "Self-updating epidemiological & thermal prediction engine synced daily from live meteorological feeds.", "लाइव मौसम फ़ीड से रोज़ाना अपडेट होने वाला रोग और तापमान पूर्वानुमान इंजन।", "ਲਾਈਵ ਮੌਸਮ ਡਾਟਾ ਤੋਂ ਰੋਜ਼ਾਨਾ ਅੱਪਡੇਟ ਹੋਣ ਵਾਲਾ ਬਿਮਾਰੀ ਅਤੇ ਤਾਪਮਾਨ ਅਨੁਮਾਨ ਇੰਜਣ।"),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textMuted,
                 )
@@ -145,7 +148,7 @@ fun AutonomousSporulationModelCard(
                         border = BorderStroke(1.dp, colors.statusGoodBorder),
                     ) {
                         Text(
-                            text = "Auto-Updating EpiGDD Engine • ${daily.asOfDate.ifBlank { "Live" }}",
+                            text = "${agroTr(lang, "Auto-Updating EpiGDD Engine", "ऑटो-अपडेटिंग EpiGDD इंजन", "ਆਟੋ-ਅੱਪਡੇਟ EpiGDD ਇੰਜਣ")} • ${daily.asOfDate.ifBlank { agroTr(lang, "Live", "लाइव", "ਲਾਈਵ") }}",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.oliveDeep,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -172,7 +175,7 @@ fun AutonomousSporulationModelCard(
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (syncTimeLabel.isNotBlank()) "Sync Live ($syncTimeLabel)" else "Sync Live",
+                            text = if (syncTimeLabel.isNotBlank()) "${agroTr(lang, "Sync Now", "अभी सिंक करें", "ਹੁਣੇ ਸਿੰਕ ਕਰੋ")} ($syncTimeLabel)" else agroTr(lang, "Sync Now", "अभी सिंक करें", "ਹੁਣੇ ਸਿੰਕ ਕਰੋ"),
                             style = MaterialTheme.typography.labelMedium,
                         )
                     }
@@ -188,17 +191,17 @@ fun AutonomousSporulationModelCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     SporulationMiniKpiCard(
-                        title = "Ambient Temperature",
+                        title = agroTr(lang, "Ambient Temperature", "वायु तापमान", "ਤਾਪਮਾਨ"),
                         target = cur.ambientTempC.toFloat(),
                         formatter = { "${"%.1f".format(it)}°C" },
-                        subtitle = "Crop Optimum: ${"%.0f".format(cur.cropDiseaseTempOptC ?: 20.0)}°C",
+                        subtitle = "${agroTr(lang, "Crop Optimum", "फसल अनुकूल", "ਫ਼ਸਲ ਅਨੁਕੂਲ")}: ${"%.0f".format(cur.cropDiseaseTempOptC ?: 20.0)}°C",
                         modifier = Modifier.weight(1f),
                     )
                     SporulationMiniKpiCard(
-                        title = "Relative Humidity",
+                        title = agroTr(lang, "Relative Humidity", "सापेक्ष आर्द्रता", "ਨਮੀ"),
                         target = cur.relativeHumidityPct.toFloat(),
                         formatter = { "${it.roundToInt()}%" },
-                        subtitle = "Dew Point: ${"%.1f".format(cur.dewPointC)}°C (ΔT ${"%.1f".format(cur.dewPointDepressionC)}°C)",
+                        subtitle = "${agroTr(lang, "Dew Point", "ओस बिंदु", "ਤ੍ਰੇਲ")}: ${"%.1f".format(cur.dewPointC)}°C (ΔT ${"%.1f".format(cur.dewPointDepressionC)}°C)",
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -207,17 +210,17 @@ fun AutonomousSporulationModelCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     SporulationMiniKpiCard(
-                        title = "Leaf Wetness Duration",
+                        title = agroTr(lang, "Leaf Wetness Duration", "पत्ती गीलापन अवधि", "ਪੱਤਾ ਗਿੱਲਾਪਣ ਸਮਾਂ"),
                         target = cur.estimatedWetHours.toFloat(),
                         formatter = { "${"%.0f".format(it)} hrs/24h" },
-                        subtitle = "Soil Moisture: ${"%.1f".format(cur.soilMoisturePct)}%",
+                        subtitle = "${agroTr(lang, "Soil Moisture", "मिट्टी की नमी", "ਮਿੱਟੀ ਦੀ ਨਮੀ")}: ${"%.1f".format(cur.soilMoisturePct)}%",
                         modifier = Modifier.weight(1f),
                     )
                     SporulationMiniKpiCard(
-                        title = "Thermal Accumulation (GDD)",
+                        title = agroTr(lang, "Thermal Accumulation (GDD)", "तापीय संचय (GDD)", "ਤਾਪਮਾਨ ਇਕੱਠਾ (GDD)"),
                         target = ph.gddToday.toFloat(),
                         formatter = { "+${"%.1f".format(it)} °C·d" },
-                        subtitle = "Day ${ph.daysElapsed}/${ph.totalDays} (${"%.1f".format(ph.gddCumulative)} °C·d total)",
+                        subtitle = "${agroTr(lang, "Day", "दिन", "ਦਿਨ")} ${ph.daysElapsed}/${ph.totalDays} (${"%.1f".format(ph.gddCumulative)} °C·d)",
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -233,7 +236,7 @@ fun AutonomousSporulationModelCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Predicted Sporulation Growth Index (SGI)",
+                        text = agroTr(lang, "Predicted Sporulation Growth Index (SGI)", "अनुमानित बीजाणु वृद्धि सूचकांक (SGI)", "ਅਨੁਮਾਨਿਤ ਉੱਲੀ ਵਾਧਾ ਸੂਚਕ ਅੰਕ (SGI)"),
                         style = MaterialTheme.typography.titleSmall,
                         color = colors.textMuted,
                         modifier = Modifier.weight(1f),
@@ -271,7 +274,7 @@ fun AutonomousSporulationModelCard(
                         border = BorderStroke(1.dp, urgencyBorder),
                     ) {
                         Text(
-                            text = "Infection Probability: ${"%.1f".format(cur.infectionProbabilityPct)}%",
+                            text = "${agroTr(lang, "Infection Probability", "संक्रमण संभावना", "ਲਾਗ ਦੀ ਸੰਭਾਵਨਾ")}: ${"%.1f".format(cur.infectionProbabilityPct)}%",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = urgencyFg,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -281,14 +284,14 @@ fun AutonomousSporulationModelCard(
 
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "Target Crop Pathogen: ${cur.dominantPathogen.ifBlank { "Foliar fungal watch" }}",
+                    text = "${agroTr(lang, "Target Crop Pathogen", "लक्षित फसल रोगज़नक़", "ਮੁੱਖ ਫ਼ਸਲ ਬਿਮਾਰੀ")}: ${cur.dominantPathogen.ifBlank { agroTr(lang, "Foliar fungal watch", "पत्ती फफूंद निगरानी", "ਪੱਤਾ ਉੱਲੀ ਨਿਗਰਾਨੀ") }}",
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                     color = colors.textPrimary,
                 )
                 if (cur.daysToSymptoms.isNotBlank()) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Status: ${cur.daysToSymptoms}",
+                        text = "${agroTr(lang, "Status", "स्थिति", "ਸਥਿਤੀ")}: ${cur.daysToSymptoms}",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary,
                     )
@@ -331,7 +334,7 @@ fun AutonomousSporulationModelCard(
             AgroReveal(index = 3) {
                 AgroCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "Tracked Multi-Day History & 7-Day SGI Trajectory",
+                        text = agroTr(lang, "Tracked Multi-Day History & 7-Day SGI Trajectory", "पिछले दिन और 7-दिन SGI ग्राफ़", "ਪਿਛਲੇ ਦਿਨ ਅਤੇ 7-ਦਿਨ SGI ਗ੍ਰਾਫ਼"),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = colors.textPrimary,
                     )
@@ -340,9 +343,9 @@ fun AutonomousSporulationModelCard(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        LegendDotItem(color = HistorySageBar, label = "Tracked History")
-                        LegendDotItem(color = TodayOliveBar, label = "Today Live")
-                        LegendDotItem(color = ForecastAmberBar, label = "Forward Forecast")
+                        LegendDotItem(color = HistorySageBar, label = agroTr(lang, "Tracked History", "पिछला डेटा", "ਪਿਛਲਾ ਡਾਟਾ"))
+                        LegendDotItem(color = TodayOliveBar, label = agroTr(lang, "Today Live", "आज लाइव", "ਅੱਜ ਲਾਈਵ"))
+                        LegendDotItem(color = ForecastAmberBar, label = agroTr(lang, "Forward Forecast", "आगामी पूर्वानुमान", "ਅਗਲੀ ਭਵਿੱਖਬਾਣੀ"))
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))

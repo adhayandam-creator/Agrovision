@@ -46,12 +46,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.agrovision.agro.R
+import com.agrovision.agro.core.i18n.LocalAppLanguage
 import com.agrovision.agro.core.theme.AgroThemeTokens
 import com.agrovision.agro.ui.components.AgroCard
 import com.agrovision.agro.ui.components.AgroErrorBanner
 import com.agrovision.agro.ui.components.AgroProvenanceTag
 import com.agrovision.agro.ui.components.AgroReveal
 import com.agrovision.agro.ui.components.SectionHeader
+import com.agrovision.agro.ui.components.agroTr
 import com.agrovision.agro.ui.components.rememberSpeechRecognizerController
 
 @Composable
@@ -61,6 +63,7 @@ fun AssistantScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isPlaying by viewModel.isAudioPlaying.collectAsStateWithLifecycle()
     val colors = AgroThemeTokens.colors
+    val lang = LocalAppLanguage.current.code
 
     val speechController = rememberSpeechRecognizerController(
         languageCode = state.languageCode,
@@ -94,7 +97,12 @@ fun AssistantScreen(
                     AgroReveal(index = 0) {
                         AgroCard(modifier = Modifier.fillMaxWidth(), warmBackground = true) {
                             Text(
-                                text = "Tap the microphone to ask about leaf spots, NPK fertilizer dosage, spray windows, or pest IPM in English, Hindi, or Punjabi.",
+                                text = agroTr(
+                                    lang,
+                                    "Tap the microphone to ask about leaf spots, NPK fertilizer dosage, spray windows, or pest IPM in English, Hindi, or Punjabi.",
+                                    "पत्ती के धब्बों, NPK खाद मात्रा, छिड़काव समय या कीट नियंत्रण के बारे में अंग्रेज़ी, हिन्दी या पंजाबी में पूछने के लिए माइक दबाएं।",
+                                    "ਪੱਤਿਆਂ ਦੇ ਧੱਬਿਆਂ, NPK ਖਾਦ ਮਾਤਰਾ, ਸਪਰੇਅ ਸਮੇਂ ਜਾਂ ਕੀਟ ਕੰਟਰੋਲ ਬਾਰੇ ਅੰਗਰੇਜ਼ੀ, ਹਿੰਦੀ ਜਾਂ ਪੰਜਾਬੀ ਵਿੱਚ ਪੁੱਛਣ ਲਈ ਮਾਈਕ ਦਬਾਓ।",
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.textSecondary,
                             )
@@ -155,7 +163,7 @@ fun AssistantScreen(
 
         if (speechController.isListening) {
             Text(
-                text = "Listening (${state.languageCode.uppercase()})... tap mic to stop",
+                text = "${agroTr(lang, "Listening", "सुन रहा है", "ਸੁਣ ਰਿਹਾ ਹੈ")} (${state.languageCode.uppercase()})... ${agroTr(lang, "tap mic to stop", "रोकने के लिए माइक दबाएं", "ਰੋਕਣ ਲਈ ਮਾਈਕ ਦਬਾਓ")}",
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.statusDangerText,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
@@ -256,8 +264,9 @@ private fun ChatBubbleItem(
                                         color = colors.textSecondary,
                                     )
                                     step.dosageOrMetric?.let { d ->
+                                        val lang = LocalAppLanguage.current.code
                                         Text(
-                                            text = "Dosage: $d",
+                                            text = "${agroTr(lang, "Dosage", "मात्रा", "ਮਾਤਰਾ")}: $d",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = colors.earthDark,
                                         )

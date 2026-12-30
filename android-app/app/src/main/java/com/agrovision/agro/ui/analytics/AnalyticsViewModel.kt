@@ -15,7 +15,6 @@ import com.agrovision.agro.data.model.WeatherTrendsOut
 import com.agrovision.agro.data.repository.AuthFarmRepository
 import com.agrovision.agro.data.repository.GeospatialAnalyticsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,17 +113,32 @@ class AnalyticsViewModel @Inject constructor(
     fun loadAll(force: Boolean = false) {
         val s = _uiState.value
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            val forecastDef = async {
-                geospatialAnalyticsRepository.getLiveForecast(
+            _uiState.update {
+                it.copy(
+                    isLoading = it.liveForecast == null && it.dailyPrediction == null && it.marketPrices.isEmpty(),
+                    errorMessage = null,
+                )
+            }
+
+            // Stream each analytics feed independently so fast cards appear in <200ms
+            // instead of blocking the entire screen behind the slowest external API call.
+            launch {
+                val res = geospatialAnalyticsRepository.getLiveForecast(
                     lat = s.latitude,
                     lon = s.longitude,
                     region = s.selectedState,
                     force = force,
                 )
+                _uiState.update {
+                    it.copy(
+                        liveForecast = (res as? ApiResult.Success)?.data ?: it.liveForecast,
+                        isLoading = false,
+                        errorMessage = (res as? ApiResult.Error)?.message ?: it.errorMessage,
+                    )
+                }
             }
-            val dailyDef = async {
-                geospatialAnalyticsRepository.getDailyPredictions(
+            launch {
+                val res = geospatialAnalyticsRepository.getDailyPredictions(
                     farmId = s.activeFarmId,
                     lat = s.latitude,
                     lon = s.longitude,
@@ -134,58 +148,68 @@ class AnalyticsViewModel @Inject constructor(
                     district = s.selectedDistrict,
                     force = force,
                 )
+                _uiState.update {
+                    it.copy(
+                        dailyPrediction = (res as? ApiResult.Success)?.data ?: it.dailyPrediction,
+                        isLoading = false,
+                    )
+                }
             }
-            val riskDef = async {
-                geospatialAnalyticsRepository.getRiskSynthesis(
+            launch {
+                val res = geospatialAnalyticsRepository.getRiskSynthesis(
                     crop = s.selectedCrop,
                     growthStage = s.selectedStage,
                     state = s.selectedState,
                 )
+                _uiState.update {
+                    it.copy(
+                        riskSynthesis = (res as? ApiResult.Success)?.data ?: it.riskSynthesis,
+                        isLoading = false,
+                    )
+                }
             }
-            val trendsDef = async {
-                geospatialAnalyticsRepository.getWeatherTrends(
+            launch {
+                val res = geospatialAnalyticsRepository.getWeatherTrends(
                     state = s.selectedState,
                     crop = s.selectedCrop,
                 )
+                _uiState.update {
+                    it.copy(
+                        weatherTrends = (res as? ApiResult.Success)?.data ?: it.weatherTrends,
+                        isLoading = false,
+                    )
+                }
             }
-            val soilDef = async {
-                geospatialAnalyticsRepository.getSoilIndicators(state = s.selectedState, limit = 25)
+            launch {
+                val res = geospatialAnalyticsRepository.getSoilIndicators(state = s.selectedState, limit = 25)
+                _uiState.update {
+                    it.copy(
+                        soilIndicators = (res as? ApiResult.Success)?.data ?: it.soilIndicators,
+                    )
+                }
             }
-            val marketDef = async {
-                geospatialAnalyticsRepository.getMarketPricesLive(
+            launch {
+                val res = geospatialAnalyticsRepository.getMarketPricesLive(
                     limit = 12,
                     activeCrop = s.selectedCrop,
                     force = force,
                 )
+                val env = (res as? ApiResult.Success)?.data
+                _uiState.update {
+                    it.copy(
+                        marketEnvelope = env ?: it.marketEnvelope,
+                        marketPrices = env?.items ?: it.marketPrices,
+                        isLoading = false,
+                    )
+                }
             }
-            val waterDef = async {
-                geospatialAnalyticsRepository.getWaterTable(state = s.selectedState, limit = 25)
-            }
-
-            val fRes = forecastDef.await()
-            val dRes = dailyDef.await()
-            val rRes = riskDef.await()
-            val tRes = trendsDef.await()
-            val sRes = soilDef.await()
-            val mRes = marketDef.await()
-            val wRes = waterDef.await()
-
-            val env = (mRes as? ApiResult.Success)?.data
-            _uiState.update {
-                it.copy(
-                    liveForecast = (fRes as? ApiResult.Success)?.data ?: it.liveForecast,
-                    dailyPrediction = (dRes as? ApiResult.Success)?.data ?: it.dailyPrediction,
-                    riskSynthesis = (rRes as? ApiResult.Success)?.data ?: it.riskSynthesis,
-                    weatherTrends = (tRes as? ApiResult.Success)?.data ?: it.weatherTrends,
-                    soilIndicators = (sRes as? ApiResult.Success)?.data ?: it.soilIndicators,
-                    marketEnvelope = env ?: it.marketEnvelope,
-                    marketPrices = env?.items ?: it.marketPrices,
-                    waterTable = (wRes as? ApiResult.Success)?.data ?: it.waterTable,
-                    isLoading = false,
-                    errorMessage = (fRes as? ApiResult.Error)?.message
-                        ?: (dRes as? ApiResult.Error)?.message
-                        ?: (tRes as? ApiResult.Error)?.message,
-                )
+            launch {
+                val res = geospatialAnalyticsRepository.getWaterTable(state = s.selectedState, limit = 25)
+                _uiState.update {
+                    it.copy(
+                        waterTable = (res as? ApiResult.Success)?.data ?: it.waterTable,
+                    )
+                }
             }
         }
     }

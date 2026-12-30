@@ -98,14 +98,32 @@ async def global_search(
             }
         )
 
-    # 3. Public 104 crops registry (in-memory directory)
+    planted_rows = (
+        await db.execute(
+            select(Farm.current_crop).where(
+                Farm.farmer_id == current_farmer.id,
+                Farm.deleted_at.is_(None),
+            )
+        )
+    ).scalars().all()
+    planted_lower = {str(f).strip().lower() for f in planted_rows if f and str(f).strip()}
+
+    # 3. Planted-crop agronomic protocols scoped to this farmer's parcels
     lowered = term.lower()
     crop_matches: List[Dict[str, Any]] = []
     for item in crops_registry_service.list_all_crops():
         cname = str(item.get("crop_name", ""))
         cat = str(item.get("category", ""))
         key = str(item.get("key", ""))
-        if lowered in cname.lower() or lowered in cat.lower() or lowered in key.lower():
+        clower = cname.lower()
+        klower = key.lower()
+        is_planted = any(
+            p == clower or p == klower or p in clower or clower in p
+            for p in planted_lower
+        )
+        if not is_planted:
+            continue
+        if lowered in clower or lowered in cat.lower() or lowered in klower:
             crop_matches.append(
                 {
                     "id": key or cname.lower(),

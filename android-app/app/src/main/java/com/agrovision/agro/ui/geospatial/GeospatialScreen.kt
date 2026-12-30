@@ -49,6 +49,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.agrovision.agro.BuildConfig
 import com.agrovision.agro.R
+import com.agrovision.agro.core.i18n.LocalAppLanguage
 import com.agrovision.agro.core.theme.AgroMonoMetricStyle
 import com.agrovision.agro.core.theme.AgroTheme
 import com.agrovision.agro.core.theme.AgroThemeTokens
@@ -59,6 +60,7 @@ import com.agrovision.agro.ui.components.AgroLoadingState
 import com.agrovision.agro.ui.components.AgroProvenanceTag
 import com.agrovision.agro.ui.components.AgroStatusBadge
 import com.agrovision.agro.ui.components.SectionHeader
+import com.agrovision.agro.ui.components.agroTr
 import com.agrovision.agro.ui.components.rememberGpsFetcher
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
@@ -71,10 +73,16 @@ import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
 import java.io.File
 
-private enum class GisBaseLayer(val label: String) {
-    STREET("Street"),
-    SATELLITE("Satellite"),
-    TOPO("Topo"),
+private enum class GisBaseLayer {
+    STREET,
+    SATELLITE,
+    TOPO,
+}
+
+private fun gisLayerLabel(lang: String, layer: GisBaseLayer): String = when (layer) {
+    GisBaseLayer.STREET -> agroTr(lang, "Street", "सड़क", "ਸੜਕ")
+    GisBaseLayer.SATELLITE -> agroTr(lang, "Satellite", "सैटेलाइट", "ਸੈਟੇਲਾਈਟ")
+    GisBaseLayer.TOPO -> agroTr(lang, "Topo", "टोपोग्राफी", "ਟੋਪੋ")
 }
 
 private val EsriSatelliteTileSource: OnlineTileSourceBase = object : XYTileSource(
@@ -100,7 +108,8 @@ fun GeospatialScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = AgroThemeTokens.colors
-    var activeBaseLayer by remember { mutableStateOf(GisBaseLayer.STREET) }
+    val lang = LocalAppLanguage.current.code
+    var activeBaseLayer by remember { mutableStateOf(GisBaseLayer.SATELLITE) }
 
     val fetchNearestGps = rememberGpsFetcher(
         onLocation = viewModel::findNearest,
@@ -127,9 +136,27 @@ fun GeospatialScreen(
             SectionHeader(
                 title = stringResource(R.string.geo_title),
                 subtitle = buildString {
-                    append(if (state.ownParcelCount == 0) "0 Personal Parcels • " else "${state.ownParcelCount} My Parcels • ")
+                    append(
+                        if (state.ownParcelCount == 0) {
+                            agroTr(lang, "0 Personal Parcels • ", "0 व्यक्तिगत खेत • ", "0 ਨਿੱਜੀ ਖੇਤ • ")
+                        } else {
+                            agroTr(
+                                lang,
+                                "${state.ownParcelCount} My Parcels • ",
+                                "${state.ownParcelCount} मेरे खेत • ",
+                                "${state.ownParcelCount} ਮੇਰੇ ਖੇਤ • ",
+                            )
+                        }
+                    )
                     state.summary?.let {
-                        append("${it.totalFarms} Regional IoT Nodes • ${it.surveyedParcelsCount} Polygons")
+                        append(
+                            agroTr(
+                                lang,
+                                "${it.totalFarms} Regional IoT Nodes • ${it.surveyedParcelsCount} Polygons",
+                                "${it.totalFarms} क्षेत्रीय IoT नोड • ${it.surveyedParcelsCount} सीमाएँ",
+                                "${it.totalFarms} ਖੇਤਰੀ IoT ਨੋਡ • ${it.surveyedParcelsCount} ਹੱਦਾਂ",
+                            )
+                        )
                     }
                 },
             )
@@ -177,7 +204,7 @@ fun GeospatialScreen(
                         FilterChip(
                             selected = activeBaseLayer == layer,
                             onClick = { activeBaseLayer = layer },
-                            label = { Text(layer.label) },
+                            label = { Text(gisLayerLabel(lang, layer)) },
                         )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
@@ -185,7 +212,7 @@ fun GeospatialScreen(
                         FilterChip(
                             selected = state.stateFilter == st,
                             onClick = { viewModel.selectStateFilter(st) },
-                            label = { Text(st ?: "All States") },
+                            label = { Text(st ?: agroTr(lang, "All States", "सभी राज्य", "ਸਭ ਰਾਜ")) },
                         )
                     }
                     Spacer(modifier = Modifier.width(6.dp))
@@ -208,7 +235,7 @@ fun GeospatialScreen(
                         FilterChip(
                             selected = state.cropFilter == crop,
                             onClick = { viewModel.selectCropFilter(crop) },
-                            label = { Text(crop ?: "All Crops") },
+                            label = { Text(crop ?: agroTr(lang, "All Crops", "सभी फसलें", "ਸਭ ਫ਼ਸਲਾਂ")) },
                         )
                     }
                 }
@@ -245,7 +272,7 @@ fun GeospatialScreen(
             item {
                 AgroCard(modifier = Modifier.fillMaxWidth(), warmBackground = true) {
                     Text(
-                        text = "GIS Layers & Provenance",
+                        text = agroTr(lang, "GIS Layers & Provenance", "GIS परतें और स्रोत", "GIS ਪਰਤਾਂ ਅਤੇ ਸਰੋਤ"),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary,
                     )
@@ -260,7 +287,7 @@ fun GeospatialScreen(
                     layers.fallbacks["satellite_optical_ndvi"]?.let { notice ->
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Note: $notice",
+                            text = "${agroTr(lang, "Note", "नोट", "ਨੋਟ")}: $notice",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.statusWarnText,
                         )
@@ -399,8 +426,9 @@ private fun OsmDroidFarmMap(
             },
         )
 
+        val lang = LocalAppLanguage.current.code
         AgroProvenanceTag(
-            text = "${farms.size} nodes • OSMDroid (${baseLayer.label})",
+            text = "${farms.size} ${agroTr(lang, "nodes", "नोड", "ਨੋਡ")} • OSMDroid (${gisLayerLabel(lang, baseLayer)})",
             modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
         )
     }
@@ -412,6 +440,7 @@ private fun SelectedFarmPreviewCard(
     onOpenSheet: () -> Unit,
 ) {
     val colors = AgroThemeTokens.colors
+    val lang = LocalAppLanguage.current.code
     val isOwn = farm.surveyStatus == "My Registered Farm Parcel"
     AgroCard(
         modifier = Modifier.fillMaxWidth(),
@@ -424,7 +453,11 @@ private fun SelectedFarmPreviewCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isOwn) "MY FARM PARCEL • ${farm.crop}" else "REGIONAL SURVEILLANCE NODE • ${farm.crop}",
+                    text = if (isOwn) {
+                        "${agroTr(lang, "MY FARM PARCEL", "मेरा खेत पार्सल", "ਮੇਰਾ ਖੇਤ ਪਾਰਸਲ")} • ${farm.crop}"
+                    } else {
+                        "${agroTr(lang, "REGIONAL SURVEILLANCE NODE", "क्षेत्रीय निगरानी नोड", "ਖੇਤਰੀ ਨਿਗਰਾਨੀ ਨੋਡ")} • ${farm.crop}"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = if (isOwn) colors.oliveDeep else colors.earthDark,
                 )
@@ -439,7 +472,11 @@ private fun SelectedFarmPreviewCard(
                     color = colors.textMuted,
                 )
                 Text(
-                    text = if (isOwn) "Tap to inspect your parcel telemetry" else "Regional IoT node (not your farm) — tap to inspect",
+                    text = if (isOwn) {
+                        agroTr(lang, "Tap to inspect your parcel telemetry", "अपने खेत की जानकारी देखने के लिए टैप करें", "ਆਪਣੇ ਖੇਤ ਦਾ ਡਾਟਾ ਵੇਖਣ ਲਈ ਟੈਪ ਕਰੋ")
+                    } else {
+                        agroTr(lang, "Regional IoT node (not your farm) — tap to inspect", "क्षेत्रीय IoT नोड (आपका खेत नहीं) — देखने के लिए टैप करें", "ਖੇਤਰੀ IoT ਨੋਡ (ਤੁਹਾਡਾ ਖੇਤ ਨਹੀਂ) — ਵੇਖਣ ਲਈ ਟੈਪ ਕਰੋ")
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.oliveDeep,
                 )
@@ -458,6 +495,7 @@ private fun SelectedFarmInspectorSheetContent(
     modifier: Modifier = Modifier,
 ) {
     val colors = AgroThemeTokens.colors
+    val lang = LocalAppLanguage.current.code
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -480,7 +518,7 @@ private fun SelectedFarmInspectorSheetContent(
                 )
                 farm.distanceKm?.let { dist ->
                     Text(
-                        text = "$dist km from your GPS",
+                        text = "$dist ${agroTr(lang, "km from your GPS", "किमी आपके GPS से", "ਕਿਮੀ ਤੁਹਾਡੇ GPS ਤੋਂ")}",
                         style = AgroMonoMetricStyle,
                         color = colors.oliveDeep,
                     )
@@ -496,20 +534,20 @@ private fun SelectedFarmInspectorSheetContent(
 
         AgroCard(modifier = Modifier.fillMaxWidth(), warmBackground = true) {
             Text(
-                text = "NPK: ${farm.soilN}-${farm.soilP}-${farm.soilK} kg/ha • pH ${farm.soilPh} • Moisture ${farm.liveMoisturePct}%",
+                text = "NPK: ${farm.soilN}-${farm.soilP}-${farm.soilK} kg/ha • pH ${farm.soilPh} • ${agroTr(lang, "Moisture", "नमी", "ਨਮੀ")} ${farm.liveMoisturePct}%",
                 style = AgroMonoMetricStyle,
                 color = colors.textPrimary,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Canopy: ${farm.liveTempC}°C • ${farm.liveHumidityPct}% RH • ${farm.visualDiagnosis}",
+                text = "${agroTr(lang, "Canopy", "कैनोपी", "ਕੈਨੋਪੀ")}: ${farm.liveTempC}°C • ${farm.liveHumidityPct}% RH • ${farm.visualDiagnosis}",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary,
             )
             if (farm.sporulationRisk.isNotBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Sporulation: ${farm.sporulationRisk}",
+                    text = "${agroTr(lang, "Sporulation", "बीजाणु जोखिम", "ਉੱਲੀ ਜੋਖ਼ਮ")}: ${farm.sporulationRisk}",
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.earthDark,
                 )

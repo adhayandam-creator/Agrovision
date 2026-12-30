@@ -43,7 +43,7 @@ data class SessionState(
     val state: String? = null,
     val district: String? = null,
     val role: String = "farmer",
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
     val layoutDensity: LayoutDensity = LayoutDensity.COMFORTABLE,
     val tutorialCompleted: Boolean = false,
     val preferencesVersion: Int = 1,

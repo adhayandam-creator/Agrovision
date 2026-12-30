@@ -48,6 +48,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.agrovision.agro.R
+import com.agrovision.agro.core.i18n.LocalAppLanguage
 import com.agrovision.agro.core.theme.AgroEarth
 import com.agrovision.agro.core.theme.AgroMonoMetricStyle
 import com.agrovision.agro.core.theme.AgroOlive
@@ -67,6 +68,7 @@ import com.agrovision.agro.ui.components.AgroReveal
 import com.agrovision.agro.ui.components.AgroSplitWordText
 import com.agrovision.agro.ui.components.AgroStatusBadge
 import com.agrovision.agro.ui.components.SectionHeader
+import com.agrovision.agro.ui.components.agroTr
 
 @Composable
 fun ReportDetailScreen(
@@ -102,6 +104,7 @@ fun ReportDetailContent(
     onResendSms: () -> Unit,
 ) {
     val colors = AgroThemeTokens.colors
+    val lang = LocalAppLanguage.current.code
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -158,7 +161,7 @@ fun ReportDetailContent(
                                 report.prediction.leafLesionPct?.let { pct ->
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = "Leaf Area: ${"%.1f".format(pct)}%",
+                                        text = "${agroTr(lang, "Leaf Area", "प्रभावित पत्ती क्षेत्र", "ਪੱਤੇ ਦਾ ਪ੍ਰਭਾਵਿਤ ਹਿੱਸਾ")}: ${"%.1f".format(pct)}%",
                                         style = AgroMonoMetricStyle,
                                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
                                     )
@@ -191,11 +194,16 @@ fun ReportDetailContent(
                         if (report.prediction.isOodSuspect || report.prediction.qualityWarnings.isNotEmpty()) {
                             Text(
                                 text = if (report.prediction.isOodSuspect) {
-                                    "Safety Guard: Photo looks unclear or non-agricultural — please retake a closer leaf photo before spraying."
+                                    agroTr(
+                                        lang,
+                                        "Safety Guard: Photo looks unclear or non-agricultural — please retake a closer leaf photo before spraying.",
+                                        "सुरक्षा चेतावनी: फ़ोटो अस्पष्ट या गैर-कृषि लगती है — छिड़काव से पहले पत्ती की साफ़ और पास से फ़ोटो लें।",
+                                        "ਸੁਰੱਖਿਆ ਚੇਤਾਵਨੀ: ਫੋਟੋ ਅਸਪਸ਼ਟ ਜਾਪਦੀ ਹੈ — ਸਪਰੇਅ ਤੋਂ ਪਹਿਲਾਂ ਪੱਤੇ ਦੀ ਨੇੜਿਓਂ ਸਾਫ਼ ਫੋਟੋ ਲਓ।",
+                                    )
                                 } else {
-                                    "Photo Quality Notice: ${
+                                    "${agroTr(lang, "Photo Quality Notice", "फ़ोटो गुणवत्ता सूचना", "ਫੋਟੋ ਗੁਣਵੱਤਾ ਸੂਚਨਾ")}: ${
                                         report.prediction.qualityWarnings.joinToString(", ") { it.replace('_', ' ') }
-                                    } — clearer lighting/focus recommended."
+                                    }"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
@@ -207,7 +215,7 @@ fun ReportDetailContent(
                                 Spacer(modifier = Modifier.height(8.dp))
                             }
                             Text(
-                                text = "Differential Diagnosis (Top Candidates)",
+                                text = agroTr(lang, "Differential Diagnosis (Top Candidates)", "संभावित रोग तुलना (शीर्ष विकल्प)", "ਸੰਭਾਵਿਤ ਬਿਮਾਰੀਆਂ (ਮੁੱਖ ਵਿਕਲਪ)"),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textPrimary,
@@ -444,7 +452,7 @@ fun ReportDetailContent(
                         OutlinedTextField(
                             value = state.phoneForSms,
                             onValueChange = onSmsPhoneChange,
-                            label = { Text("SMS Mobile") },
+                            label = { Text(agroTr(lang, "SMS Mobile", "SMS मोबाइल", "SMS ਮੋਬਾਈਲ")) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -468,6 +476,7 @@ fun ReportDetailContent(
 @Composable
 private fun TelemetryComparisonBarCard(item: TelemetryItem) {
     val colors = AgroThemeTokens.colors
+    val lang = LocalAppLanguage.current.code
     val target = item.recommendedValue.takeIf { it > 0.0 } ?: 1.0
     val currentRatio = (item.currentValue / (target * 1.4)).toFloat().coerceIn(0.04f, 1f)
     val idealMarkerRatio = (target / (target * 1.4)).toFloat().coerceIn(0.05f, 1f)
@@ -501,12 +510,12 @@ private fun TelemetryComparisonBarCard(item: TelemetryItem) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Current: ${"%.1f".format(item.currentValue)} ${item.unit}",
+                text = "${agroTr(lang, "Current", "वर्तमान", "ਮੌਜੂਦਾ")}: ${"%.1f".format(item.currentValue)} ${item.unit}",
                 style = AgroMonoMetricStyle,
                 color = colors.textPrimary,
             )
             Text(
-                text = "Ideal: ${"%.1f".format(item.recommendedValue)} ${item.unit}",
+                text = "${agroTr(lang, "Ideal", "आदर्श", "ਆਦਰਸ਼")}: ${"%.1f".format(item.recommendedValue)} ${item.unit}",
                 style = AgroMonoMetricStyle,
                 color = colors.oliveDeep,
             )

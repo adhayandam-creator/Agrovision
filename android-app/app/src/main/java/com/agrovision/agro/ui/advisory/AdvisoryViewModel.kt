@@ -5,9 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.agrovision.agro.core.audio.AgroVoicePlayer
 import com.agrovision.agro.core.i18n.LocaleManager
 import com.agrovision.agro.core.network.ApiResult
+import com.agrovision.agro.core.session.SessionManager
 import com.agrovision.agro.data.model.CropSummaryOut
+import com.agrovision.agro.data.repository.AuthFarmRepository
 import com.agrovision.agro.data.repository.GeospatialAnalyticsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,6 +68,8 @@ fun classifyCropCategory(crop: CropSummaryOut): CropCategory {
 
 data class AdvisoryUiState(
     val crops: List<CropSummaryOut> = emptyList(),
+    val plantedCropNames: List<String> = emptyList(),
+    val hasParcels: Boolean = false,
     val selectedCategory: CropCategory = CropCategory.ALL,
     val detailSheetCrop: CropSummaryOut? = null,
     val searchQuery: String = "",
@@ -107,6 +113,8 @@ data class AdvisoryUiState(
 @HiltViewModel
 class AdvisoryViewModel @Inject constructor(
     private val geospatialAnalyticsRepository: GeospatialAnalyticsRepository,
+    private val authFarmRepository: AuthFarmRepository,
+    private val sessionManager: SessionManager,
     private val voicePlayer: AgroVoicePlayer,
 ) : ViewModel() {
 
@@ -122,15 +130,51 @@ class AdvisoryViewModel @Inject constructor(
     fun loadCrops() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            when (val res = geospatialAnalyticsRepository.listCrops()) {
-                is ApiResult.Success -> _uiState.update {
-                    it.copy(
-                        crops = res.data,
-                        isLoading = false,
-                    )
+            val session = sessionManager.getCurrentSession()
+            val (farmsRes, cropsRes) = coroutineScope {
+                val f = async { authFarmRepository.listFarms(session.farmerId) }
+                val c = async { geospatialAnalyticsRepository.listCrops() }
+                f.await() to c.await()
+            }
+            val farms = when (farmsRes) {
+                is ApiResult.Success -> farmsRes.data
+                is ApiResult.Error -> emptyList()
+            }
+            val plantedNames = farms
+                .mapNotNull { it.currentCrop.trim().takeIf { crop -> crop.isNotEmpty() } }
+                .distinctBy { it.lowercase() }
+            val plantedLower = plantedNames.map { it.lowercase() }.toSet()
+
+            when (cropsRes) {
+                is ApiResult.Success -> {
+                    val scopedCrops = if (farms.isEmpty() || plantedLower.isEmpty()) {
+                        emptyList()
+                    } else {
+                        cropsRes.data.filter { crop ->
+                            val cName = crop.cropName.trim().lowercase()
+                            val dName = crop.displayName.trim().lowercase()
+                            plantedLower.any { planted ->
+                                cName == planted || dName == planted ||
+                                    cName.contains(planted) || planted.contains(cName)
+                            }
+                        }
+                    }
+                    _uiState.update {
+                        it.copy(
+                            crops = scopedCrops,
+                            plantedCropNames = plantedNames,
+                            hasParcels = farms.isNotEmpty(),
+                            isLoading = false,
+                        )
+                    }
                 }
                 is ApiResult.Error -> _uiState.update {
-                    it.copy(isLoading = false, errorMessage = res.message)
+                    it.copy(
+                        plantedCropNames = plantedNames,
+                        hasParcels = farms.isNotEmpty(),
+                        isLoading = false,
+                        errorMessage = cropsRes.message,
+                    )
                 }
             }
         }

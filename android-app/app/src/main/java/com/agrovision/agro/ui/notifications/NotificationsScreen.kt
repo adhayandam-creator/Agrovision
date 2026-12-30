@@ -48,6 +48,7 @@ import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.agrovision.agro.R
+import com.agrovision.agro.core.i18n.LocalAppLanguage
 import com.agrovision.agro.core.theme.AgroMonoMetricStyle
 import com.agrovision.agro.core.theme.AgroOlive
 import com.agrovision.agro.core.theme.AgroThemeTokens
@@ -59,6 +60,7 @@ import com.agrovision.agro.ui.components.AgroProvenanceTag
 import com.agrovision.agro.ui.components.AgroStatusBadge
 import com.agrovision.agro.ui.components.PulseDot
 import com.agrovision.agro.ui.components.SectionHeader
+import com.agrovision.agro.ui.components.agroTr
 import kotlinx.serialization.json.jsonPrimitive
 
 @Composable
@@ -68,6 +70,7 @@ fun NotificationsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val colors = AgroThemeTokens.colors
+    val lang = LocalAppLanguage.current.code
 
     var hasPostNotifPermission by remember {
         mutableStateOf(
@@ -127,7 +130,7 @@ fun NotificationsScreen(
                         ) {
                             Icon(Icons.Outlined.NotificationsActive, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Allow")
+                            Text(agroTr(lang, "Allow", "अनुमति दें", "ਮਨਜ਼ੂਰੀ ਦਿਓ"))
                         }
                     }
                 }
@@ -139,7 +142,7 @@ fun NotificationsScreen(
                 OutlinedTextField(
                     value = state.testPhoneInput,
                     onValueChange = viewModel::onTestPhoneChange,
-                    label = { Text("Recipient Mobile (WhatsApp / SMS)") },
+                    label = { Text(agroTr(lang, "Recipient Mobile (WhatsApp / SMS)", "प्राप्तकर्ता मोबाइल (WhatsApp / SMS)", "ਪ੍ਰਾਪਤਕਰਤਾ ਮੋਬਾਈਲ (WhatsApp / SMS)")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -147,7 +150,7 @@ fun NotificationsScreen(
                 OutlinedTextField(
                     value = state.customMessageInput,
                     onValueChange = viewModel::onCustomMessageChange,
-                    label = { Text("Custom Message (leave blank for live telemetry alert)") },
+                    label = { Text(agroTr(lang, "Custom Message (leave blank for live telemetry alert)", "कस्टम संदेश (लाइव अलर्ट के लिए खाली छोड़ें)", "ਸੁਨੇਹਾ (ਲਾਈਵ ਅਲਰਟ ਲਈ ਖਾਲੀ ਛੱਡੋ)")) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -171,7 +174,7 @@ fun NotificationsScreen(
                     OutlinedTextField(
                         value = state.simulateInboundInput,
                         onValueChange = viewModel::onSimulateInputChange,
-                        label = { Text("Inbound Reply Text") },
+                        label = { Text(agroTr(lang, "Inbound Reply Text", "प्राप्त उत्तर संदेश", "ਆਇਆ ਜਵਾਬ ਸੁਨੇਹਾ")) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -194,23 +197,23 @@ fun NotificationsScreen(
             item {
                 AgroCard(modifier = Modifier.fillMaxWidth(), warmBackground = true) {
                     Text(
-                        text = "Gateway Channels & Bridge",
+                        text = agroTr(lang, "Gateway Channels & Bridge", "गेटवे चैनल और WhatsApp ब्रिज", "ਗੇਟਵੇ ਚੈਨਲ ਅਤੇ WhatsApp ਬ੍ਰਿਜ"),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     ConfigToggleRow(
-                        label = "WhatsApp Alerts (${cfg.whatsappProvider})",
+                        label = "${agroTr(lang, "WhatsApp Alerts", "WhatsApp अलर्ट", "WhatsApp ਅਲਰਟ")} (${cfg.whatsappProvider})",
                         checked = cfg.whatsappEnabled,
                         onCheckedChange = { viewModel.toggleConfigFlag(whatsappEnabled = it) },
                     )
                     ConfigToggleRow(
-                        label = "SMS Alerts (${cfg.smsProvider})",
+                        label = "${agroTr(lang, "SMS Alerts", "SMS अलर्ट", "SMS ਅਲਰਟ")} (${cfg.smsProvider})",
                         checked = cfg.smsEnabled,
                         onCheckedChange = { viewModel.toggleConfigFlag(smsEnabled = it) },
                     )
                     ConfigToggleRow(
-                        label = "Kisan AI Auto-Reply on Inbound",
+                        label = agroTr(lang, "Kisan AI Auto-Reply on Inbound", "इनबाउंड पर किसान AI ऑटो-रिप्लाई", "ਆਉਣ ਵਾਲੇ ਸੁਨੇਹੇ 'ਤੇ ਕਿਸਾਨ AI ਜਵਾਬ"),
                         checked = cfg.autoReplyEnabled,
                         onCheckedChange = { viewModel.toggleConfigFlag(autoReplyEnabled = it) },
                     )
@@ -222,11 +225,11 @@ fun NotificationsScreen(
                     ) {
                         AgroProvenanceTag(text = "WA Bridge: ${state.bridgeStatus?.status ?: "offline"}")
                         state.bridgeStatus?.pairingCode?.let { code ->
-                            Text(text = "Code: $code", style = AgroMonoMetricStyle)
+                            Text(text = "${agroTr(lang, "Code", "कोड", "ਕੋਡ")}: $code", style = AgroMonoMetricStyle)
                         }
                         Spacer(modifier = Modifier.weight(1f))
-                        TextButton(onClick = viewModel::connectWaBridge) { Text("Connect") }
-                        TextButton(onClick = viewModel::requestPairingCode) { Text("Pair Code") }
+                        TextButton(onClick = viewModel::connectWaBridge) { Text(agroTr(lang, "Connect", "जोड़ें", "ਜੋੜੋ")) }
+                        TextButton(onClick = viewModel::requestPairingCode) { Text(agroTr(lang, "Pair Code", "पेयर कोड", "ਪੇਅਰ ਕੋਡ")) }
                     }
                 }
             }
@@ -314,7 +317,7 @@ fun NotificationsScreen(
                                     }
                                 },
                             ) {
-                                Text("Open WhatsApp", color = WhatsAppGreen)
+                                Text(agroTr(lang, "Open WhatsApp", "WhatsApp खोलें", "WhatsApp ਖੋਲ੍ਹੋ"), color = WhatsAppGreen)
                             }
                         }
                         if (!smsUrl.isNullOrBlank()) {
@@ -325,7 +328,7 @@ fun NotificationsScreen(
                                     }
                                 },
                             ) {
-                                Text("Open SMS")
+                                Text(agroTr(lang, "Open SMS", "SMS खोलें", "SMS ਖੋਲ੍ਹੋ"))
                             }
                         }
                     }

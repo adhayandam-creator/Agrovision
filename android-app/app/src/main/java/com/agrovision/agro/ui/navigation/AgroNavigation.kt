@@ -21,14 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.Analytics
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
@@ -93,8 +86,12 @@ import com.agrovision.agro.ui.analytics.AnalyticsScreen
 import com.agrovision.agro.ui.assistant.AssistantScreen
 import com.agrovision.agro.ui.auth.AuthScreen
 import com.agrovision.agro.ui.components.AgroGlobalSearchDialog
-import com.agrovision.agro.ui.components.AgroLoadingState
 import com.agrovision.agro.ui.components.AgroOnboardingTourDialog
+import com.agrovision.agro.ui.components.agroTr
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CameraAlt
+import com.agrovision.agro.ui.components.AgroLoadingState
 import com.agrovision.agro.ui.dashboard.DashboardScreen
 import com.agrovision.agro.ui.diagnosis.DiagnosisScreen
 import com.agrovision.agro.ui.geospatial.GeospatialScreen
@@ -233,7 +230,11 @@ fun AgroAppRoot(
                                     maxLines = 1,
                                 )
                                 Text(
-                                    text = if (loadedSession.farmId.isNullOrBlank()) "No Parcel Added" else (loadedSession.farmName ?: "Active Farm"),
+                                    text = if (loadedSession.farmId.isNullOrBlank()) {
+                                        agroTr(activeLang.code, "No Parcel Added", "कोई खेत नहीं जोड़ा", "ਕੋਈ ਖੇਤ ਨਹੀਂ ਜੋੜਿਆ")
+                                    } else {
+                                        loadedSession.farmName ?: agroTr(activeLang.code, "Active Farm", "सक्रिय खेत", "ਸਰਗਰਮ ਖੇਤ")
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.textMuted,
                                     maxLines = 1,
@@ -253,7 +254,7 @@ fun AgroAppRoot(
                             ) {
                                 Text(
                                     text = activeLang.shortBadge,
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = colors.statusInfoText,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 )
@@ -264,12 +265,16 @@ fun AgroAppRoot(
                             ) {
                                 AppLanguage.entries.forEach { lang ->
                                     DropdownMenuItem(
-                                        text = { Text("${lang.nativeName} (${lang.code})") },
+                                        text = { Text("${lang.nativeName} (${lang.code.uppercase()})") },
                                         onClick = {
                                             showLangMenu = false
                                             scope.launch {
                                                 sessionManager.updatePreferredLanguage(lang.code)
                                                 LocaleManager.applyLanguage(lang)
+                                                authFarmRepository?.updatePreferences(
+                                                    language = lang.code,
+                                                    version = loadedSession.preferencesVersion,
+                                                )
                                             }
                                         },
                                     )
@@ -277,39 +282,11 @@ fun AgroAppRoot(
                             }
                         }
 
-                        val isCurrentlyDark = when (loadedSession.themeMode) {
-                            ThemeMode.DARK -> true
-                            ThemeMode.LIGHT -> false
-                            ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                        }
-                        IconButton(
-                            onClick = {
-                                val nextMode = if (isCurrentlyDark) ThemeMode.LIGHT else ThemeMode.DARK
-                                scope.launch {
-                                    sessionManager.updateThemeMode(nextMode)
-                                    authFarmRepository?.updatePreferences(
-                                        theme = nextMode.wire,
-                                        version = loadedSession.preferencesVersion,
-                                    )
-                                }
-                            },
-                        ) {
-                            Icon(
-                                imageVector = if (isCurrentlyDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                                contentDescription = if (isCurrentlyDark) "Switch to light mode" else "Switch to dark mode",
-                            )
-                        }
-
                         IconButton(onClick = { showGlobalSearch = true }) {
-                            Icon(Icons.Outlined.Search, contentDescription = "Global search")
-                        }
-
-                        IconButton(onClick = { showOnboardingTour = true }) {
-                            Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = "Feature tour & help")
-                        }
-
-                        IconButton(onClick = { navigateSingleTop(AgroRoutes.ADVISORY) }) {
-                            Icon(Icons.Outlined.Eco, contentDescription = stringResource(R.string.nav_advisory))
+                            Icon(
+                                Icons.Outlined.Search,
+                                contentDescription = agroTr(activeLang.code, "Search", "खोजें", "ਖੋਜੋ"),
+                            )
                         }
 
                         IconButton(onClick = {
@@ -437,12 +414,29 @@ fun AgroAppRoot(
             }
 
             composable(AgroRoutes.DASHBOARD) {
+                val isCurrentlyDark = when (loadedSession.themeMode) {
+                    ThemeMode.DARK -> true
+                    ThemeMode.LIGHT -> false
+                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                }
                 DashboardScreen(
                     onOpenDiagnosis = { navigateSingleTop(AgroRoutes.DIAGNOSIS) },
                     onOpenAssistant = { navigateSingleTop(AgroRoutes.ASSISTANT) },
                     onOpenGeospatial = { navigateSingleTop(AgroRoutes.GEOSPATIAL) },
                     onOpenAdvisory = { navigateSingleTop(AgroRoutes.ADVISORY) },
                     onOpenReport = { id -> navController.navigate(AgroRoutes.report(id)) },
+                    isDarkTheme = isCurrentlyDark,
+                    onToggleTheme = {
+                        val nextMode = if (isCurrentlyDark) ThemeMode.LIGHT else ThemeMode.DARK
+                        scope.launch {
+                            sessionManager.updateThemeMode(nextMode)
+                            authFarmRepository?.updatePreferences(
+                                theme = nextMode.wire,
+                                version = loadedSession.preferencesVersion,
+                            )
+                        }
+                    },
+                    onStartTour = { showOnboardingTour = true },
                 )
             }
 
@@ -465,7 +459,11 @@ fun AgroAppRoot(
 
             composable(AgroRoutes.GEOSPATIAL) { GeospatialScreen() }
             composable(AgroRoutes.ANALYTICS) { AnalyticsScreen() }
-            composable(AgroRoutes.ADVISORY) { AdvisoryScreen() }
+            composable(AgroRoutes.ADVISORY) {
+                AdvisoryScreen(
+                    onOpenParcels = { navigateSingleTop(AgroRoutes.PROFILE) },
+                )
+            }
             composable(AgroRoutes.ASSISTANT) { AssistantScreen() }
 
             composable(AgroRoutes.PROFILE) {

@@ -32,12 +32,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Eco
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Refresh
@@ -88,6 +91,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.agrovision.agro.R
+import com.agrovision.agro.core.i18n.LocalAppLanguage
 import com.agrovision.agro.core.theme.AgroCream
 import com.agrovision.agro.core.theme.AgroEarth
 import com.agrovision.agro.core.theme.AgroMonoMetricStyle
@@ -108,6 +112,7 @@ import com.agrovision.agro.ui.components.AgroProvenanceTag
 import com.agrovision.agro.ui.components.AgroReveal
 import com.agrovision.agro.ui.components.AgroStatusBadge
 import com.agrovision.agro.ui.components.SectionHeader
+import com.agrovision.agro.ui.components.agroTr
 import com.agrovision.agro.ui.components.rememberGpsFetcher
 import java.time.LocalDate
 import java.time.LocalTime
@@ -125,11 +130,15 @@ fun DashboardScreen(
     onOpenGeospatial: () -> Unit,
     onOpenAdvisory: () -> Unit,
     onOpenReport: (String) -> Unit,
+    isDarkTheme: Boolean = false,
+    onToggleTheme: () -> Unit = {},
+    onStartTour: () -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isPlaying by viewModel.isAudioPlaying.collectAsStateWithLifecycle()
     val colors = AgroThemeTokens.colors
+    val lang = LocalAppLanguage.current.code
     val baseUrl = state.session.serverBaseUrl
     var showAddParcelDialog by remember { mutableStateOf(false) }
 
@@ -334,7 +343,81 @@ fun DashboardScreen(
                 ) {
                     Icon(Icons.Outlined.Eco, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.nav_advisory))
+                    Text(
+                        text = agroTr(lang, "My Crop", "मेरी फसल", "ਮੇਰੀ ਫ਼ਸਲ"),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = colors.cardWarm,
+                    border = BorderStroke(1.dp, colors.borderDefault),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(onClick = onToggleTheme),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = colors.textPrimary,
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isDarkTheme) {
+                                agroTr(lang, "Theme: Dark", "थीम: डार्क", "ਥੀਮ: ਡਾਰਕ")
+                            } else {
+                                agroTr(lang, "Theme: Light", "थीम: लाइट", "ਥੀਮ: ਲਾਈਟ")
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = colors.cardWarm,
+                    border = BorderStroke(1.dp, colors.borderDefault),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(onClick = onStartTour),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = colors.textPrimary,
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = agroTr(lang, "Guided Tour", "गाइडेड टूर", "ਗਾਈਡਡ ਟੂਰ"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -811,6 +894,7 @@ private fun DiurnalTranspirationCard(slots: List<DiurnalSlot>) {
         ),
         label = "diurnal_dot_pulse_val",
     )
+    val lang = LocalAppLanguage.current.code
 
     AgroReveal(index = 2) {
         AgroCard(modifier = Modifier.fillMaxWidth()) {
@@ -820,13 +904,13 @@ private fun DiurnalTranspirationCard(slots: List<DiurnalSlot>) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Diurnal Transpiration Efficiency",
+                    text = agroTr(lang, "Diurnal Transpiration Efficiency", "दैनिक वाष्पोत्सर्जन दक्षता", "ਰੋਜ਼ਾਨਾ ਟ੍ਰਾਂਸਪੀਰੇਸ਼ਨ ਦਰ"),
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                AgroProvenanceTag(text = "24H CURVE")
+                AgroProvenanceTag(text = agroTr(lang, "24H CURVE", "24 घंटे वक्र", "24 ਘੰਟੇ ਗ੍ਰਾਫ"))
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -849,7 +933,7 @@ private fun DiurnalTranspirationCard(slots: List<DiurnalSlot>) {
                     ) {
                         val nowStr = "${"%02d".format(nowTime.hour)}:${"%02d".format(nowTime.minute)}"
                         Text(
-                            text = "Now $nowStr • ${pinnedSlot.label.ifBlank { "${"%02d".format(pinnedSlot.hour)}:00" }}",
+                            text = "${agroTr(lang, "Now", "अभी", "ਹੁਣ")} $nowStr • ${pinnedSlot.label.ifBlank { "${"%02d".format(pinnedSlot.hour)}:00" }}",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.oliveDeep,
                             maxLines = 1,
@@ -869,7 +953,7 @@ private fun DiurnalTranspirationCard(slots: List<DiurnalSlot>) {
                             border = BorderStroke(1.dp, hoverHue.copy(alpha = 0.4f)),
                         ) {
                             Text(
-                                text = "Preview ${"%02d".format(inspectedSlot.hour)}h: ${"%.1f".format(inspectedSlot.transpirationPct)}% • ${"%.1f".format(inspectedSlot.tempC)}°C",
+                                text = "${agroTr(lang, "Preview", "पूर्वावलोकन", "ਝਲਕ")} ${"%02d".format(inspectedSlot.hour)}h: ${"%.1f".format(inspectedSlot.transpirationPct)}% • ${"%.1f".format(inspectedSlot.tempC)}°C",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = hoverHue,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),

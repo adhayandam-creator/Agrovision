@@ -174,7 +174,12 @@ class SessionManager(private val context: Context) {
         version: Int?,
     ) {
         context.agroSessionDataStore.edit { prefs ->
-            if (!theme.isNullOrBlank()) prefs[Keys.THEME_MODE] = ThemeMode.fromWire(theme).wire
+            if (!theme.isNullOrBlank()) {
+                val parsed = ThemeMode.fromWire(theme)
+                if (prefs[Keys.THEME_MODE] == null || parsed != ThemeMode.SYSTEM) {
+                    prefs[Keys.THEME_MODE] = parsed.wire
+                }
+            }
             if (!language.isNullOrBlank()) prefs[Keys.PREFERRED_LANGUAGE] = AppLanguage.fromCode(language).code
             if (!layout.isNullOrBlank()) prefs[Keys.LAYOUT_DENSITY] = LayoutDensity.fromWire(layout).wire
             if (tutorialCompleted != null) prefs[Keys.TUTORIAL_COMPLETED] = tutorialCompleted
@@ -249,7 +254,7 @@ class SessionManager(private val context: Context) {
         state = this[Keys.STATE],
         district = this[Keys.DISTRICT],
         role = this[Keys.ROLE] ?: "farmer",
-        themeMode = ThemeMode.fromWire(this[Keys.THEME_MODE]),
+        themeMode = ThemeMode.fromWire(this[Keys.THEME_MODE] ?: ThemeMode.LIGHT.wire),
         layoutDensity = LayoutDensity.fromWire(this[Keys.LAYOUT_DENSITY]),
         tutorialCompleted = this[Keys.TUTORIAL_COMPLETED] ?: false,
         preferencesVersion = this[Keys.PREFERENCES_VERSION] ?: 1,

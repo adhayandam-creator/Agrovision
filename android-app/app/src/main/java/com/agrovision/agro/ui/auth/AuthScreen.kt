@@ -83,6 +83,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.agrovision.agro.R
 import com.agrovision.agro.core.i18n.AppLanguage
+import com.agrovision.agro.core.i18n.LocalAppLanguage
 import com.agrovision.agro.core.theme.AgroMonoMetricStyle
 import com.agrovision.agro.core.theme.AgroSage
 import com.agrovision.agro.core.theme.AgroTheme
@@ -95,6 +96,7 @@ import com.agrovision.agro.ui.components.AgroReveal
 import com.agrovision.agro.ui.components.AgroShinyText
 import com.agrovision.agro.ui.components.AgroSplitWordText
 import com.agrovision.agro.ui.components.LanguageSwitcherChips
+import com.agrovision.agro.ui.components.agroTr
 
 @Composable
 fun AuthScreen(
@@ -303,6 +305,7 @@ fun AuthScreenContent(
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
+                        val lang = LocalAppLanguage.current.code
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                             SegmentedButton(
                                 selected = state.loginMethod == PhoneLoginMethod.PIN,
@@ -310,7 +313,7 @@ fun AuthScreenContent(
                                 shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                             ) {
                                 Text(
-                                    text = "Security PIN",
+                                    text = agroTr(lang, "Security PIN", "सुरक्षा पिन", "ਸੁਰੱਖਿਆ ਪਿੰਨ"),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -321,7 +324,7 @@ fun AuthScreenContent(
                                 shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                             ) {
                                 Text(
-                                    text = "WhatsApp OTP",
+                                    text = agroTr(lang, "WhatsApp OTP", "WhatsApp OTP", "WhatsApp OTP"),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -336,12 +339,12 @@ fun AuthScreenContent(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "Security PIN / Password",
+                                    text = agroTr(lang, "Security PIN / Password", "सुरक्षा पिन / पासवर्ड", "ਸੁਰੱਖਿਆ ਪਿੰਨ / ਪਾਸਵਰਡ"),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = colors.textSecondary,
                                 )
                                 Text(
-                                    text = "Forgot PIN? Use OTP",
+                                    text = agroTr(lang, "Forgot PIN? Use OTP", "पिन भूल गए? OTP चुनें", "ਪਿੰਨ ਭੁੱਲ ਗਏ? OTP ਵਰਤੋ"),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.clickable { onSelectLoginMethod(PhoneLoginMethod.OTP) },
@@ -351,8 +354,8 @@ fun AuthScreenContent(
                             AgroPasswordField(
                                 value = state.pin,
                                 onValueChange = onPinChange,
-                                label = "Security PIN / Password",
-                                placeholder = "Enter your 4+ char Security PIN",
+                                label = agroTr(lang, "Security PIN / Password", "सुरक्षा पिन / पासवर्ड", "ਸੁਰੱਖਿਆ ਪਿੰਨ / ਪਾਸਵਰਡ"),
+                                placeholder = agroTr(lang, "Enter your 4+ char Security PIN", "4+ अक्षर का सुरक्षा पिन दर्ज करें", "4+ ਅੱਖਰਾਂ ਦਾ ਪਿੰਨ ਦਰਜ ਕਰੋ"),
                                 enabled = !state.isLoading,
                             )
                         } else {
@@ -372,7 +375,7 @@ fun AuthScreenContent(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text(
-                                            text = "WhatsApp Verification Code",
+                                            text = agroTr(lang, "WhatsApp Verification Code", "WhatsApp सत्यापन कोड", "WhatsApp ਤਸਦੀਕ ਕੋਡ"),
                                             style = MaterialTheme.typography.labelLarge,
                                             color = colors.textSecondary,
                                         )
@@ -484,10 +487,11 @@ fun AuthScreenContent(
                                             color = colors.statusGoodText,
                                         )
                                     }
+                                    val lang = LocalAppLanguage.current.code
                                     OutlinedTextField(
                                         value = state.otp,
                                         onValueChange = onOtpChange,
-                                        label = { Text("WhatsApp Verification OTP (6 digits)") },
+                                        label = { Text(agroTr(lang, "WhatsApp Verification OTP (6 digits)", "WhatsApp सत्यापन OTP (6 अंक)", "WhatsApp ਤਸਦੀਕ OTP (6 ਅੰਕ)")) },
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         textStyle = AgroMonoMetricStyle,
                                         singleLine = true,
@@ -498,10 +502,11 @@ fun AuthScreenContent(
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
+                        val langPin = LocalAppLanguage.current.code
                         AgroPasswordField(
                             value = state.signupPin,
                             onValueChange = onSignupPinChange,
-                            label = "Create Security PIN (4+ chars)",
+                            label = agroTr(langPin, "Create Security PIN (4+ chars)", "सुरक्षा पिन बनाएं (4+ अक्षर)", "ਸੁਰੱਖਿਆ ਪਿੰਨ ਬਣਾਓ (4+ ਅੱਖਰ)"),
                             isNewPassword = true,
                             enabled = !state.isLoading,
                         )
@@ -670,9 +675,10 @@ private fun LockedAccountAppealDialog(
         }
     }
 
+    val lang = LocalAppLanguage.current.code
     AlertDialog(
         onDismissRequest = { if (!isRecording && !state.isSubmittingAppeal) onDismiss() },
-        title = { Text("Account Locked") },
+        title = { Text(agroTr(lang, "Account Locked", "खाता लॉक है", "ਖਾਤਾ ਬੰਦ ਹੈ")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -687,7 +693,7 @@ private fun LockedAccountAppealDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
-                        Text("Reason", style = MaterialTheme.typography.labelSmall, color = colors.statusDangerText)
+                        Text(agroTr(lang, "Reason", "कारण", "ਕਾਰਨ"), style = MaterialTheme.typography.labelSmall, color = colors.statusDangerText)
                         Text(localizedReason, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
                     }
                 }
@@ -729,9 +735,14 @@ private fun LockedAccountAppealDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             when {
-                                isRecording -> "Stop Voice Recording"
-                                state.appealDurationSec != null -> "Voice Note Ready (${state.appealDurationSec}s) · Re-record"
-                                else -> "Record Voice Note Appeal"
+                                isRecording -> agroTr(lang, "Stop Voice Recording", "रिकॉर्डिंग रोकें", "ਰਿਕਾਰਡਿੰਗ ਰੋਕੋ")
+                                state.appealDurationSec != null -> agroTr(
+                                    lang,
+                                    "Voice Note Ready (${state.appealDurationSec}s) · Re-record",
+                                    "वॉयस संदेश तैयार (${state.appealDurationSec}s) · पुनः रिकॉर्ड करें",
+                                    "ਆਵਾਜ਼ ਸੰਦੇਸ਼ ਤਿਆਰ (${state.appealDurationSec}s) · ਦੁਬਾਰਾ ਰਿਕਾਰਡ ਕਰੋ",
+                                )
+                                else -> agroTr(lang, "Record Voice Note Appeal", "अपील के लिए आवाज़ रिकॉर्ड करें", "ਅਪੀਲ ਲਈ ਆਵਾਜ਼ ਰਿਕਾਰਡ ਕਰੋ")
                             }
                         )
                     }
@@ -739,7 +750,7 @@ private fun LockedAccountAppealDialog(
                     OutlinedTextField(
                         value = state.appealNote,
                         onValueChange = onAppealNoteChange,
-                        label = { Text("Optional message to admin") },
+                        label = { Text(agroTr(lang, "Optional message to admin", "एडमिन के लिए संदेश (वैकल्पिक)", "ਐਡਮਿਨ ਲਈ ਸੁਨੇਹਾ (ਵਿਕਲਪਿਕ)")) },
                         maxLines = 3,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -756,11 +767,14 @@ private fun LockedAccountAppealDialog(
                     enabled = !isRecording && !state.isSubmittingAppeal && !state.appealAudioPath.isNullOrBlank(),
                     onClick = onSubmitAppeal,
                 ) {
-                    Text(if (state.isSubmittingAppeal) "Sending..." else "Send Appeal")
+                    Text(
+                        if (state.isSubmittingAppeal) agroTr(lang, "Sending...", "भेजा जा रहा है...", "ਭੇਜਿਆ ਜਾ ਰਿਹਾ ਹੈ...")
+                        else agroTr(lang, "Send Appeal", "अपील भेजें", "ਅਪੀਲ ਭੇਜੋ"),
+                    )
                 }
             } else {
                 Button(onClick = onDismiss) {
-                    Text("Done")
+                    Text(agroTr(lang, "Done", "पूर्ण", "ਮੁਕੰਮਲ"))
                 }
             }
         },
@@ -770,7 +784,7 @@ private fun LockedAccountAppealDialog(
                     enabled = !isRecording && !state.isSubmittingAppeal,
                     onClick = onDismiss,
                 ) {
-                    Text("Back to Login")
+                    Text(agroTr(lang, "Back to Login", "लॉगिन पर वापस", "ਲਾਗਿਨ 'ਤੇ ਵਾਪਸ"))
                 }
             }
         },

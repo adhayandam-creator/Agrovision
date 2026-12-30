@@ -76,6 +76,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.agrovision.agro.R
 import com.agrovision.agro.core.i18n.AppLanguage
+import com.agrovision.agro.core.i18n.LocalAppLanguage
 import com.agrovision.agro.core.theme.AgroMonoMetricStyle
 import com.agrovision.agro.core.theme.AgroSage
 import com.agrovision.agro.core.theme.AgroTheme
@@ -89,6 +90,7 @@ import com.agrovision.agro.ui.components.AgroHeroCard
 import com.agrovision.agro.ui.components.AgroReveal
 import com.agrovision.agro.ui.components.AgroSplitWordText
 import com.agrovision.agro.ui.components.LanguageSwitcherChips
+import com.agrovision.agro.ui.components.agroTr
 import com.agrovision.agro.ui.components.rememberGpsFetcher
 import java.time.Instant
 import java.time.ZoneOffset
@@ -163,6 +165,7 @@ fun OnboardingScreenContent(
     var cropMenuExpanded by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showLeaveWarning by remember { mutableStateOf(false) }
+    val lang = LocalAppLanguage.current.code
 
     BackHandler(enabled = !state.completed && !state.isLoading) {
         if (state.currentStep > 1) onPreviousStep() else showLeaveWarning = true
@@ -171,10 +174,10 @@ fun OnboardingScreenContent(
     if (showLeaveWarning) {
         AlertDialog(
             onDismissRequest = { showLeaveWarning = false },
-            title = { Text("Unsaved Onboarding Draft") },
-            text = { Text("Your farm setup draft is saved locally. Stay to finish tailoring AGROVISION?") },
+            title = { Text(agroTr(lang, "Unsaved Onboarding Draft", "अधूरा फ़ार्म सेटअप ड्राफ़्ट", "ਅਧੂਰਾ ਫਾਰਮ ਸੈੱਟਅੱਪ ਡਰਾਫਟ")) },
+            text = { Text(agroTr(lang, "Your farm setup draft is saved locally. Stay to finish tailoring AGROVISION?", "आपका फ़ार्म सेटअप ड्राफ़्ट सहेजा गया है। क्या आप इसे पूरा करना चाहेंगे?", "ਤੁਹਾਡਾ ਫਾਰਮ ਸੈੱਟਅੱਪ ਡਰਾਫਟ ਸੁਰੱਖਿਅਤ ਹੈ। ਕੀ ਤੁਸੀਂ ਇਸ ਨੂੰ ਪੂਰਾ ਕਰਨਾ ਚਾਹੋਗੇ?")) },
             confirmButton = {
-                Button(onClick = { showLeaveWarning = false }) { Text("Continue Setup") }
+                Button(onClick = { showLeaveWarning = false }) { Text(agroTr(lang, "Continue Setup", "सेटअप जारी रखें", "ਸੈੱਟਅੱਪ ਜਾਰੀ ਰੱਖੋ")) }
             },
         )
     }
@@ -210,7 +213,7 @@ fun OnboardingScreenContent(
                         )
                         Column {
                             Text(
-                                text = "Step ${state.currentStep} of 3 • $stepTitle",
+                                text = "${agroTr(lang, "Step", "चरण", "ਕਦਮ")} ${state.currentStep} ${agroTr(lang, "of", "का", "ਵਿੱਚੋਂ")} 3 • $stepTitle",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = AgroSage,
                             )
@@ -315,7 +318,7 @@ fun OnboardingScreenContent(
                             OutlinedTextField(
                                 value = state.geocodeQuery,
                                 onValueChange = onGeocodeQueryChange,
-                                label = { Text("Search Village / District") },
+                                label = { Text(agroTr(lang, "Search Village / District", "गाँव / ज़िला खोजें", "ਪਿੰਡ / ਜ਼ਿਲ੍ਹਾ ਖੋਜੋ")) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                             )

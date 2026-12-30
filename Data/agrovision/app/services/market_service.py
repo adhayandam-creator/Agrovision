@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 import os
@@ -52,7 +53,8 @@ class RealTimeMarketService:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._cache: Optional[Dict[str, Any]] = None
+        self._refreshing = False
+        self._cache: Optional[Dict[str, Any]] = self._load_snapshot()
         self._cache_ts: float = 0.0
 
     def _load_msp_csv(self) -> List[Dict[str, Any]]:
@@ -126,23 +128,36 @@ class RealTimeMarketService:
                 pass
         return None
 
-    def get_live_market_prices(
-        self,
-        limit: int = 12,
-        active_crop: Optional[str] = None,
-        force: bool = False,
-    ) -> Dict[str, Any]:
+    def _refresh_now(self) -> Optional[Dict[str, Any]]:
         now_ts = datetime.now(timezone.utc).timestamp()
-        with self._lock:
-            cached = self._cache
-            cache_age = now_ts - self._cache_ts
-
-        if not force and cached and cache_age < 45.0:
-            return self._slice_response(cached, limit=limit, active_crop=active_crop)
-
         msp_rows = self._load_msp_csv()
-        tgk = self._fetch_tgk_mandi()
-        fx_inr = self._fetch_usd_inr() or tgk.get("usd_inr") or 92.4
+
+        # Fetch all 7 external market & FX endpoints concurrently (~1-2s instead of ~7s+)
+        tgk: Dict[str, Any] = {}
+        fx_inr: Optional[float] = None
+        yahoo_deltas: Dict[str, Dict[str, Any]] = {}
+        symbols = ("ZW=F", "ZC=F", "ZS=F", "CT=F", "ZR=F")
+        with ThreadPoolExecutor(max_workers=7) as pool:
+            f_tgk = pool.submit(self._fetch_tgk_mandi)
+            f_fx = pool.submit(self._fetch_usd_inr)
+            f_y = {sym: pool.submit(self._fetch_yahoo_pct, sym) for sym in symbols}
+            try:
+                tgk = f_tgk.result(timeout=5.0) or {}
+            except Exception:
+                tgk = {}
+            try:
+                fx_inr = f_fx.result(timeout=4.0)
+            except Exception:
+                fx_inr = None
+            for sym, fut in f_y.items():
+                try:
+                    info = fut.result(timeout=4.0)
+                    if info:
+                        yahoo_deltas[sym] = info
+                except Exception:
+                    pass
+
+        fx_inr = fx_inr or tgk.get("usd_inr") or 92.4
 
         # Index TGK Agro modal items by lowercase name
         tgk_map: Dict[str, Dict[str, Any]] = {}
@@ -150,13 +165,6 @@ class RealTimeMarketService:
             nm = str(item.get("name", "")).strip()
             if nm:
                 tgk_map[nm.lower()] = item
-
-        # Pull live commodity futures movements for key crops not directly listed in TGK Agro
-        yahoo_deltas: Dict[str, Dict[str, Any]] = {}
-        for sym in ("ZW=F", "ZC=F", "ZS=F", "CT=F", "ZR=F"):
-            info = self._fetch_yahoo_pct(sym)
-            if info:
-                yahoo_deltas[sym] = info
 
         now_iso = datetime.now(timezone.utc).isoformat()
         live_items: List[Dict[str, Any]] = []
@@ -236,11 +244,48 @@ class RealTimeMarketService:
                 self._cache = payload
                 self._cache_ts = now_ts
             self._save_snapshot(payload)
-        else:
-            snap = self._load_snapshot()
-            if snap:
-                payload = snap
+            return payload
+        return self._load_snapshot()
 
+    def _trigger_background_refresh(self) -> None:
+        with self._lock:
+            if self._refreshing:
+                return
+            self._refreshing = True
+
+        def _worker():
+            try:
+                self._refresh_now()
+            finally:
+                with self._lock:
+                    self._refreshing = False
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def get_live_market_prices(
+        self,
+        limit: int = 12,
+        active_crop: Optional[str] = None,
+        force: bool = False,
+    ) -> Dict[str, Any]:
+        now_ts = datetime.now(timezone.utc).timestamp()
+        with self._lock:
+            cached = self._cache
+            cache_age = now_ts - self._cache_ts
+
+        # Fast-path: return cached / persisted snapshot immediately; refresh in background if >= 180s old
+        if not force and cached and cached.get("items"):
+            if cache_age >= 180.0:
+                self._trigger_background_refresh()
+            return self._slice_response(cached, limit=limit, active_crop=active_crop)
+
+        payload = self._refresh_now() or cached or {
+            "source": "Mandi Baseline Cache",
+            "live": False,
+            "usd_inr": 92.4,
+            "last_updated_iso": datetime.now(timezone.utc).isoformat(),
+            "items": [],
+        }
         return self._slice_response(payload, limit=limit, active_crop=active_crop)
 
     def _slice_response(

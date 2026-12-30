@@ -52,6 +52,7 @@ import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.agrovision.agro.R
+import com.agrovision.agro.core.i18n.LocalAppLanguage
 import com.agrovision.agro.core.notifications.HourlyFarmAlertWorker
 import com.agrovision.agro.core.theme.AgroOlive
 import com.agrovision.agro.core.theme.AgroThemeTokens
@@ -62,6 +63,7 @@ import com.agrovision.agro.ui.components.AgroLoadingState
 import com.agrovision.agro.ui.components.AgroProvenanceTag
 import com.agrovision.agro.ui.components.AgroStatusBadge
 import com.agrovision.agro.ui.components.PulseDot
+import com.agrovision.agro.ui.components.agroTr
 import kotlinx.serialization.json.jsonPrimitive
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -76,6 +78,7 @@ fun NotificationBellBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     val colors = AgroThemeTokens.colors
+    val lang = LocalAppLanguage.current.code
 
     var hasPostNotifPermission by remember {
         mutableStateOf(
@@ -152,7 +155,7 @@ fun NotificationBellBottomSheet(
                         Button(onClick = { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
                             Icon(Icons.Outlined.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Allow")
+                            Text(agroTr(lang, "Allow", "अनुमति दें", "ਮਨਜ਼ੂਰੀ ਦਿਓ"))
                         }
                     }
                 }
@@ -166,12 +169,12 @@ fun NotificationBellBottomSheet(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Hourly Auto-Alerts • Active",
+                            text = agroTr(lang, "Hourly Auto-Alerts • Active", "प्रति घंटा ऑटो-अलर्ट • सक्रिय", "ਹਰ ਘੰਟੇ ਆਟੋ-ਅਲਰਟ • ਚਾਲੂ"),
                             style = MaterialTheme.typography.titleSmall,
                             color = colors.textPrimary,
                         )
                         Text(
-                            text = "Sends live weather, SGI & spray updates every hour.",
+                            text = agroTr(lang, "Sends live weather, SGI & spray updates every hour.", "हर घंटे लाइव मौसम, SGI और छिड़काव अपडेट भेजता है।", "ਹਰ ਘੰਟੇ ਲਾਈਵ ਮੌਸਮ, SGI ਅਤੇ ਸਪਰੇਅ ਅੱਪਡੇਟ ਭੇਜਦਾ ਹੈ।"),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary,
                         )
@@ -179,7 +182,7 @@ fun NotificationBellBottomSheet(
                     OutlinedButton(
                         onClick = { HourlyFarmAlertWorker.sendNow(context) },
                     ) {
-                        Text("Send Now")
+                        Text(agroTr(lang, "Send Now", "अभी भेजें", "ਹੁਣੇ ਭੇਜੋ"))
                     }
                 }
             }
@@ -188,7 +191,7 @@ fun NotificationBellBottomSheet(
                 OutlinedTextField(
                     value = state.testPhoneInput,
                     onValueChange = viewModel::onTestPhoneChange,
-                    label = { Text("WhatsApp Recipient") },
+                    label = { Text(agroTr(lang, "WhatsApp Recipient", "WhatsApp प्राप्तकर्ता", "WhatsApp ਪ੍ਰਾਪਤਕਰਤਾ")) },
                     placeholder = { Text("9382657200") },
                     prefix = { Text("+91 ") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -199,8 +202,8 @@ fun NotificationBellBottomSheet(
                 OutlinedTextField(
                     value = state.customMessageInput,
                     onValueChange = viewModel::onCustomMessageChange,
-                    label = { Text("Alert Message (optional)") },
-                    placeholder = { Text("Leave blank for live parcel spray alert") },
+                    label = { Text(agroTr(lang, "Alert Message (optional)", "अलर्ट संदेश (वैकल्पिक)", "ਅਲਰਟ ਸੁਨੇਹਾ (ਵਿਕਲਪਿਕ)")) },
+                    placeholder = { Text(agroTr(lang, "Leave blank for live parcel spray alert", "लाइव छिड़काव अलर्ट के लिए खाली छोड़ें", "ਲਾਈਵ ਸਪਰੇਅ ਅਲਰਟ ਲਈ ਖਾਲੀ ਛੱਡੋ")) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -216,7 +219,7 @@ fun NotificationBellBottomSheet(
                     ) {
                         Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Send Alert")
+                        Text(agroTr(lang, "Send Alert", "अलर्ट भेजें", "ਅਲਰਟ ਭੇਜੋ"))
                     }
                     OutlinedButton(
                         onClick = {
@@ -297,7 +300,7 @@ fun NotificationBellBottomSheet(
                                         }
                                     },
                                 ) {
-                                    Text("Open wa.me", color = WhatsAppGreen)
+                                    Text(agroTr(lang, "Open wa.me", "WhatsApp खोलें", "WhatsApp ਖੋਲ੍ਹੋ"), color = WhatsAppGreen)
                                 }
                             }
                         }

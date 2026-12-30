@@ -47,6 +47,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.agrovision.agro.core.i18n.LocalAppLanguage
+import com.agrovision.agro.ui.components.agroTr
 import java.io.File
 
 @Composable
@@ -61,6 +63,7 @@ fun CameraXCaptureDialog(
     var torchEnabled by remember { mutableStateOf(false) }
     var isCapturing by remember { mutableStateOf(false) }
     var cameraRef by remember { mutableStateOf<Camera?>(null) }
+    val lang = LocalAppLanguage.current.code
 
     val imageCapture = remember {
         ImageCapture.Builder()
@@ -139,7 +142,7 @@ fun CameraXCaptureDialog(
                     shape = CircleShape,
                 ) {
                     Text(
-                        text = "Center crop leaf in frame",
+                        text = agroTr(lang, "Center crop leaf in frame", "पत्ती को फ़्रेम के बीच रखें", "ਪੱਤੇ ਨੂੰ ਫ੍ਰੇਮ ਦੇ ਵਿਚਕਾਰ ਰੱਖੋ"),
                         style = MaterialTheme.typography.labelMedium,
                         color = Color.White,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),

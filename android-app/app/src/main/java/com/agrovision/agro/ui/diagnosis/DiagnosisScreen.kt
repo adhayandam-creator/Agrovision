@@ -70,11 +70,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.agrovision.agro.R
+import com.agrovision.agro.core.i18n.LocalAppLanguage
 import com.agrovision.agro.core.theme.AgroMonoMetricStyle
 import com.agrovision.agro.core.theme.AgroThemeTokens
 import com.agrovision.agro.ui.components.AgroCard
 import com.agrovision.agro.ui.components.AgroErrorBanner
 import com.agrovision.agro.ui.components.SectionHeader
+import com.agrovision.agro.ui.components.agroTr
 import com.agrovision.agro.ui.components.rememberGpsFetcher
 import com.agrovision.agro.ui.components.rememberVoiceInputLauncher
 
@@ -87,6 +89,7 @@ fun DiagnosisScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val colors = AgroThemeTokens.colors
+    val lang = LocalAppLanguage.current.code
 
     var showCameraXDialog by remember { mutableStateOf(false) }
     var showSoilProbe by remember { mutableStateOf(false) }
@@ -377,7 +380,7 @@ fun DiagnosisScreen(
                             OutlinedTextField(
                                 value = state.soilN,
                                 onValueChange = viewModel::updateSoilN,
-                                label = { Text("N (kg/ha)") },
+                                label = { Text("N (${agroTr(lang, "kg/ha", "किग्रा/हे.", "ਕਿਲੋ/ਹੈਕ.")})") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
@@ -385,7 +388,7 @@ fun DiagnosisScreen(
                             OutlinedTextField(
                                 value = state.soilP,
                                 onValueChange = viewModel::updateSoilP,
-                                label = { Text("P (kg/ha)") },
+                                label = { Text("P (${agroTr(lang, "kg/ha", "किग्रा/हे.", "ਕਿਲੋ/ਹੈਕ.")})") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
@@ -393,7 +396,7 @@ fun DiagnosisScreen(
                             OutlinedTextField(
                                 value = state.soilK,
                                 onValueChange = viewModel::updateSoilK,
-                                label = { Text("K (kg/ha)") },
+                                label = { Text("K (${agroTr(lang, "kg/ha", "किग्रा/हे.", "ਕਿਲੋ/ਹੈਕ.")})") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
@@ -403,7 +406,7 @@ fun DiagnosisScreen(
                             OutlinedTextField(
                                 value = state.soilPh,
                                 onValueChange = viewModel::updateSoilPh,
-                                label = { Text("Soil pH") },
+                                label = { Text(agroTr(lang, "Soil pH", "मिट्टी pH", "ਮਿੱਟੀ pH")) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
@@ -411,7 +414,7 @@ fun DiagnosisScreen(
                             OutlinedTextField(
                                 value = state.soilMoisture,
                                 onValueChange = viewModel::updateSoilMoisture,
-                                label = { Text("Moisture %") },
+                                label = { Text(agroTr(lang, "Moisture %", "नमी %", "ਨਮੀ %")) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),

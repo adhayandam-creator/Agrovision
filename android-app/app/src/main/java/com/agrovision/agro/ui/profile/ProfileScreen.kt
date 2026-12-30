@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.agrovision.agro.R
+import com.agrovision.agro.core.i18n.LocalAppLanguage
 import com.agrovision.agro.core.theme.AgroThemeTokens
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material3.FilterChip
@@ -92,6 +93,7 @@ fun ProfileScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val colors = AgroThemeTokens.colors
+    val lang = LocalAppLanguage.current.code
 
     var showAddFarmDialog by remember { mutableStateOf(false) }
     var editingFarm by remember { mutableStateOf<FarmOut?>(null) }
@@ -139,7 +141,7 @@ fun ProfileScreen(
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Active Parcel: ${state.session.farmName ?: "None"}",
+                    text = "${agroTr(lang, "Active Parcel", "सक्रिय खेत", "ਸਰਗਰਮ ਖੇਤ")}: ${state.session.farmName ?: agroTr(lang, "None", "कोई नहीं", "ਕੋਈ ਨਹੀਂ")}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
                 )
@@ -328,7 +330,16 @@ fun ProfileScreen(
         AlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = false },
             title = { Text(stringResource(R.string.profile_delete_account)) },
-            text = { Text("This permanently removes your profile, farm parcels, scan reports, Firebase login, and SMS/WhatsApp logs.") },
+            text = {
+                Text(
+                    agroTr(
+                        lang,
+                        "This permanently removes your profile, farm parcels, scan reports, Firebase login, and SMS/WhatsApp logs.",
+                        "यह आपकी प्रोफ़ाइल, सभी खेत, जांच रिपोर्ट, लॉगिन और SMS/WhatsApp रिकॉर्ड स्थायी रूप से हटा देगा।",
+                        "ਇਹ ਤੁਹਾਡੀ ਪ੍ਰੋਫਾਈਲ, ਖੇਤ, ਜਾਂਚ ਰਿਪੋਰਟਾਂ, ਲੌਗਇਨ ਅਤੇ SMS/WhatsApp ਲੌਗ ਪੱਕੇ ਤੌਰ 'ਤੇ ਮਿਟਾ ਦੇਵੇਗਾ।",
+                    )
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {
@@ -382,6 +393,7 @@ private fun NetflixParcelSwitcherCard(
     onAddFarm: () -> Unit,
 ) {
     val colors = AgroThemeTokens.colors
+    val lang = LocalAppLanguage.current.code
     val tileGradients = remember {
         listOf(
             Color(0xFF5E7F47) to Color(0xFF3E5830),
@@ -399,16 +411,16 @@ private fun NetflixParcelSwitcherCard(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = "My Registered Farm Parcels (${farms.size})",
+                text = "${agroTr(lang, "My Registered Farm Parcels", "मेरे पंजीकृत खेत", "ਮੇਰੇ ਦਰਜ ਕੀਤੇ ਖੇਤ")} (${farms.size})",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                 color = colors.textPrimary,
                 textAlign = TextAlign.Center,
             )
             Text(
                 text = if (manageMode) {
-                    "Tap a parcel tile to edit details or tap × to remove."
+                    agroTr(lang, "Tap a parcel tile to edit details or tap × to remove.", "विवरण बदलने के लिए खेत टाइल टैप करें या हटाने के लिए × दबाएं।", "ਵੇਰਵੇ ਬਦਲਣ ਲਈ ਟਾਈਲ 'ਤੇ ਟੈਪ ਕਰੋ ਜਾਂ ਹਟਾਉਣ ਲਈ × ਦਬਾਓ।")
                 } else {
-                    "Choose which farm parcel to monitor across your dashboard."
+                    agroTr(lang, "Choose which farm parcel to monitor across your dashboard.", "डैशबोर्ड पर देखने के लिए अपना सक्रिय खेत चुनें।", "ਡੈਸ਼ਬੋਰਡ 'ਤੇ ਵੇਖਣ ਲਈ ਆਪਣਾ ਸਰਗਰਮ ਖੇਤ ਚੁਣੋ।")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textMuted,
@@ -527,7 +539,7 @@ private fun NetflixParcelSwitcherCard(
                                         .offset(x = 6.dp, y = (-6).dp),
                                 ) {
                                     Text(
-                                        text = "ACTIVE",
+                                        text = agroTr(lang, "ACTIVE", "सक्रिय", "ਸਰਗਰਮ"),
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                                         color = Color(0xFFEBF2E4),
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -622,11 +634,11 @@ private fun NetflixParcelSwitcherCard(
 
             if (manageMode) {
                 Button(onClick = onToggleManage) {
-                    Text("DONE MANAGING")
+                    Text(agroTr(lang, "DONE MANAGING", "प्रबंधन पूर्ण", "ਪ੍ਰਬੰਧਨ ਮੁਕੰਮਲ"))
                 }
             } else {
                 OutlinedButton(onClick = onToggleManage) {
-                    Text("MANAGE PARCELS")
+                    Text(agroTr(lang, "MANAGE PARCELS", "खेत प्रबंधित करें", "ਖੇਤਾਂ ਦਾ ਪ੍ਰਬੰਧਨ"))
                 }
             }
         }
@@ -641,6 +653,7 @@ private fun ParcelEditorDialog(
     onConfirm: (String, String, String, String, String, Double, Double?, Double?) -> Unit,
 ) {
     val isEdit = initialFarm != null
+    val lang = LocalAppLanguage.current.code
     var name by remember(initialFarm?.id) { mutableStateOf(initialFarm?.farmName ?: "") }
     var crop by remember(initialFarm?.id) { mutableStateOf(initialFarm?.currentCrop ?: "Wheat") }
     var stage by remember(initialFarm?.id) { mutableStateOf(initialFarm?.cropStage ?: "Vegetative") }
@@ -666,7 +679,7 @@ private fun ParcelEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isEdit) "Edit Farm Parcel" else stringResource(R.string.profile_add_farm)) },
+        title = { Text(if (isEdit) agroTr(lang, "Edit Farm Parcel", "खेत संपादित करें", "ਖੇਤ ਸੋਧੋ") else stringResource(R.string.profile_add_farm)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -674,18 +687,18 @@ private fun ParcelEditorDialog(
                     onValueChange = { name = it; nameError = null },
                     isError = nameError != null,
                     supportingText = nameError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
-                    label = { Text("Farm Name") },
+                    label = { Text(agroTr(lang, "Farm Name", "खेत का नाम", "ਖੇਤ ਦਾ ਨਾਮ")) },
                     modifier = Modifier.fillMaxWidth().focusRequester(nameFocus),
                 )
-                OutlinedTextField(value = crop, onValueChange = { crop = it }, label = { Text("Crop") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = stage, onValueChange = { stage = it }, label = { Text("Stage") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = stateName, onValueChange = { stateName = it }, label = { Text("State") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = crop, onValueChange = { crop = it }, label = { Text(agroTr(lang, "Crop", "फसल", "ਫ਼ਸਲ")) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = stage, onValueChange = { stage = it }, label = { Text(agroTr(lang, "Stage", "अवस्था", "ਅਵਸਥਾ")) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = stateName, onValueChange = { stateName = it }, label = { Text(agroTr(lang, "State", "राज्य", "ਰਾਜ")) }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     value = district,
                     onValueChange = { district = it; districtError = null },
                     isError = districtError != null,
                     supportingText = districtError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
-                    label = { Text("District") },
+                    label = { Text(agroTr(lang, "District", "ज़िला", "ਜ਼ਿਲ੍ਹਾ")) },
                     modifier = Modifier.fillMaxWidth().focusRequester(districtFocus),
                 )
                 OutlinedTextField(
@@ -693,13 +706,13 @@ private fun ParcelEditorDialog(
                     onValueChange = { acreage = it; acreageError = null },
                     isError = acreageError != null,
                     supportingText = acreageError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
-                    label = { Text("Acreage") },
+                    label = { Text(agroTr(lang, "Acreage", "क्षेत्रफल (एकड़)", "ਰਕਬਾ (ਏਕੜ)")) },
                     modifier = Modifier.fillMaxWidth().focusRequester(acreageFocus),
                 )
                 OutlinedButton(onClick = fetchGps, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)) {
                     Icon(Icons.Outlined.MyLocation, contentDescription = null)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (lat != null) "${"%.4f".format(lat)}, ${"%.4f".format(lon)}" else "Attach GPS")
+                    Text(if (lat != null) "${"%.4f".format(lat)}, ${"%.4f".format(lon)}" else agroTr(lang, "Attach GPS", "GPS जोड़ें", "GPS ਜੋੜੋ"))
                 }
             }
         },
