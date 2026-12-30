@@ -1,9 +1,12 @@
 package com.agrovision.agro
 
 import android.Manifest
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
@@ -99,14 +102,20 @@ class MainActivity : AppCompatActivity() {
                     LocaleManager.applyLanguage(it)
                 }
             }
-            val baseContext = LocalContext.current
-            val localizedContext = remember(baseContext, activeLang) {
+            val localizedContext = remember(this@MainActivity, activeLang) {
                 val locale = Locale.forLanguageTag(activeLang.bcp47Tag)
-                val cfg = Configuration(baseContext.resources.configuration).apply {
+                val cfg = Configuration(this@MainActivity.resources.configuration).apply {
                     setLocale(locale)
                     setLayoutDirection(locale)
                 }
-                baseContext.createConfigurationContext(cfg)
+                val configResources = this@MainActivity.createConfigurationContext(cfg).resources
+                object : ContextWrapper(this@MainActivity) {
+                    override fun getResources(): Resources = configResources
+
+                    override fun createConfigurationContext(
+                        overrideConfiguration: Configuration,
+                    ): Context = this@MainActivity.createConfigurationContext(overrideConfiguration)
+                }
             }
             val darkTheme = when (sessionState.themeMode) {
                 ThemeMode.DARK -> true
