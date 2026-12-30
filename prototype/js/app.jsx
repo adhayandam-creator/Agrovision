@@ -3102,7 +3102,8 @@ function AnimatedNavTabs({ items, activeId, onSelect }) {
             <svg className="w-3.5 h-3.5 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d={item.icon} />
             </svg>
-            <span>{item.label}</span>
+            <span className="xl:inline 2xl:hidden">{item.shortLabel || item.label}</span>
+            <span className="hidden 2xl:inline">{item.label}</span>
           </button>
         );
       })}
@@ -3242,9 +3243,65 @@ function PasswordField({
   );
 }
 
-function AgroTooltip({ term, description }) {
+function AgroTooltip({ term, description, tourId = null }) {
   const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState(null);
+  const btnRef = useRef(null);
   const tipId = useMemo(() => `tip-${Math.random().toString(36).slice(2, 8)}`, []);
+
+  const updatePos = useCallback(() => {
+    if (!btnRef.current) return;
+    const r = btnRef.current.getBoundingClientRect();
+    const width = Math.min(260, window.innerWidth - 24);
+    const left = Math.max(12, Math.min(window.innerWidth - width - 12, r.left + r.width / 2 - width / 2));
+    const placeBelow = r.top < 140;
+    const top = placeBelow ? r.bottom + 8 : Math.max(12, r.top - 8);
+    setCoords({ left, top, width, placeBelow });
+  }, []);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    updatePos();
+    const onScrollOrResize = () => updatePos();
+    const onDocDown = (e) => {
+      if (btnRef.current && !btnRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("resize", onScrollOrResize);
+    window.addEventListener("scroll", onScrollOrResize, true);
+    document.addEventListener("mousedown", onDocDown);
+    document.addEventListener("touchstart", onDocDown, { passive: true });
+    return () => {
+      window.removeEventListener("resize", onScrollOrResize);
+      window.removeEventListener("scroll", onScrollOrResize, true);
+      document.removeEventListener("mousedown", onDocDown);
+      document.removeEventListener("touchstart", onDocDown);
+    };
+  }, [open, updatePos]);
+
+  const tipNode = (open && coords && typeof document !== "undefined" && typeof ReactDOM !== "undefined" && ReactDOM.createPortal)
+    ? ReactDOM.createPortal(
+        <span
+          id={tipId}
+          role="tooltip"
+          style={{
+            position: "fixed",
+            left: `${coords.left}px`,
+            top: `${coords.top}px`,
+            width: `${coords.width}px`,
+            transform: coords.placeBelow ? "none" : "translateY(-100%)",
+            zIndex: 90,
+          }}
+          className="p-3 rounded-xl bg-[#14281F] text-[#EDF2E8] text-[11px] leading-relaxed font-medium shadow-2xl border border-[#88A76E]/55 text-left pointer-events-none"
+        >
+          <strong className="block font-extrabold text-[#B8CFA6] mb-0.5">{term}</strong>
+          {description}
+        </span>,
+        document.body
+      )
+    : null;
+
   return (
     <span
       className="relative inline-flex items-center align-middle ml-1"
@@ -3252,27 +3309,24 @@ function AgroTooltip({ term, description }) {
       onMouseLeave={() => setOpen(false)}
     >
       <button
+        ref={btnRef}
         type="button"
-        onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
+        data-tour={tourId || undefined}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
         aria-label={`Explain ${term}`}
+        aria-expanded={open}
         aria-describedby={open ? tipId : undefined}
         className="agro-inline-micro inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#EFF1DC] border border-[#C6CEBA] text-[10px] font-black text-[#3E4F47] hover:bg-[#5E7F47] hover:text-white transition"
       >
         ?
       </button>
-      {open && (
-        <span
-          id={tipId}
-          role="tooltip"
-          className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-60 p-2.5 rounded-xl bg-[#14281F] text-[#EDF2E8] text-[11px] leading-relaxed font-medium shadow-xl border border-[#334337] z-50 text-left pointer-events-none"
-        >
-          <strong className="block font-extrabold text-[#B8CFA6] mb-0.5">{term}</strong>
-          {description}
-        </span>
-      )}
+      {tipNode}
     </span>
   );
 }
@@ -3378,7 +3432,7 @@ function DraftStatusBadge({ status, onRetry }) {
   );
 }
 
-function GlobalSearchModal({ open, lang = "en", onClose, onNavigate, onSelectParcel, onToast }) {
+function GlobalSearchModal({ open, lang = "en", plantedCrops = [], onClose, onNavigate, onSelectParcel, onToast }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -3427,11 +3481,17 @@ function GlobalSearchModal({ open, lang = "en", onClose, onNavigate, onSelectPar
   const groups = results?.groups || {};
   const parcels = groups.parcels || [];
   const reports = groups.reports || [];
-  const crops = groups.crops || [];
+  const plantedSet = new Set((plantedCrops || []).map((c) => String(c || "").trim().toLowerCase()).filter(Boolean));
+  const crops = (groups.crops || []).filter((c) => {
+    if (plantedSet.size === 0) return false;
+    const label = String(c.title || c.id || "").toLowerCase();
+    return Array.from(plantedSet).some((pc) => label.includes(pc) || pc.includes(label));
+  });
+  const totalHits = parcels.length + reports.length + crops.length;
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-start justify-center p-3 sm:p-6 pt-14 sm:pt-20"
+      className="fixed inset-0 z-[62] bg-black/55 backdrop-blur-xs flex items-start justify-center p-3 sm:p-6 pt-14 sm:pt-20"
       role="dialog"
       aria-modal="true"
       aria-label={agroTr(lang, "Global search", "वैश्विक खोज", "ਗਲੋਬਲ ਖੋਜ")}
@@ -3445,20 +3505,20 @@ function GlobalSearchModal({ open, lang = "en", onClose, onNavigate, onSelectPar
         style={{ borderRadius: "1rem", padding: 0 }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-3 border-b border-[#DCE2D5] flex items-center gap-2">
+        <div data-tour="global-search-input" className="p-3 border-b border-[#DCE2D5] flex items-center gap-2">
           <AgroIcon name="search" className="w-4 h-4 text-[#646E62] shrink-0" />
           <input
             ref={inputRef}
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={agroTr(lang, "Search your parcels, diagnostic scans, or 104 crops…", "अपने खेत, जांच रिपोर्ट या 104 फसलें खोजें…", "ਆਪਣੇ ਖੇਤ, ਜਾਂਚ ਰਿਪੋਰਟਾਂ ਜਾਂ 104 ਫ਼ਸਲਾਂ ਖੋਜੋ…")}
-            aria-label={agroTr(lang, "Search parcels, reports, and crops", "खेत, रिपोर्ट और फसलें खोजें", "ਖੇਤ, ਰਿਪੋਰਟਾਂ ਅਤੇ ਫ਼ਸਲਾਂ ਖੋਜੋ")}
+            placeholder={agroTr(lang, "Search your parcels, diagnostic scans, or planted crop…", "अपने खेत, जांच रिपोर्ट या रोपी गई फसल खोजें…", "ਆਪਣੇ ਖੇਤ, ਜਾਂਚ ਰਿਪੋਰਟਾਂ ਜਾਂ ਬੀਜੀ ਫ਼ਸਲ ਖੋਜੋ…")}
+            aria-label={agroTr(lang, "Search parcels, reports, and planted crop", "खेत, रिपोर्ट और रोपी गई फसल खोजें", "ਖੇਤ, ਰਿਪੋਰਟਾਂ ਅਤੇ ਬੀਜੀ ਫ਼ਸਲ ਖੋਜੋ")}
             className="flex-1 min-h-[44px] px-2 bg-transparent text-sm text-[#252525] focus:outline-none"
           />
-          {results && results.total > 0 && (
+          {results && totalHits > 0 && (
             <span className="px-2 py-0.5 rounded-full bg-[#EBF2E4] border border-[#B8CFA6] text-[10px] font-extrabold text-[#425C31] tabular-nums">
-              <CountUp to={results.total} duration={0.35} trigger="load" /> {agroTr(lang, "hits", "परिणाम", "ਨਤੀਜੇ")}
+              <CountUp to={totalHits} duration={0.35} trigger="load" /> {agroTr(lang, "hits", "परिणाम", "ਨਤੀਜੇ")}
             </span>
           )}
           <button
@@ -3486,9 +3546,9 @@ function GlobalSearchModal({ open, lang = "en", onClose, onNavigate, onSelectPar
               </button>
             </div>
           )}
-          {!loading && !error && results && results.total === 0 && (
+          {!loading && !error && results && totalHits === 0 && (
             <p className="text-center text-[#646E62] py-6">
-              {agroTr(lang, `No matching parcels, scans, or crop protocols found for “${query}”.`, `“${query}” के लिए कोई खेत, रिपोर्ट या फसल नहीं मिली।`, `“${query}” ਲਈ ਕੋਈ ਖੇਤ, ਰਿਪੋਰਟ ਜਾਂ ਫ਼ਸਲ ਨਹੀਂ ਮਿਲੀ।`)}
+              {agroTr(lang, `No matching parcels, scans, or planted crop protocol found for “${query}”.`, `“${query}” के लिए कोई खेत, रिपोर्ट या रोपी गई फसल नहीं मिली।`, `“${query}” ਲਈ ਕੋਈ ਖੇਤ, ਰਿਪੋਰਟ ਜਾਂ ਬੀਜੀ ਫ਼ਸਲ ਨਹੀਂ ਮਿਲੀ।`)}
             </p>
           )}
           {parcels.length > 0 && (
@@ -3548,7 +3608,7 @@ function GlobalSearchModal({ open, lang = "en", onClose, onNavigate, onSelectPar
             <FadeContent yOffset={4} duration={300}>
               <div className="space-y-1.5">
                 <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#646E62]">
-                  {agroTr(lang, "104 Crops Agronomic Guide", "104 फसल कृषि गाइड", "104 ਫ਼ਸਲਾਂ ਖੇਤੀ ਗਾਈਡ")}
+                  {agroTr(lang, "My Planted Crop Protocol", "मेरी रोपी गई फसल प्रोटोकॉल", "ਮੇਰੀ ਬੀਜੀ ਫ਼ਸਲ ਪ੍ਰੋਟੋਕੋਲ")}
                 </div>
                 {crops.map((c) => (
                   <GlareHover key={c.id} block borderRadius="0.75rem" glareColor="#88A76E" glareOpacity={0.14} glareSize={160}>
@@ -3574,13 +3634,14 @@ function GlobalSearchModal({ open, lang = "en", onClose, onNavigate, onSelectPar
   );
 }
 
-function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNavigate, onSetLang, onTriggerTourDemo, onSkip, onComplete }) {
+function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", searchOpen = false, onCloseSearch, onNavigate, onSetLang, onTriggerTourDemo, onSkip, onComplete }) {
   const [idx, setIdx] = useState(0);
   const [voiceOn, setVoiceOn] = useState(true);
   const [autoAdvance, setAutoAdvance] = useState(true);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [rects, setRects] = useState({ spot: null, tap: null });
   const autoTimerRef = useRef(null);
+  const rafMeasureRef = useRef(null);
   const tourLang = ["en", "hi", "pa"].includes(lang) ? lang : "en";
 
   const stopTourSpeech = useCallback(() => {
@@ -3658,7 +3719,7 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
     {
       tab: "dashboard",
       target: "dash-kpis",
-      tapTarget: "dash-sgi-card",
+      tapTarget: "dash-sgi-btn",
       pageLabel: { en: "Dashboard · Metrics", hi: "डैशबोर्ड · संकेतक", pa: "ਡੈਸ਼ਬੋਰਡ · ਸੰਕੇਤ" },
       title: {
         en: "3. Soil Moisture, Canopy Health & SGI Risk",
@@ -3667,25 +3728,25 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
       },
       body: {
         en: "Green badges mean healthy holding; Amber means monitor closely; Red warns high infection risk. SGI (0 to 10) predicts fungal spore growth from temperature, humidity & dew — tap the '?' icon on SGI to learn more.",
-        hi: "हरा रंग सुरक्षित स्थिति, पीला सतर्कता और लाल उच्च फफूंद जोखिम दर्शाता है। SGI (0 से 10) तापमान, नमी और ओस से रोग फैलने का अनुमान बताता है।",
-        pa: "ਹਰਾ ਰੰਗ ਸੁਰੱਖਿਅਤ, ਪੀਲਾ ਧਿਆਨ ਦੇਣ ਯੋਗ ਅਤੇ ਲਾਲ ਵੱਧ ਉੱਲੀ ਜੋਖ਼ਮ ਦਰਸਾਉਂਦਾ ਹੈ। SGI (0 ਤੋਂ 10) ਤਾਪਮਾਨ, ਨਮੀ ਅਤੇ ਤ੍ਰੇਲ ਤੋਂ ਬਿਮਾਰੀ ਫੈਲਣ ਦਾ ਅੰਦਾਜ਼ਾ ਦਿੰਦਾ ਹੈ।",
+        hi: "हरा रंग सुरक्षित स्थिति, पीला सतर्कता और लाल उच्च फफूंद जोखिम दर्शाता है। SGI (0 से 10) तापमान, नमी और ओस से रोग फैलने का अनुमान बताता है — विवरण देखने के लिए '?' आइकन दबाएं।",
+        pa: "ਹਰਾ ਰੰਗ ਸੁਰੱਖਿਅਤ, ਪੀਲਾ ਧਿਆਨ ਦੇਣ ਯੋਗ ਅਤੇ ਲਾਲ ਵੱਧ ਉੱਲੀ ਜੋਖ਼ਮ ਦਰਸਾਉਂਦਾ ਹੈ। SGI (0 ਤੋਂ 10) ਤਾਪਮਾਨ, ਨਮੀ ਅਤੇ ਤ੍ਰੇਲ ਤੋਂ ਬਿਮਾਰੀ ਫੈਲਣ ਦਾ ਅੰਦਾਜ਼ਾ ਦਿੰਦਾ ਹੈ — ਜਾਣਨ ਲਈ '?' ਦਬਾਓ।",
       },
       tapHint: {
-        en: "Tap the '?' beside SGI to view what the score signifies",
-        hi: "SGI स्कोर का अर्थ जानने के लिए '?' आइकन टैप करें",
-        pa: "SGI ਸਕੋਰ ਦਾ ਮਤਲਬ ਜਾਣਨ ਲਈ '?' ਆਈਕਨ ਟੈਪ ਕਰੋ",
+        en: "Tap the '?' icon beside SGI to read what the score signifies",
+        hi: "SGI स्कोर का अर्थ पढ़ने के लिए '?' आइकन पर टैप करें",
+        pa: "SGI ਸਕੋਰ ਦਾ ਮਤਲਬ ਪੜ੍ਹਨ ਲਈ '?' ਆਈਕਨ ਉੱਤੇ ਟੈप ਕਰੋ",
       },
-      demoAction: { id: "focus_sgi", en: "Show SGI Meaning", hi: "SGI विवरण दिखाएं", pa: "SGI ਵੇਰਵਾ ਵਿਖਾਓ" },
+      demoAction: { id: "focus_sgi", en: "Open SGI Info", hi: "SGI विवरण खोलें", pa: "SGI ਵੇਰਵਾ ਖੋਲ੍ਹੋ" },
       voice: {
-        en: "These four live cards track Soil Moisture, Canopy Health out of 100, Sporulation Risk SGI from 0 to 10, and Spray Window status. Green means safe conditions; amber or red signals caution before spraying.",
-        hi: "ये चार कार्ड मिट्टी की नमी, फसल स्वास्थ्य, SGI फफूंद सूचकांक और छिड़काव विंडो दिखाते हैं। हरा रंग सुरक्षित है और पीला या लाल रंग सावधानी बरतने का संकेत देता है।",
-        pa: "ਇਹ ਚਾਰ ਕਾਰਡ ਮਿੱਟੀ ਦੀ ਨਮੀ, ਫ਼ਸਲ ਸਿਹਤ, SGI ਉੱਲੀ ਸੂਚਕ ਅੰਕ ਅਤੇ ਸਪਰੇਅ ਵਿੰਡੋ ਦੱਸਦੇ ਹਨ। ਹਰਾ ਰੰਗ ਸੁਰੱਖਿਅਤ ਹੈ ਅਤੇ ਪੀਲਾ ਜਾਂ ਲਾਲ ਰੰਗ ਸਾਵਧਾਨੀ ਦਾ ਸੰਕੇਤ ਹੈ।",
+        en: "These four live cards track Soil Moisture, Canopy Health out of 100, Sporulation Risk SGI from 0 to 10, and Spray Window status. Tap the question mark icon beside SGI anytime to see how spore risk is scored.",
+        hi: "ये चार कार्ड मिट्टी की नमी, फसल स्वास्थ्य, SGI फफूंद सूचकांक और छिड़काव विंडो दिखाते हैं। SGI के पास दिए प्रश्नचिह्न '?' आइकन पर टैप करके आप स्कोर का पूरा अर्थ देख सकते हैं।",
+        pa: "ਇਹ ਚਾਰ ਕਾਰਡ ਮਿੱਟੀ ਦੀ ਨਮੀ, ਫ਼ਸਲ ਸਿਹਤ, SGI ਉੱਲੀ ਸੂਚਕ ਅੰਕ ਅਤੇ ਸਪਰੇਅ ਵਿੰਡੋ ਦੱਸਦੇ ਹਨ। SGI ਦੇ ਨਾਲ ਲੱਗੇ '?' ਆਈਕਨ 'ਤੇ ਟੈਪ ਕਰਕੇ ਤੁਸੀਂ ਇਸ ਦਾ ਅਰਥ ਵੇਖ ਸਕਦੇ ਹੋ।",
       },
     },
     {
       tab: "dashboard",
       target: "dash-charts",
-      tapTarget: "dash-charts",
+      tapTarget: "dash-curve-toggle",
       pageLabel: { en: "Dashboard · Curves", hi: "डैशबोर्ड · ग्राफ", pa: "ਡੈਸ਼ਬੋਰਡ · ਗ੍ਰਾਫ" },
       title: {
         en: "4. Growth Stage Bar, Directives & 24h Curve",
@@ -3693,14 +3754,14 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
         pa: "4. ਫ਼ਸਲ ਪੜਾਅ, ਖੇਤ ਹਦਾਇਤਾਂ ਅਤੇ 24 ਘੰਟੇ ਦਾ ਗ੍ਰਾਫ",
       },
       body: {
-        en: "The Phenology bar advances automatically every day from your sowing date to harvest. Read Field Scouting Directives for priority actions and inspect the 24h diurnal curve to spot morning spray windows.",
-        hi: "फसल चरण बार बुवाई की तारीख से रोज़ अपने-आप आगे बढ़ता है। प्राथमिकता वाले कार्य पढ़ें और सुबह के सही स्प्रे समय के लिए 24 घंटे का ग्राफ देखें।",
-        pa: "ਫ਼ਸਲ ਪੜਾਅ ਬਾਰ ਬਿਜਾਈ ਦੀ ਤਰੀਕ ਤੋਂ ਹਰ ਰੋਜ਼ ਆਪਣੇ-ਆਪ ਅੱਗੇ ਵਧਦਾ ਹੈ। ਮੁੱਖ ਹਦਾਇਤਾਂ ਪੜ੍ਹੋ ਅਤੇ ਸਹੀ ਸਪਰੇਅ ਸਮਾਂ ਵੇਖਣ ਲਈ 24 ਘੰਟੇ ਦਾ ਗ੍ਰਾਫ ਵੇਖੋ।",
+        en: "The Phenology bar advances automatically every day from your sowing date to harvest. Read Field Scouting Directives for priority actions and switch between Today and 7-Day Trend on the canopy curve.",
+        hi: "फसल चरण बार बुवाई की तारीख से रोज़ अपने-आप आगे बढ़ता है। प्राथमिकता वाले कार्य पढ़ें और कैनोपी वक्र पर आज व 7-दिन ट्रेंड देखें।",
+        pa: "ਫ਼ਸਲ ਪੜਾਅ ਬਾਰ ਬਿਜਾਈ ਦੀ ਤਰੀਕ ਤੋਂ ਹਰ ਰੋਜ਼ ਆਪਣੇ-ਆਪ ਅੱਗੇ ਵਧਦਾ ਹੈ। ਮੁੱਖ ਹਦਾਇਤਾਂ ਪੜ੍ਹੋ ਅਤੇ ਗ੍ਰਾਫ ਉੱਤੇ ਅੱਜ ਅਤੇ 7-ਦਿਨ ਰੁਝਾਨ ਵੇਖੋ।",
       },
       tapHint: {
-        en: "Inspect daily stage bar and hourly points on the curve",
-        hi: "दैनिक प्रगति बार और ग्राफ के बिंदुओं पर नज़र डालें",
-        pa: "ਰੋਜ਼ਾਨਾ ਪੜਾਅ ਬਾਰ ਅਤੇ ਗ੍ਰਾਫ ਦੇ ਬਿੰਦੂ ਵੇਖੋ",
+        en: "Switch between Today and 7-Day Trend on the transpiration curve",
+        hi: "ग्राफ पर आज और 7-दिन ट्रेंड के बीच बदलें",
+        pa: "ਗ੍ਰਾਫ ਉੱਤੇ ਅੱਜ ਅਤੇ 7-ਦਿਨ ਰੁਝਾਨ ਬਦਲੋ",
       },
       demoAction: { id: "toggle_curve", en: "Try 7-Day Trajectory", hi: "7-दिन वक्र देखें", pa: "7-ਦਿਨ ਗ੍ਰਾਫ ਵੇਖੋ" },
       voice: {
@@ -3710,89 +3771,90 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
       },
     },
     {
-      tab: "dashboard",
-      target: "dash-reports",
-      tapTarget: "dash-reports",
-      pageLabel: { en: "Dashboard · Scans", hi: "डैशबोर्ड · रिपोर्ट्स", pa: "ਡੈਸ਼ਬੋਰਡ · ਰਿਪੋਰਟਾਂ" },
-      title: {
-        en: "5. Recent Specimen Diagnostic Scans",
-        hi: "5. हालिया फसल रोग जांच रिपोर्ट",
-        pa: "5. ਹਾਲੀਆ ਫ਼ਸਲ ਬਿਮਾਰੀ ਜਾਂਚ ਰਿਪੋਰਟਾਂ",
-      },
-      body: {
-        en: "Every scan saved from Vision AI appears here with confidence score, risk badge, and recommended action. Tap View Report on any row to inspect the full clinical certificate and share over WhatsApp.",
-        hi: "विज़न AI से की गई हर जांच यहाँ विश्वास प्रतिशत, जोखिम स्तर और सलाह के साथ दिखती है। पूरी रिपोर्ट देखने या WhatsApp पर भेजने के लिए 'रिपोर्ट देखें' दबाएं।",
-        pa: "ਵਿਜ਼ਨ AI ਨਾਲ ਕੀਤੀ ਹਰ ਜਾਂਚ ਇੱਥੇ ਭਰੋਸਾ ਅੰਕ, ਜੋਖ਼ਮ ਅਤੇ ਇਲਾਜ ਸਮੇਤ ਦਿਸਦੀ ਹੈ। ਪੂਰੀ ਰਿਪੋਰਟ ਵੇਖਣ ਜਾਂ WhatsApp ਭੇਜਣ ਲਈ 'ਰਿਪੋਰਟ ਵੇਖੋ' ਦਬਾਓ।",
-      },
-      tapHint: {
-        en: "Tap View Report on any scan row or New Scan + to test a leaf",
-        hi: "पूरी रिपोर्ट के लिए 'रिपोर्ट देखें' या नई जांच के लिए 'नई जांच +' दबाएं",
-        pa: "ਪੂਰੀ ਰਿਪੋਰਟ ਲਈ 'ਰਿਪੋਰਟ ਵੇਖੋ' ਜਾਂ ਨਵੀਂ ਜਾਂਚ ਲਈ 'ਨਵੀਂ ਜਾਂਚ +' ਦਬਾਓ",
-      },
-      voice: {
-        en: "At the bottom of the Dashboard, Recent Specimen Diagnostic Scans lists your verified scan history. Tap View Report on any entry to open its treatment sheet.",
-        hi: "डैशबोर्ड के नीचे हालिया जांच रिपोर्ट सूची में आपकी पुरानी सभी जांच दिखती हैं। पूरी रिपोर्ट खोलने के लिए किसी भी पंक्ति पर रिपोर्ट देखें दबाएं।",
-        pa: "ਡੈਸ਼ਬੋਰਡ ਦੇ ਹੇਠਾਂ ਹਾਲੀਆ ਜਾਂਚ ਰਿਪੋਰਟਾਂ ਵਿੱਚ ਤੁਹਾਡੇ ਸਾਰੇ ਪੁਰਾਣੇ ਨਤੀਜੇ ਦਿਸਦੇ ਹਨ। ਪੂਰੀ ਰਿਪੋਰਟ ਲਈ ਕਿਸੇ ਵੀ ਕਤਾਰ 'ਤੇ ਟੈਪ ਕਰੋ।",
-      },
-    },
-    {
       tab: "diagnosis",
       target: "diag-upload",
-      tapTarget: "diag-upload",
+      tapTarget: "diag-sample-first",
       pageLabel: { en: "Diagnosis Lab", hi: "निदान लैब", pa: "ਜਾਂਚ ਲੈਬ" },
       title: {
-        en: "6. Vision AI Crop Diagnosis Lab",
-        hi: "6. विज़न AI फसल रोग पहचान लैब",
-        pa: "6. ਵਿਜ਼ਨ AI ਫ਼ਸਲ ਬਿਮਾਰੀ ਜਾਂਚ ਲੈਬ",
+        en: "5. Vision AI Crop Diagnosis Lab",
+        hi: "5. विज़न AI फसल रोग पहचान लैब",
+        pa: "5. ਵਿਜ਼ਨ AI ਫ਼ਸਲ ਬਿਮਾਰੀ ਜਾਂਚ ਲੈਬ",
       },
       body: {
-        en: "Now we are on the Diagnosis Lab page. Tap a sample leaf below or upload a photo from your phone camera, select symptoms, and run Vision AI to get pathogen confidence %, urgency badge, treatment dosage, and WhatsApp share.",
-        hi: "अब हम निदान लैब पेज पर हैं। नीचे दिए नमूने पर टैप करें या अपने फ़ोन से पत्ती की फ़ोटो अपलोड करें, लक्षण चुनें और रोग पहचान, जोखिम स्तर व उपचार की मात्रा प्राप्त करें।",
-        pa: "ਹੁਣ ਅਸੀਂ ਜਾਂਚ ਲੈਬ ਪੰਨੇ 'ਤੇ ਹਾਂ। ਹੇਠਾਂ ਦਿੱਤੇ ਨਮੂਨੇ 'ਤੇ ਟੈਪ ਕਰੋ ਜਾਂ ਫ਼ੋਨ ਤੋਂ ਪੱਤੇ ਦੀ ਫੋਟੋ ਅਪਲੋਡ ਕਰੋ, ਲੱਛਣ ਚੁਣੋ ਅਤੇ ਬਿਮਾਰੀ ਦੀ ਪਛਾਣ, ਜੋਖ਼ਮ ਅਤੇ ਇਲਾਜ ਪ੍ਰਾਪਤ ਕਰੋ।",
+        en: "Start your first leaf check here in Diagnosis Lab. Tap a field specimen sample or upload a leaf photo from your camera to get neural pathogen confidence %, urgency badge, treatment dosage, and WhatsApp report saving.",
+        hi: "अपनी पहली पत्ती की जांच यहाँ निदान लैब में शुरू करें। रोग पहचान, जोखिम स्तर, उपचार मात्रा और रिपोर्ट सेव करने के लिए नमूना पत्ती पर टैप करें या फ़ोटो अपलोड करें।",
+        pa: "ਆਪਣੇ ਪਹਿਲੇ ਪੱਤੇ ਦੀ ਜਾਂਚ ਇੱਥੇ ਜਾਂਚ ਲੈਬ ਵਿੱਚ ਸ਼ੁਰੂ ਕਰੋ। ਬਿਮਾਰੀ ਦੀ ਪਛਾਣ, ਜੋਖ਼ਮ ਅਤੇ ਇਲਾਜ ਰਿਪੋਰਟ ਬਣਾਉਣ ਲਈ ਨਮੂਨੇ 'ਤੇ ਟੈਪ ਕਰੋ ਜਾਂ ਫੋਟੋ ਅਪਲੋਡ ਕਰੋ।",
       },
       tapHint: {
-        en: "Tap a sample thumbnail or Select Image File to test a leaf scan",
-        hi: "टेस्ट करने के लिए सैंपल थंबनेल या इमेज चुनें पर टैप करें",
-        pa: "ਟੈਸਟ ਕਰਨ ਲਈ ਸੈਂਪਲ ਫੋਟੋ ਜਾਂ ਇਮੇਜ ਚੁਣੋ ਉੱਤੇ ਟੈਪ ਕਰੋ",
+        en: "Tap a sample leaf card or upload your own photo to create your first report",
+        hi: "अपनी पहली रिपोर्ट बनाने के लिए नमूना पत्ती पर टैप करें",
+        pa: "ਆਪਣੀ ਪਹਿਲੀ ਰਿਪੋਰਟ ਬਣਾਉਣ ਲਈ ਨਮੂਨੇ ਦੇ ਪੱਤੇ 'ਤੇ ਟੈਪ ਕਰੋ",
       },
       demoAction: { id: "diag_sample", en: "Load Leaf Sample Now", hi: "पत्ती नमूना लोड करें", pa: "ਪੱਤੇ ਦਾ ਨਮੂਨਾ ਲੋਡ ਕਰੋ" },
       voice: {
-        en: "Here in the Vision AI Diagnosis Lab, tap any sample leaf or upload a clear photo of an affected leaf from your field. Choose your crop and run diagnosis to receive disease confidence, severity, and exact treatment advice.",
-        hi: "विज़न AI निदान लैब में किसी सैंपल पत्ती पर टैप करें या अपने खेत की पत्ती की साफ़ फ़ोटो अपलोड करें। जांच चलाने पर आपको रोग, गंभीरता और सटीक दवा सलाह मिलेगी।",
-        pa: "ਵਿਜ਼ਨ AI ਜਾਂਚ ਲੈਬ ਵਿੱਚ ਕਿਸੇ ਨਮੂਨੇ ਦੇ ਪੱਤੇ 'ਤੇ ਟੈਪ ਕਰੋ ਜਾਂ ਆਪਣੇ ਖੇਤ ਦੇ ਪੱਤੇ ਦੀ ਸਾਫ਼ ਫੋਟੋ ਅਪਲੋਡ ਕਰੋ। ਜਾਂਚ ਕਰਨ 'ਤੇ ਤੁਹਾਨੂੰ ਬਿਮਾਰੀ ਅਤੇ ਸਹੀ ਦਵਾਈ ਦੀ ਸਲਾਹ ਮਿਲੇਗੀ।",
+        en: "First, run a leaf check inside the Vision AI Diagnosis Lab. Tap any sample leaf or upload a clear photo from your field to receive disease confidence, severity, treatment advice, and save your first scan report.",
+        hi: "सबसे पहले विज़न AI निदान लैब में पत्ती की जांच करें। किसी सैंपल पत्ती पर टैप करें या अपने खेत की पत्ती की साफ़ फ़ोटो अपलोड करें, जिससे आपकी पहली रिपोर्ट बन जाएगी।",
+        pa: "ਸਭ ਤੋਂ ਪਹਿਲਾਂ ਵਿਜ਼ਨ AI ਜਾਂਚ ਲੈਬ ਵਿੱਚ ਪੱਤੇ ਦੀ ਜਾਂਚ ਕਰੋ। ਕਿਸੇ ਨਮੂਨੇ ਦੇ ਪੱਤੇ 'ਤੇ ਟੈਪ ਕਰੋ ਜਾਂ ਫੋਟੋ ਅਪਲੋਡ ਕਰੋ, ਜਿਸ ਨਾਲ ਤੁਹਾਡੀ ਪਹਿਲੀ ਰਿਪੋਰਟ ਬਣ ਜਾਵੇਗੀ।",
+      },
+    },
+    {
+      tab: "dashboard",
+      target: "dash-reports",
+      tapTarget: "dash-view-report",
+      pageLabel: { en: "Dashboard · Scans", hi: "डैशबोर्ड · रिपोर्ट्स", pa: "ਡੈਸ਼ਬੋਰਡ · ਰਿਪੋਰਟਾਂ" },
+      title: {
+        en: "6. Recent Specimen Diagnostic Scans",
+        hi: "6. हालिया फसल रोग जांच रिपोर्ट",
+        pa: "6. ਹਾਲੀਆ ਫ਼ਸਲ ਬਿਮਾਰੀ ਜਾਂਚ ਰਿਪੋਰਟਾਂ",
+      },
+      body: {
+        en: "Every scan created in Diagnosis Lab appears right here with confidence %, severity badge, and recommended action. Tap View Report on any entry to open the full clinical certificate and dispatch it via WhatsApp.",
+        hi: "निदान लैब से बनी हर रिपोर्ट यहाँ सटीकता %, जोखिम स्तर और उपचार के साथ दिखती है। पूरा प्रमाणपत्र खोलने और WhatsApp पर भेजने के लिए 'View Report →' पर टैप करें।",
+        pa: "ਜਾਂਚ ਲੈਬ ਤੋਂ ਬਣੀ ਹਰ ਰਿਪੋਰਟ ਇੱਥੇ ਭਰੋਸਾ %, ਜੋਖ਼ਮ ਅਤੇ ਇਲਾਜ ਸਮੇਤ ਦਿਸਦੀ ਹੈ। ਪੂਰਾ ਸਰਟੀਫਿਕੇਟ ਖੋਲ੍ਹਣ ਅਤੇ WhatsApp ਭੇਜਣ ਲਈ 'View Report →' ਉੱਤੇ ਟੈਪ ਕਰੋ।",
+      },
+      tapHint: {
+        en: "Tap View Report → to open the complete clinical report card",
+        hi: "पूरी रिपोर्ट खोलने के लिए View Report → पर टैप करें",
+        pa: "ਪੂਰੀ ਰਿਪੋਰਟ ਖੋਲ੍ਹਣ ਲਈ View Report → ਉੱਤੇ ਟੈਪ ਕਰੋ",
+      },
+      demoAction: { id: "open_first_report", en: "Preview View Report", hi: "रिपोर्ट प्रीव्यू देखें", pa: "ਰਿਪੋਰਟ ਪ੍ਰੀਵਿਊ ਵੇਖੋ" },
+      voice: {
+        en: "Once you run a scan in the Diagnosis Lab, it appears back on your Dashboard under Recent Specimen Diagnostic Scans. Tap View Report on any row to inspect dosage instructions and share over WhatsApp.",
+        hi: "लैब में जांच करने के बाद आपकी रिपोर्ट डैशबोर्ड पर हालिया जांच सूची में दिखती है। पूरा उपचार और WhatsApp शेयर खोलने के लिए View Report पर टैप करें।",
+        pa: "ਲੈਬ ਵਿੱਚ ਜਾਂਚ ਕਰਨ ਤੋਂ ਬਾਅਦ ਤੁਹਾਡੀ ਰਿਪੋਰਟ ਡੈਸ਼ਬੋਰਡ ਦੀ ਹਾਲੀਆ ਸੂਚੀ ਵਿੱਚ ਦਿਸਦੀ ਹੈ। ਪੂਰਾ ਇਲਾਜ ਵੇਖਣ ਲਈ View Report ਉੱਤੇ ਟੈਪ ਕਰੋ।",
       },
     },
     {
       tab: "geospatial",
       target: "geo-map",
-      tapTarget: "geo-layers",
+      tapTarget: "geo-satellite-btn",
       pageLabel: { en: "GIS Farm Map", hi: "GIS नक्शा", pa: "GIS ਖੇਤ ਨਕਸ਼ਾ" },
       title: {
-        en: "7. GIS Farm Map & 5 km Contagion Buffers",
-        hi: "7. GIS खेत मानचित्र और 5 किमी संक्रमण क्षेत्र",
-        pa: "7. GIS ਖੇਤ ਨਕਸ਼ਾ ਅਤੇ 5 ਕਿਮੀ ਫੈਲਾਅ ਘੇਰਾ",
+        en: "7. Satellite GIS Map & Your Active Parcel",
+        hi: "7. सैटेलाइट GIS नक्शा और आपका सक्रिय खेत",
+        pa: "7. ਸੈਟੇਲਾਈਟ GIS ਨਕਸ਼ਾ ਅਤੇ ਤੁਹਾਡਾ ਖੇਤ",
       },
       body: {
-        en: "Switch between Satellite, Street, and Topo views. Shaded circles show 5 km regional disease buffers around parcels — green pins are healthy while red pins show elevated nearby outbreaks. Tap any pin to inspect telemetry.",
-        hi: "सैटेलाइट, स्ट्रीट या टोपोग्राफिक नक्शा चुनें। गोले 5 किमी संक्रमण क्षेत्र दिखाते हैं — हरा पिन सुरक्षित और लाल पिन उच्च जोखिम दर्शाता है। किसी भी पिन पर टैप करके विवरण देखें।",
-        pa: "ਸੈਟੇਲਾਈਟ, ਸਟ੍ਰੀਟ ਜਾਂ ਟੋਪੋ ਨਕਸ਼ਾ ਬਦਲੋ। ਗੋਲ ਘੇਰੇ 5 ਕਿਲੋਮੀटर ਦੇ ਬਿਮਾਰੀ ਜੋਖ਼ਮ ਖੇਤਰ ਦਿਖਾਉਂਦੇ ਹਨ — ਹਰਾ ਪਿੰਨ ਸੁਰੱਖਿਅਤ ਅਤੇ ਲਾਲ ਪਿੰਨ ਵੱਧ ਜੋਖ਼ਮ ਦੱਸਦਾ ਹੈ। ਵੇਰਵੇ ਲਈ ਪਿੰਨ ਉੱਤੇ ਟੈਪ ਕਰੋ।",
+        en: "GIS opens directly in high-resolution Satellite imagery centered on your own registered parcel alongside verified regional farmland surveillance nodes and 5 km contagion rings. Tap Open Satellite or any pin to inspect live telemetry.",
+        hi: "GIS सीधे आपके अपने खेत पर केंद्रित सैटेलाइट मानचित्र में खुलता है, साथ में आस-पास के वास्तविक खेत और 5 किमी संक्रमण क्षेत्र दिखते हैं।",
+        pa: "GIS ਸਿੱਧਾ ਤੁਹਾਡੇ ਆਪਣੇ ਖੇਤ ਉੱਤੇ ਕੇਂਦ੍ਰਿਤ ਸੈਟੇਲਾਈਟ ਨਕਸ਼ੇ ਵਿੱਚ ਖੁੱਲ੍ਹਦਾ ਹੈ, ਜਿਸ ਨਾਲ ਨੇੜਲੇ ਅਸਲ ਖੇਤ ਅਤੇ 5 ਕਿਮੀ ਘੇਰੇ ਦਿਸਦੇ ਹਨ।",
       },
       tapHint: {
-        en: "Tap map layer buttons or click pins on the map to inspect",
-        hi: "लेयर बदलने या पिन की जानकारी देखने के लिए टैप करें",
-        pa: "ਨਕਸ਼ੇ ਦੀ ਪਰਤ ਬਦਲਣ ਜਾਂ ਪਿੰਨ ਵੇਖਣ ਲਈ ਟੈਪ ਕਰੋ",
+        en: "Tap Open Satellite layer to inspect true aerial field imagery of your parcel",
+        hi: "अपने खेत का सैटेलाइट दृश्य देखने के लिए Open Satellite पर टैप करें",
+        pa: "ਆਪਣੇ ਖੇਤ ਦਾ ਸੈਟੇਲਾਈਟ ਦ੍ਰਿਸ਼ ਵੇਖਣ ਲਈ Open Satellite 'ਤੇ ਟੈਪ ਕਰੋ",
       },
       demoAction: { id: "geo_satellite", en: "Preview Satellite Map", hi: "सैटेलाइट नक्शा देखें", pa: "ਸੈਟੇਲਾਈਟ ਨਕਸ਼ਾ ਵੇਖੋ" },
       voice: {
-        en: "On the GIS Farm Map, toggle between Street, Satellite, and Terrain views or jump to your agricultural region. Five-kilometer buffer rings highlight nearby contagion risk; tap any farm pin for local telemetry.",
-        hi: "GIS मानचित्र पर आप स्ट्रीट या सैटेलाइट दृश्य चुन सकते हैं। पांच किलोमीटर के घेरे आस-पास के संक्रमण जोखिम को दिखाते हैं; किसी भी खेत पिन पर टैप करके उसका विवरण देखें।",
-        pa: "GIS ਖੇਤ ਨਕਸ਼ੇ ਉੱਤੇ ਤੁਸੀਂ ਸੈਟੇਲਾਈਟ ਜਾਂ ਸਟ੍ਰੀਟ ਵਿਊ ਚੁਣ ਸਕਦੇ ਹੋ। ਪੰਜ ਕਿਲੋਮੀटर ਦੇ ਘੇਰੇ ਨੇੜਲੇ ਬਿਮਾਰੀ ਜੋਖ਼ਮ ਨੂੰ ਦਰਸਾਉਂਦੇ ਹਨ; ਕਿਸੇ ਵੀ ਪਿੰਨ 'ਤੇ ਟੈਪ ਕਰਕੇ ਵੇਰਵਾ ਵੇਖੋ।",
+        en: "On the GIS Farm Map, Satellite view centers directly on your own farm parcel along with neighboring farmland monitoring nodes and five-kilometer contagion rings.",
+        hi: "GIS मानचित्र पर सैटेलाइट दृश्य सीधे आपके अपने खेत पर केंद्रित रहता है, साथ ही आस-पास के खेत निगरानी बिंदु और पांच किलोमीटर के संक्रमण घेरे दिखते हैं।",
+        pa: "GIS ਨਕਸ਼ੇ ਉੱਤੇ ਸੈਟੇਲਾਈਟ ਵਿਊ ਸਿੱਧਾ ਤੁਹਾਡੇ ਆਪਣੇ ਖੇਤ 'ਤੇ ਕੇਂਦ੍ਰਿਤ ਰਹਿੰਦਾ ਹੈ, ਨਾਲ ਹੀ ਨੇੜਲੇ ਖੇਤ ਨਿਗਰਾਨੀ ਬਿੰਦੂ ਅਤੇ ਪੰਜ ਕਿਲੋਮੀਟਰ ਦੇ ਘੇਰੇ ਦਿਸਦੇ ਹਨ।",
       },
     },
     {
       tab: "analytics",
       target: "analytics-main",
-      tapTarget: "analytics-main",
+      tapTarget: "analytics-sync-btn",
       pageLabel: { en: "Climate Forecast", hi: "मौसम पूर्वानुमान", pa: "ਮੌਸਮ ਭਵਿੱਖਬਾਣੀ" },
       title: {
         en: "8. Daily Disease Prediction & 7-Day Spray Windows",
@@ -3800,25 +3862,26 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
         pa: "8. ਰੋਜ਼ਾਨਾ ਬਿਮਾਰੀ ਭਵਿੱਖਬਾਣੀ ਅਤੇ 7-ਦਿਨ ਸਪਰੇਅ",
       },
       body: {
-        en: "Live Open-Meteo weather data automatically calculates dew point, leaf wetness, and daily fungal probability alongside 7-day Spray OK vs Hold Spray cards.",
-        hi: "लाइव मौसम डेटा से ओस बिंदु, पत्ती गीलापन और रोग की संभावना स्वतः गणना होती है, साथ ही 7-दिन के छिड़काव कार्ड दिखते हैं।",
-        pa: "ਲਾਈਵ ਮੌਸਮ ਡਾਟਾ ਤ੍ਰੇਲ, ਪੱਤੇ ਦੀ ਨਮੀ ਅਤੇ ਉੱਲੀ ਦੇ ਖ਼ਤਰੇ ਦਾ ਆਪਣੇ-ਆਪ ਹਿਸਾਬ ਲਾਉਂਦਾ ਹੈ ਅਤੇ 7-ਦਿਨ ਦੇ ਸਪਰੇਅ ਕਾਰਡ ਦਿਖਾਉਂਦਾ ਹੈ।",
+        en: "Live Open-Meteo telemetry computes dew point, leaf wetness, and daily fungal probability alongside 7-day Spray OK vs Hold Spray cards. Tap Sync Now anytime for a fresh calculation.",
+        hi: "लाइव मौसम डेटा से ओस बिंदु, पत्ती गीलापन और रोग की संभावना स्वतः गणना होती है, साथ ही 7-दिन के छिड़काव कार्ड दिखते हैं। ताज़ा डेटा के लिए Sync Now दबाएं।",
+        pa: "ਲਾਈਵ ਮੌਸਮ ਡਾਟਾ ਤ੍ਰੇਲ, ਪੱਤੇ ਦੀ ਨਮੀ ਅਤੇ ਉੱਲੀ ਦੇ ਖ਼ਤਰੇ ਦਾ ਹਿਸਾਬ ਲਾਉਂਦਾ ਹੈ ਅਤੇ 7-ਦਿਨ ਦੇ ਸਪਰੇਅ ਕਾਰਡ ਦਿਖਾਉਂਦਾ ਹੈ। ਤਾਜ਼ਾ ਡਾਟਾ ਲਈ Sync Now ਦਬਾਓ।",
       },
       tapHint: {
-        en: "Tap Sync Live anytime to pull fresh microclimate forecast",
-        hi: "ताज़ा मौसम पूर्वानुमान पाने के लिए Sync Live पर टैप करें",
-        pa: "ਤਾਜ਼ਾ ਮੌਸਮ ਅੰਦਾਜ਼ੇ ਲਈ Sync Live ਉੱਤੇ ਟੈਪ ਕਰੋ",
+        en: "Tap Sync Now to fetch fresh meteorological & disease calculations",
+        hi: "ताज़ा मौसम और रोग गणना के लिए Sync Now पर टैप करें",
+        pa: "ਤਾਜ਼ਾ ਮੌਸਮ ਅਤੇ ਬਿਮਾਰੀ ਗਣਨਾ ਲਈ Sync Now ਉੱਤੇ ਟੈਪ ਕਰੋ",
       },
+      demoAction: { id: "analytics_sync", en: "Run Sync Now", hi: "अभी Sync करें", pa: "ਹੁਣੇ Sync ਕਰੋ" },
       voice: {
-        en: "Climate Analytics continuously tracks ambient temperature, dew point, and leaf wetness from Open-Meteo to predict fungal outbreaks daily alongside seven-day spray cards.",
-        hi: "जलवायु विश्लेषण पेज हर दिन तापमान, ओस और पत्ती के गीलेपन से रोग पूर्वानुमान लगाता है और सात दिन की स्प्रे विंडो दिखाता है।",
-        pa: "ਮੌਸਮ ਵਿਸ਼ਲੇਸ਼ਣ ਪੰਨਾ ਹਰ ਰੋਜ਼ ਤਾਪਮਾਨ, ਤ੍ਰੇਲ ਅਤੇ ਪੱਤੇ ਦੀ ਨਮੀ ਤੋਂ ਬਿਮਾਰੀ ਦਾ ਅੰਦਾਜ਼ਾ ਲਾਉਂਦਾ ਹੈ ਅਤੇ ਸੱਤ ਦਿਨਾਂ ਦੇ ਸਪਰੇਅ ਮੌਸਮ ਦਿਖਾਉਂਦਾ ਹੈ।",
+        en: "Climate Analytics tracks ambient temperature, dew point, and leaf wetness from Open-Meteo to predict fungal outbreaks daily alongside seven-day spray cards. Tap Sync Now anytime to refresh live conditions.",
+        hi: "जलवायु विश्लेषण पेज तापमान, ओस और पत्ती के गीलेपन से रोग पूर्वानुमान लगाता है और सात दिन की स्प्रे विंडो दिखाता है। ताज़ा आंकड़ों के लिए Sync Now पर टैप करें।",
+        pa: "ਮੌਸਮ ਵਿਸ਼ਲੇਸ਼ਣ ਪੰਨਾ ਤਾਪਮਾਨ, ਤ੍ਰੇਲ ਅਤੇ ਪੱਤੇ ਦੀ ਨਮੀ ਤੋਂ ਬਿਮਾਰੀ ਦਾ ਅੰਦਾਜ਼ਾ ਲਾਉਂਦਾ ਹੈ। ਤਾਜ਼ਾ ਹਾਲਾਤ ਲਈ Sync Now ਉੱਤੇ ਟੈਪ ਕਰੋ।",
       },
     },
     {
       tab: "analytics",
       target: "analytics-mandi",
-      tapTarget: "analytics-mandi",
+      tapTarget: "mandi-refresh-btn",
       pageLabel: { en: "Mandi Market", hi: "मंडी भाव", pa: "ਮੰਡੀ ਭਾਅ" },
       title: {
         en: "9. Live Mandi Commodity Rates vs Govt MSP",
@@ -3826,52 +3889,53 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
         pa: "9. ਲਾਈਵ ਮੰਡੀ ਭਾਅ ਅਤੇ ਸਰਕਾਰੀ MSP",
       },
       body: {
-        en: "Compare live spot rates per quintal against Government MSP, track Upward / Stable / Downward market trends, and gauge demand before harvesting.",
-        hi: "प्रति क्विंटल लाइव मंडी भाव की तुलना सरकारी MSP से करें, ऊपर/स्थिर/नीचे के बाज़ार रुझान और मांग का स्तर देखें।",
-        pa: "ਪ੍ਰਤੀ ਕੁਇੰਟਲ ਲਾਈਵ ਮੰਡੀ ਭਾਅ ਦੀ ਤੁਲਨਾ ਸਰਕਾਰੀ MSP ਨਾਲ ਕਰੋ, ਬਾਜ਼ਾਰ ਦਾ ਰੁਝਾਨ ਅਤੇ ਮੰਗ ਵੇਖੋ।",
+        en: "Compare live spot rates per quintal against Government MSP, track Upward / Stable / Downward market trends, and tap Refresh to pull the latest spot market feeds.",
+        hi: "प्रति क्विंटल लाइव मंडी भाव की तुलना सरकारी MSP से करें, बाज़ार रुझान देखें और ताज़ा रेट पाने के लिए Refresh पर टैप करें।",
+        pa: "ਪ੍ਰਤੀ ਕੁਇੰਟਲ ਲਾਈਵ ਮੰਡੀ ਭਾਅ ਦੀ ਤੁਲਨਾ ਸਰਕਾਰੀ MSP ਨਾਲ ਕਰੋ, ਬਾਜ਼ਾਰ ਰੁਝਾਨ ਵੇਖੋ ਅਤੇ ਤਾਜ਼ਾ ਭਾਅ ਲਈ Refresh ਉੱਤੇ ਟੈਪ ਕਰੋ।",
       },
       tapHint: {
-        en: "Check Upward trends and live spot rates per 100 kg quintal",
-        hi: "फसल बिक्री से पहले लाइव क्विंटल भाव और मांग देखें",
-        pa: "ਫ਼ਸਲ ਵੇਚਣ ਤੋਂ ਪਹਿਲਾਂ ਲਾਈਵ ਕੁਇੰਟਲ ਭਾਅ ਅਤੇ ਮੰਗ ਵੇਖੋ",
+        en: "Tap Refresh on Live Mandi to fetch latest market spot rates",
+        hi: "ताज़ा मंडी भाव लाने के लिए Refresh बटन पर टैप करें",
+        pa: "ਤਾਜ਼ਾ ਮੰਡੀ ਭਾਅ ਲਿਆਉਣ ਲਈ Refresh ਬਟਨ 'ਤੇ ਟੈਪ ਕਰੋ",
       },
+      demoAction: { id: "mandi_refresh", en: "Refresh Mandi Rates", hi: "मंडी भाव ताज़ा करें", pa: "ਮੰਡੀ ਭਾਅ ਤਾਜ਼ਾ ਕਰੋ" },
       voice: {
-        en: "Further down on Climate Analytics, track real-time Mandi commodity prices compared with Government Minimum Support Price and market demand trends.",
-        hi: "जलवायु विश्लेषण के नीचे लाइव मंडी भाव तालिका में आप सरकारी MSP की तुलना में ताज़ा मंडी दाम और मांग देख सकते हैं।",
-        pa: "ਮੌਸਮ ਵਿਸ਼ਲੇਸ਼ਣ ਦੇ ਹੇਠਾਂ ਲਾਈਵ ਮੰਡੀ ਭਾਅ ਵਿੱਚ ਤੁਸੀਂ ਸਰਕਾਰੀ MSP ਨਾਲ ਤਾਜ਼ਾ ਮੰਡੀ ਰੇਟ ਅਤੇ ਮੰਗ ਵੇਖ ਸਕਦੇ ਹੋ।",
+        en: "Further down on Climate Analytics, compare real-time Mandi commodity prices with Government Minimum Support Price and tap Refresh for the latest market spot feed.",
+        hi: "जलवायु विश्लेषण के नीचे लाइव मंडी भाव तालिका में आप सरकारी MSP से ताज़ा मंडी दाम देख सकते हैं और Refresh दबाकर तुरंत अपडेट ले सकते हैं।",
+        pa: "ਮੌਸਮ ਵਿਸ਼ਲੇਸ਼ਣ ਦੇ ਹੇਠਾਂ ਲਾਈਵ ਮੰਡੀ ਭਾਅ ਵਿੱਚ ਤੁਸੀਂ ਸਰਕਾਰੀ MSP ਨਾਲ ਮੰਡੀ ਰੇਟ ਵੇਖ ਸਕਦੇ ਹੋ ਅਤੇ Refresh ਦਬਾ ਕੇ ਤਾਜ਼ਾ ਭਾਅ ਲੈ ਸਕਦੇ ਹੋ।",
       },
     },
     {
       tab: "advisory",
       target: "advisory-main",
-      tapTarget: "advisory-main",
-      pageLabel: { en: "104 Crops Guide", hi: "104 फसल गाइड", pa: "104 ਫ਼ਸਲਾਂ ਗਾਈਡ" },
+      tapTarget: "advisory-mycrop",
+      pageLabel: { en: "My Crop Guide", hi: "मेरी फसल गाइड", pa: "ਮੇਰੀ ਫ਼ਸਲ ਗਾਈਡ" },
       title: {
-        en: "10. 104 Crops Agronomic Directory",
-        hi: "10. 104 फसलों की वैज्ञानिक खेती गाइड",
-        pa: "10. 104 ਫ਼ਸਲਾਂ ਦੀ ਵਿਗਿਆਨਕ ਗਾਈਡ",
+        en: "10. Your Planted Crop Agronomy Protocol",
+        hi: "10. आपकी रोपी गई फसल का कृषि प्रोटोकॉल",
+        pa: "10. ਤੁਹਾਡੀ ਬੀਜੀ ਫ਼ਸਲ ਦਾ ਖੇਤੀ ਪ੍ਰੋਟੋਕੋਲ",
       },
       body: {
-        en: "Search or tap category chips (Cereals, Vegetables, Fruits, Oilseeds, Pulses) and select any crop in the left index to inspect its ideal N-P-K dose, optimal pH meter, fertilizer plan, and common diseases.",
-        hi: "श्रेणी फ़िल्टर चुनें या किसी फसल का नाम खोजें और बाईं सूची से फसल पर टैप करें ताकि उसकी आदर्श N-P-K मात्रा, मिट्टी का pH, खाद तालिका और प्रमुख रोग देख सकें।",
-        pa: "ਸ਼੍ਰੇਣੀ ਚੁਣੋ ਜਾਂ ਫ਼ਸਲ ਖੋਜੋ ਅਤੇ ਖੱਬੀ ਸੂਚੀ ਵਿੱਚੋਂ ਫ਼ਸਲ ਉੱਤੇ ਟੈਪ ਕਰਕੇ ਉਸ ਦੀ N-P-K ਮਾਤਰਾ, ਸਹੀ pH, ਖਾਦ ਸ਼ਡਿਊਲ ਅਤੇ ਮੁੱਖ ਬਿਮਾਰੀਆਂ ਵੇਖੋ।",
+        en: "This guide focuses strictly on the crop currently planted on your parcels — showing ideal N-P-K fertilizer targets, soil pH scale, microclimate thresholds, micronutrients, and disease prevention steps.",
+        hi: "यह गाइड केवल आपके खेतों में रोपी गई फसल पर केंद्रित है — इसमें आपकी फसल के आदर्श N-P-K अनुपात, मिट्टी pH, सूक्ष्म पोषक तत्व और रोग रोकथाम के उपाय दिखते हैं।",
+        pa: "ਇਹ ਗਾਈਡ ਸਿਰਫ਼ ਤੁਹਾਡੇ ਖੇਤਾਂ ਵਿੱਚ ਬੀਜੀ ਹੋਈ ਫ਼ਸਲ ਉੱਤੇ ਕੇਂਦ੍ਰਿਤ ਹੈ — ਇਸ ਵਿੱਚ ਤੁਹਾਡੀ ਫ਼ਸਲ ਦੇ ਸਹੀ N-P-K ਤੱਤ, ਮਿੱਟੀ pH, ਖਾਦ ਸ਼ਡਿਊਲ ਅਤੇ ਬਿਮਾਰੀ ਰੋਕਥਾਮ ਉਪਾਅ ਮਿਲਦੇ ਹਨ।",
       },
       tapHint: {
-        en: "Tap a category pill or click any crop from the index list",
-        hi: "किसी श्रेणी या फसल के नाम पर टैप करके विवरण खोलें",
-        pa: "ਕਿਸੇ ਸ਼੍ਰੇਣੀ ਜਾਂ ਫ਼ਸਲ ਦੇ ਨਾਮ 'ਤੇ ਟੈਪ ਕਰਕੇ ਵੇਰਵਾ ਖੋਲ੍ਹੋ",
+        en: "Switch between your planted parcel crops or tap Scan Leaf for your crop",
+        hi: "अपनी रोपी गई फसल चुनें या पत्ती जांच बटन पर टैप करें",
+        pa: "ਆਪਣੀ ਬੀਜੀ ਫ਼ਸਲ ਚੁਣੋ ਜਾਂ ਪੱਤਾ ਜਾਂਚ ਬਟਨ 'ਤੇ ਟੈਪ ਕਰੋ",
       },
-      demoAction: { id: "advisory_crop", en: "Jump to My Crop", hi: "मेरी फसल खोलें", pa: "ਮੇਰੀ ਫ਼ਸਲ ਖੋਲ੍ਹੋ" },
+      demoAction: { id: "advisory_crop", en: "Focus Planted Crop", hi: "मेरी फसल पर जाएं", pa: "ਮੇਰੀ ਫ਼ਸਲ ਵੇਖੋ" },
       voice: {
-        en: "In the 104 Crops Guide, filter by category or click any crop in the index to view exact Nitrogen Phosphorus Potassium requirements, soil pH targets, fertilizer schedules, and pathology threats.",
-        hi: "104 फसल गाइड में किसी भी श्रेणी या फसल पर टैप करके आप उसकी आदर्श नाइट्रोजन-फास्फोरस-पोटाश मात्रा, सही pH और खाद-रोग प्रबंधन देख सकते हैं।",
-        pa: "104 ਫ਼ਸਲਾਂ ਦੀ ਗਾਈਡ ਵਿੱਚ ਕਿਸੇ ਵੀ ਸ਼੍ਰੇਣੀ ਜਾਂ ਫ਼ਸਲ ਉੱਤੇ ਟੈਪ ਕਰਕੇ ਤੁਸੀਂ N-P-K ਖਾਦ ਮਾਤਰਾ, ਮਿੱਟੀ ਦਾ pH ਅਤੇ ਬਿਮਾਰੀ ਰੋਕਥਾਮ ਵੇਖ ਸਕਦੇ ਹੋ।",
+        en: "Your Crop Guide is tailored strictly to the crops planted in your registered farm parcels, giving you exact Nitrogen Phosphorus Potassium ratios, soil pH targets, fertilizer schedules, and pathology protection.",
+        hi: "आपकी फसल गाइड केवल आपके पंजीकृत खेतों में बोई गई फसल का पूरा N-P-K अनुपात, मिट्टी का pH, खाद तालिका और रोग सुरक्षा बताती है।",
+        pa: "ਤੁਹਾਡੀ ਫ਼ਸਲ ਗਾਈਡ ਸਿਰਫ਼ ਤੁਹਾਡੇ ਦਰਜ ਖੇਤਾਂ ਵਿੱਚ ਬੀਜੀ ਫ਼ਸਲ ਦੇ N-P-K ਤੱਤ, ਮਿੱਟੀ ਦਾ pH, ਖਾਦ ਸ਼ਡਿਊਲ ਅਤੇ ਬਿਮਾਰੀ ਸੁਰੱਖਿਆ ਦੱਸਦੀ ਹੈ।",
       },
     },
     {
       tab: "assistant",
       target: "assistant-main",
-      tapTarget: "assistant-main",
+      tapTarget: "assistant-starter-first",
       pageLabel: { en: "Kisan AI Chat", hi: "किसान AI", pa: "ਕਿਸਾਨ AI" },
       title: {
         en: "11. Kisan AI Multilingual Voice & Chat",
@@ -3879,46 +3943,47 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
         pa: "11. ਕਿਸਾਨ AI ਬਹੁ-ਭਾਸ਼ਾਈ ਚੈਟ ਅਤੇ ਆਵਾਜ਼ ਸਹਾਇਕ",
       },
       body: {
-        en: "Ask anything about your active parcel by tapping a quick question, typing in your language, or tapping the microphone. Tap the speaker icon on any reply to hear it spoken clearly.",
-        hi: "अपने खेत के बारे में त्वरित प्रश्न पर टैप करें, टाइप करें या माइक दबाकर पूछें। किसी भी उत्तर को सुनने के लिए स्पीकर आइकन दबाएं।",
-        pa: "ਆਪਣੇ ਖੇਤ ਬਾਰੇ ਤੁਰੰਤ ਸਵਾਲ 'ਤੇ ਟੈਪ ਕਰੋ, ਟਾਈਪ ਕਰੋ ਜਾਂ ਮਾਈਕ ਦਬਾ ਕੇ ਪੁੱਛੋ। ਕਿਸੇ ਵੀ ਜਵਾਬ ਨੂੰ ਸੁਣਨ ਲਈ ਸਪੀਕਰ ਆਈਕਨ ਦਬਾਓ।",
+        en: "Tap one of the starter question prompts right away, type in your language, or tap the microphone. Press Listen on any reply to hear it read aloud.",
+        hi: "तुरंत किसी शुरुआती प्रश्न कार्ड पर टैप करें, अपनी भाषा में लिखें या माइक दबाकर पूछें। किसी भी उत्तर को सुनने के लिए Listen दबाएं।",
+        pa: "ਤੁਰੰਤ ਕਿਸੇ ਸ਼ੁਰੂਆਤੀ ਸਵਾਲ ਵਾਲੇ ਕਾਰਡ 'ਤੇ ਟੈਪ ਕਰੋ, ਆਪਣੀ ਭਾਸ਼ਾ ਵਿੱਚ ਲਿਖੋ ਜਾਂ ਮਾਈਕ ਦਬਾ ਕੇ ਪੁੱਛੋ। ਜਵਾਬ ਸੁਣਨ ਲਈ Listen ਦਬਾਓ।",
       },
       tapHint: {
-        en: "Tap a starter prompt or microphone to ask Kisan AI",
-        hi: "किसान AI से पूछने के लिए माइक या प्रश्न पर टैप करें",
-        pa: "ਕਿਸਾਨ AI ਨੂੰ ਪੁੱਛਣ ਲਈ ਮਾਈਕ ਜਾਂ ਸਵਾਲ 'ਤੇ ਟੈਪ ਕਰੋ",
+        en: "Tap one of the starter prompts above to ask Kisan AI immediately",
+        hi: "किसान AI से तुरंत पूछने के लिए किसी शुरुआती प्रश्न पर टैप करें",
+        pa: "ਕਿਸਾਨ AI ਨੂੰ ਤੁਰੰਤ ਪੁੱਛਣ ਲਈ ਕਿਸੇ ਸ਼ੁਰੂਆਤੀ ਸਵਾਲ 'ਤੇ ਟੈਪ ਕਰੋ",
       },
+      demoAction: { id: "assistant_starter", en: "Ask Starter Question", hi: "पहला प्रश्न पूछें", pa: "ਪਹਿਲਾ ਸਵਾਲ ਪੁੱਛੋ" },
       voice: {
-        en: "Kisan AI is aware of your active parcel and weather. Type a question, speak into the microphone, or tap a suggested topic, then press the speaker button to hear the answer read aloud.",
-        hi: "किसान AI आपके सक्रिय खेत और मौसम से जुड़ा है। आप टाइप करके या बोलकर सवाल पूछ सकते हैं और स्पीकर बटन दबाकर जवाब सुन सकते हैं।",
-        pa: "ਕਿਸਾਨ AI ਤੁਹਾਡੇ ਸਰਗਰਮ ਖੇਤ ਅਤੇ ਮੌਸਮ ਨਾਲ ਜੁੜਿਆ ਹੋਇਆ ਹੈ। ਤੁਸੀਂ ਟਾਈਪ ਕਰਕੇ ਜਾਂ ਬੋਲ ਕੇ ਸਵਾਲ ਪੁੱਛ ਸਕਦੇ ਹੋ ਅਤੇ ਸਪੀਕਰ ਬਟਨ ਦਬਾ ਕੇ ਜਵਾਬ ਸੁਣ ਸਕਦੇ ਹੋ।",
+        en: "Kisan AI is aware of your active parcel and weather. Tap one of the starter prompt cards to get instant agronomic advice, or use the microphone and speaker buttons anytime.",
+        hi: "किसान AI आपके सक्रिय खेत और मौसम से जुड़ा है। तुरंत सलाह पाने के लिए किसी भी शुरुआती प्रश्न कार्ड पर टैप करें या माइक बटन का उपयोग करें।",
+        pa: "ਕਿਸਾਨ AI ਤੁਹਾਡੇ ਸਰਗਰਮ ਖੇਤ ਅਤੇ ਮੌਸਮ ਨਾਲ ਜੁੜਿਆ ਹੋਇਆ ਹੈ। ਤੁਰੰਤ ਸਲਾਹ ਲਈ ਕਿਸੇ ਵੀ ਸ਼ੁਰੂਆਤੀ ਸਵਾਲ ਕਾਰਡ ਉੱਤੇ ਟੈਪ ਕਰੋ ਜਾਂ ਮਾਈਕ ਵਰਤੋ।",
       },
     },
     {
       tab: "profile",
       target: "profile-parcels",
-      tapTarget: "profile-parcels",
-      pageLabel: { en: "Profile & Parcels", hi: "प्रोफ़ाइल और खेत", pa: "ਪ੍ਰੋਫਾਈਲ ਅਤੇ ਖੇਤ" },
+      tapTarget: "profile-add-btn",
+      pageLabel: { en: "Parcel Switcher", hi: "खेत प्रबंधन", pa: "ਖੇਤ ਪ੍ਰਬੰਧਨ" },
       title: {
-        en: "12. Parcel Switcher, Trash Recovery & Alert Matrix",
-        hi: "12. खेत बदलें, 30-दिन रिकवरी और अलर्ट सेटिंग्स",
-        pa: "12. ਖੇਤ ਬਦਲੋ, 30-ਦਿਨ ਰਿਕਵਰੀ ਅਤੇ ਅਲਰਟ ਸੈਟਿੰਗਾਂ",
+        en: "12. Manage Parcels & Add Another Farm",
+        hi: "12. खेत प्रबंधित करें और नया खेत जोड़ें",
+        pa: "12. ਖੇਤ ਸੰਭਾਲੋ ਅਤੇ ਨਵਾਂ ਖੇਤ ਜੋੜੋ",
       },
       body: {
-        en: "Tap any farm tile here to switch your whole dashboard to that parcel, or tap '+' to add a new farm. Below, customize Dark/Light theme, manage notification channels (Security Alerts stay ON), or restore soft-deleted parcels within 30 days.",
-        hi: "पूरे डैशबोर्ड को दूसरे खेत पर बदलने के लिए किसी भी टाइल पर टैप करें, या '+' से नया खेत जोड़ें। नीचे थीम, नोटिफिकेशन चैनल और 30 दिन का डिलीटेड रिकवरी विकल्प भी उपलब्ध है।",
-        pa: "ਪੂਰੇ ਡੈਸ਼ਬੋਰਡ ਨੂੰ ਦੂਜੇ ਖੇਤ ਵਿੱਚ ਬਦਲਣ ਲਈ ਕਿਸੇ ਵੀ ਟਾਈਲ 'ਤੇ ਟੈਪ ਕਰੋ, ਜਾਂ '+' ਨਾਲ ਨਵਾਂ ਖੇਤ ਜੋੜੋ। ਹੇਠਾਂ ਥੀਮ, ਅਲਰਟ ਚੈਨਲ ਅਤੇ 30 ਦਿਨਾਂ ਦੀ ਡਿਲੀਟ ਰਿਕਵਰੀ ਵੀ ਮਿਲਦੀ ਹੈ।",
+        en: "Tap any farm tile here to switch your active farm, tap Manage Parcels below to edit crop details or remove a plot, or tap + Add Parcel to register another farm.",
+        hi: "सक्रिय खेत बदलने के लिए किसी टाइल पर टैप करें, विवरण बदलने या हटाने के लिए 'Manage Parcels' चुनें, या दूसरा खेत जोड़ने के लिए '+ Add Parcel' पर टैप करें।",
+        pa: "ਸਰਗਰਮ ਖੇਤ ਬਦਲਣ ਲਈ ਕਿਸੇ ਟਾਈਲ 'ਤੇ ਟੈਪ ਕਰੋ, ਵੇਰਵਾ ਬਦਲਣ ਜਾਂ ਹਟਾਉਣ ਲਈ 'Manage Parcels' ਚੁਣੋ, ਜਾਂ ਦੂਜਾ ਖੇਤ ਜੋੜਨ ਲਈ '+ Add Parcel' ਦਬਾਓ।",
       },
       tapHint: {
-        en: "Tap a parcel tile to switch, or + Add Parcel to create one",
-        hi: "खेत बदलने के लिए टाइल पर या नया जोड़ने के लिए '+' पर टैप करें",
-        pa: "ਖੇਤ ਬਦਲਣ ਲਈ ਟਾਈਲ 'ਤੇ ਜਾਂ ਨਵਾਂ ਜੋੜਨ ਲਈ '+' ਉੱਤੇ ਟੈਪ ਕਰੋ",
+        en: "Tap + Add Parcel to add another farm or Manage Parcels to edit existing ones",
+        hi: "नया खेत जोड़ने के लिए + Add Parcel या बदलने के लिए Manage Parcels दबाएं",
+        pa: "ਨਵਾਂ ਖੇਤ ਜੋੜਨ ਲਈ + Add Parcel ਜਾਂ ਸੋਧਣ ਲਈ Manage Parcels ਦਬਾਓ",
       },
       demoAction: { id: "profile_manage", en: "Toggle Manage Parcels", hi: "खेत प्रबंधन दिखाएं", pa: "ਖੇਤ ਪ੍ਰਬੰਧਨ ਵਿਖਾਓ" },
       voice: {
-        en: "Finally, in your Farm Profile, tap any parcel card to switch your active farm, or tap Add Parcel to register a new plot. You can also manage alert channels, Dark mode, and restore deleted parcels within thirty days. You can replay this tour anytime from the question mark icon.",
-        hi: "अंत में, फ़ार्म प्रोफ़ाइल में किसी भी खेत कार्ड पर टैप करके खेत बदलें या नया प्लॉट जोड़ें। आप नोटिफिकेशन चैनल, डार्क थीम और 30-दिन ट्रैश रिकवरी भी यहीं से नियंत्रित कर सकते हैं। ऊपर '?' आइकन से आप यह टूर कभी भी दोबारा देख सकते हैं।",
-        pa: "ਅੰਤ ਵਿੱਚ, ਫਾਰਮ ਪ੍ਰੋਫਾਈਲ ਵਿੱਚ ਕਿਸੇ ਵੀ ਖੇਤ ਕਾਰਡ 'ਤੇ ਟੈਪ ਕਰਕੇ ਖੇਤ ਬਦਲੋ ਜਾਂ ਨਵਾਂ ਪਲਾਟ ਜੋੜੋ। ਤੁਸੀਂ ਇੱਥੋਂ ਅਲਰਟ, ਡਾਰਕ ਥੀਮ ਅਤੇ 30-ਦਿਨ ਰਿਕਵਰੀ ਵੀ ਸੰਭਾਲ ਸਕਦੇ ਹੋ। ਉੱਪਰ '?' ਬਟਨ ਤੋਂ ਇਹ ਟੂਰ ਕਦੇ ਵੀ ਦੁਬਾਰਾ ਚਲਾਓ।",
+        en: "Finally, in your Parcel Switcher, tap any farm card to switch parcels, press Manage Parcels to edit or remove existing plots, or tap Add Parcel to register another farm.",
+        hi: "अंत में, पार्सल स्विचर में किसी भी खेत कार्ड पर टैप करके खेत बदलें, Manage Parcels से मौजूदा खेत संपादित करें, या Add Parcel पर टैप करके एक नया खेत जोड़ें।",
+        pa: "ਅੰਤ ਵਿੱਚ, ਪਾਰਸਲ ਸਵਿੱਚਰ ਵਿੱਚ ਕਿਸੇ ਵੀ ਖੇਤ ਕਾਰਡ 'ਤੇ ਟੈਪ ਕਰਕੇ ਖੇਤ ਬਦਲੋ, Manage Parcels ਨਾਲ ਮੌਜੂਦਾ ਖੇਤ ਸੋਧੋ, ਜਾਂ Add Parcel ਦਬਾ ਕੇ ਨਵਾਂ ਖੇਤ ਜੋੜੋ।",
       },
     },
   ]), []);
@@ -3935,67 +4000,126 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
     return () => stopTourSpeech();
   }, [open, stopTourSpeech]);
 
-  // Switch page in background whenever step changes
+  // Switch page in background whenever step changes (and close search modal if advancing off step 1)
   useEffect(() => {
     if (!open || !cur) return;
+    if (idx !== 0 && searchOpen && onCloseSearch) {
+      onCloseSearch();
+    }
     if (onNavigate && activeTab !== cur.tab) {
       onNavigate(cur.tab);
     }
   }, [open, idx, cur?.tab]);
 
-  // Measure target element & animated tap marker
+  const effectiveTarget = (idx === 0 && searchOpen) ? "global-search-input" : cur?.target;
+  const effectiveTapTarget = (idx === 0 && searchOpen) ? "global-search-input" : (cur?.tapTarget || cur?.target);
+
+  const findVisibleTourEl = useCallback((tourKey) => {
+    if (!tourKey) return null;
+    const list = Array.from(document.querySelectorAll(`[data-tour="${tourKey}"]`));
+    return list.find((el) => {
+      const st = window.getComputedStyle(el);
+      if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 4 && r.height > 4;
+    }) || list[0] || null;
+  }, []);
+
+  // Measure target element & animated tap marker reliably across resize & layout reflows
   const measureTargets = useCallback(() => {
     if (!open || !cur) return;
-    const findVisibleEl = (tourKey) => {
-      if (!tourKey) return null;
-      const list = Array.from(document.querySelectorAll(`[data-tour="${tourKey}"]`));
-      return list.find((el) => {
-        const r = el.getBoundingClientRect();
-        return r.width > 4 && r.height > 4;
-      }) || list[0] || null;
-    };
-    const mainEl = findVisibleEl(cur.target);
-    const tapEl = findVisibleEl(cur.tapTarget) || mainEl;
+    const mainEl = findVisibleTourEl(effectiveTarget);
+    const tapEl = findVisibleTourEl(effectiveTapTarget) || mainEl;
     const spotRect = mainEl ? mainEl.getBoundingClientRect() : null;
     const tapRect = tapEl ? tapEl.getBoundingClientRect() : null;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
     setRects({
       spot: spotRect && spotRect.width > 0 ? {
         top: Math.max(8, spotRect.top - 6),
         left: Math.max(6, spotRect.left - 6),
-        width: Math.min(window.innerWidth - 12, spotRect.width + 12),
-        height: Math.min(window.innerHeight - 16, spotRect.height + 12),
+        width: Math.min(vw - 12, spotRect.width + 12),
+        height: Math.min(vh - 16, spotRect.height + 12),
         rawTop: spotRect.top,
         rawBottom: spotRect.bottom,
       } : null,
-      tap: tapRect && tapRect.width > 0 ? {
-        top: Math.min(window.innerHeight - 54, Math.max(18, tapRect.top + Math.min(34, tapRect.height * 0.25))),
-        left: Math.min(window.innerWidth - 96, Math.max(16, tapRect.left + Math.min(tapRect.width - 36, tapRect.width * 0.72))),
-      } : null,
+      tap: tapRect && tapRect.width > 0 ? (() => {
+        const isSmallIcon = tapRect.width <= 76 && tapRect.height <= 56;
+        const rawTop = isSmallIcon
+          ? tapRect.top + tapRect.height * 0.5 - 16
+          : tapRect.top + Math.min(34, tapRect.height * 0.28);
+        const rawLeft = isSmallIcon
+          ? tapRect.left + tapRect.width * 0.5 - 14
+          : tapRect.left + Math.min(tapRect.width - 34, Math.max(12, tapRect.width * 0.65));
+        const minTop = tapEl && tapEl.closest("header") ? 14 : 70;
+        return {
+          top: Math.min(vh - 54, Math.max(minTop, rawTop)),
+          left: Math.min(vw - 116, Math.max(12, rawLeft)),
+          rawTop: tapRect.top,
+          rawBottom: tapRect.bottom,
+        };
+      })() : null,
     });
-  }, [open, cur]);
+  }, [open, cur, effectiveTarget, effectiveTapTarget, findVisibleTourEl]);
 
   useEffect(() => {
     if (!open || !cur) return undefined;
     const reduced = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t1 = setTimeout(() => {
-      const el = document.querySelector(`[data-tour="${cur.target}"]`);
-      if (el) {
-        try {
-          el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
-        } catch (e) {}
+    const scheduleMeasure = () => {
+      if (rafMeasureRef.current) cancelAnimationFrame(rafMeasureRef.current);
+      rafMeasureRef.current = requestAnimationFrame(measureTargets);
+    };
+    const scrollAndMeasure = () => {
+      const el = findVisibleTourEl(effectiveTarget);
+      const tapEl = findVisibleTourEl(effectiveTapTarget);
+      const anchorEl = tapEl || el;
+      if (anchorEl && !anchorEl.closest("header")) {
+        const r = anchorEl.getBoundingClientRect();
+        const vh = window.innerHeight;
+        const safeTop = 88;
+        const safeBottom = Math.max(190, vh - 260);
+        if (r.top < safeTop || r.bottom > safeBottom) {
+          const desiredTop = Math.max(96, Math.min(180, vh * 0.24));
+          const targetY = window.scrollY + r.top - desiredTop;
+          try {
+            window.scrollTo({ top: Math.max(0, targetY), behavior: reduced ? "auto" : "smooth" });
+          } catch (e) {}
+        }
       }
       measureTargets();
-    }, 150);
-    const t2 = setTimeout(measureTargets, 480);
-    window.addEventListener("resize", measureTargets);
-    window.addEventListener("scroll", measureTargets, true);
+    };
+    const t1 = setTimeout(scrollAndMeasure, 140);
+    const t2 = setTimeout(measureTargets, 420);
+    const t3 = setTimeout(measureTargets, 780);
+
+    let ro = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(scheduleMeasure);
+      ro.observe(document.body);
+      const tEl = findVisibleTourEl(effectiveTarget);
+      const pEl = findVisibleTourEl(effectiveTapTarget);
+      if (tEl) ro.observe(tEl);
+      if (pEl && pEl !== tEl) ro.observe(pEl);
+    }
+
+    const onResizeKeepCentered = () => {
+      scheduleMeasure();
+      setTimeout(measureTargets, 220);
+    };
+    window.addEventListener("resize", onResizeKeepCentered);
+    window.visualViewport?.addEventListener("resize", onResizeKeepCentered);
+    window.addEventListener("scroll", scheduleMeasure, true);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
-      window.removeEventListener("resize", measureTargets);
-      window.removeEventListener("scroll", measureTargets, true);
+      clearTimeout(t3);
+      if (rafMeasureRef.current) cancelAnimationFrame(rafMeasureRef.current);
+      if (ro) ro.disconnect();
+      window.removeEventListener("resize", onResizeKeepCentered);
+      window.visualViewport?.removeEventListener("resize", onResizeKeepCentered);
+      window.removeEventListener("scroll", scheduleMeasure, true);
     };
-  }, [open, idx, activeTab, cur, measureTargets]);
+  }, [open, idx, activeTab, searchOpen, cur, effectiveTarget, effectiveTapTarget, findVisibleTourEl, measureTargets]);
 
   const speakCurrentStep = useCallback((forceSpeak = false) => {
     if (!open || !cur) return;
@@ -4026,7 +4150,10 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
 
   if (!open) return null;
 
-  const dockTop = Boolean(rects.spot && rects.spot.rawTop > window.innerHeight * 0.48 && rects.spot.rawBottom > window.innerHeight * 0.72);
+  const dockTop = Boolean(
+    (rects.tap && rects.tap.rawTop > window.innerHeight * 0.56) ||
+    (rects.spot && rects.spot.rawTop > window.innerHeight * 0.48 && rects.spot.rawBottom > window.innerHeight * 0.72)
+  );
   const tapText = tourLang === "hi" ? "टैप करें" : tourLang === "pa" ? "ਟੈਪ ਕਰੋ" : "Tap here";
 
   return (
@@ -4057,8 +4184,8 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
           <div className="relative flex items-center justify-center w-10 h-10">
             <span className="agro-tap-ripple absolute inset-0 rounded-full border-2 border-[#9CC27B] bg-[#88A76E]/25" />
             <span className="agro-tap-hand relative z-10 w-8 h-8 rounded-full bg-[#14281F] border-2 border-[#9CC27B] text-white flex items-center justify-center shadow-lg">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5" />
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 11V5.5a1.5 1.5 0 013 0V11m0-1.5a1.5 1.5 0 013 0V13m0-1a1.5 1.5 0 013 0v3.5a5 5 0 01-5 5h-1.2a4.5 4.5 0 01-3.6-1.8L6.6 15a1.4 1.4 0 012-1.9L10 14.3V5.5a1.5 1.5 0 013 0" />
               </svg>
             </span>
           </div>
@@ -4070,15 +4197,15 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
 
       {/* Docked Guided Visual + Voice Coach Card */}
       <div
-        className={`fixed left-1/2 -translate-x-1/2 z-[70] w-[calc(100vw-1rem)] max-w-xl px-1 ${
-          dockTop ? "top-16 sm:top-20" : "bottom-16 md:bottom-5"
+        className={`fixed left-1/2 -translate-x-1/2 z-[70] w-[calc(100vw-0.75rem)] max-w-xl px-1 ${
+          dockTop ? "top-[68px] sm:top-20" : "bottom-[68px] md:bottom-5"
         }`}
         role="dialog"
         aria-modal="true"
         aria-label="Platform guided visual and voice tour"
       >
-        <div className="bg-white border-2 border-[#5E7F47] rounded-3xl p-4 sm:p-5 shadow-2xl space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-white border-2 border-[#5E7F47] rounded-2xl sm:rounded-3xl p-3 sm:p-5 shadow-2xl flex flex-col gap-2 sm:gap-2.5 max-h-[44dvh] sm:max-h-[54vh] overflow-hidden">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="px-2.5 py-0.5 rounded-full bg-[#EBF2E4] border border-[#B8CFA6] text-[10px] font-extrabold uppercase tracking-wider text-[#425C31]">
                 {cur.pageLabel[tourLang] || cur.pageLabel.en} · {idx + 1} / {steps.length}
@@ -4113,8 +4240,8 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
             </button>
           </div>
 
-          <div className="space-y-1.5">
-            <h3 className="text-base sm:text-lg font-extrabold text-[#252525]">
+          <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5">
+            <h3 className="text-sm sm:text-lg font-extrabold text-[#252525]">
               <BlurText key={`${idx}-${tourLang}`} text={cur.title[tourLang] || cur.title.en} delay={18} duration={220} />
             </h3>
             <p className="text-xs sm:text-[13px] text-[#3E4F47] leading-relaxed">
@@ -4122,8 +4249,8 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FDF4E7] border border-[#E8CCA4] text-[11px] font-bold text-[#8A5218]">
-                <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 15l-2 5L9 9l11 4-5 2z" />
+                <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 11V5.5a1.5 1.5 0 013 0V11m0-1.5a1.5 1.5 0 013 0V13m0-1a1.5 1.5 0 013 0v3.5a5 5 0 01-5 5h-1.2a4.5 4.5 0 01-3.6-1.8L6.6 15a1.4 1.4 0 012-1.9L10 14.3V5.5a1.5 1.5 0 013 0" />
                 </svg>
                 <span>{cur.tapHint[tourLang] || cur.tapHint.en}</span>
               </div>
@@ -4141,10 +4268,9 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
                 </ClickSpark>
               )}
             </div>
-          </div>
 
           {/* Synchronized Multilingual Voice Tour Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F3F5F0] border border-[#DCE2D5] rounded-2xl px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F3F5F0] border border-[#DCE2D5] rounded-2xl px-3 py-1.5 sm:py-2">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -4197,8 +4323,10 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
               <span>{tourLang === "hi" ? "स्वतः अगला" : tourLang === "pa" ? "ਆਟੋ ਅਗਲਾ" : "Auto-advance"}</span>
             </label>
           </div>
+          </div>
 
-          {/* Clickable Step Dots across all 10 screens */}
+          {/* Clickable Step Dots & Always-Visible Footer */}
+          <div className="shrink-0 space-y-2 pt-0.5">
           <div className="flex items-center gap-1">
             {steps.map((s, i) => (
               <button
@@ -4206,14 +4334,14 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
                 type="button"
                 aria-label={`Step ${i + 1}: ${s.title.en}`}
                 onClick={() => setIdx(i)}
-                className={`agro-inline-micro min-h-[16px] h-2 flex-1 rounded-full transition ${
+                className={`agro-inline-micro min-h-[12px] h-1.5 sm:h-2 flex-1 rounded-full transition ${
                   i === idx ? "bg-[#5E7F47]" : i < idx ? "bg-[#88A76E]" : "bg-[#DCE2D5] hover:bg-[#B8CFA6]"
                 }`}
               />
             ))}
           </div>
 
-          <div className="flex items-center justify-between gap-2 pt-0.5">
+          <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               disabled={idx === 0}
@@ -4239,6 +4367,7 @@ function OnboardingTourModal({ open, lang = "en", activeTab = "dashboard", onNav
                 {tourLang === "hi" ? "टूर पूरा करें ✓" : tourLang === "pa" ? "ਟੂਰ ਪੂਰਾ ਕਰੋ ✓" : "Finish Tour ✓"}
               </button>
             )}
+          </div>
           </div>
         </div>
       </div>
@@ -4885,7 +5014,7 @@ function App() {
     { id: "diagnosis", label: t("nav_diagnosis", "Diagnosis Lab"), shortLabel: lang === "hi" ? "जांच" : lang === "pa" ? "ਜਾਂਚ" : "Scan", icon: "M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" },
     { id: "geospatial", label: t("nav_geospatial", "GIS Farm Map"), shortLabel: lang === "hi" ? "मानचित्र" : lang === "pa" ? "ਨਕਸ਼ਾ" : "Map", icon: "M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" },
     { id: "analytics", label: t("nav_climate", "Climate Analytics"), shortLabel: lang === "hi" ? "मौसम" : lang === "pa" ? "ਮੌਸਮ" : "Climate", icon: "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" },
-    { id: "advisory", label: t("nav_crops", "104 Crops Guide"), shortLabel: lang === "hi" ? "फसलें" : lang === "pa" ? "ਫ਼ਸਲਾਂ" : "Crops", icon: "M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" },
+    { id: "advisory", label: t("nav_my_crop", agroTr(lang, "My Crop Guide", "मेरी फसल गाइड", "ਮੇਰੀ ਫ਼ਸਲ ਗਾਈਡ")), shortLabel: lang === "hi" ? "मेरी फसल" : lang === "pa" ? "ਮੇਰੀ ਫ਼ਸਲ" : "My Crop", icon: "M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" },
     { id: "assistant", label: t("nav_chat", "Kisan AI Assistant"), shortLabel: lang === "hi" ? "किसान AI" : lang === "pa" ? "ਕਿਸਾਨ AI" : "Kisan AI", icon: "M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" },
   ];
   const navItems = allNavItems.filter((item) => !item.roles || item.roles.some((r) => effectiveRole.includes(r) || r === "farmer"));
@@ -4988,7 +5117,7 @@ function App() {
       {/* 1. HORIZONTAL TOP NAVIGATION — INVISIBLE ON AUTHENTICATION OR ONBOARDING */}
       {!isAuthScreen && !needsOnboarding && (
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#DCE2D5] shadow-xs select-none">
-        <div className="w-full px-2 sm:px-4 xl:px-5 h-14 sm:h-16 flex items-center justify-between gap-1 sm:gap-2 2xl:gap-4">
+        <div className="w-full px-2 sm:px-4 xl:px-5 min-h-14 sm:min-h-16 py-1 flex items-center justify-between gap-1 sm:gap-2 2xl:gap-4">
           
           {/* LEFT: BRAND TITLE WITH OFFICIAL LOGO */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
@@ -5300,6 +5429,7 @@ function App() {
             dailyPrediction={dailyPrediction}
             onRefreshDaily={() => setTelemetryTick((n) => n + 1)}
             onToast={showToast}
+            tourActive={showTourModal}
           />
         )}
         {!isAuthScreen && !needsOnboarding && activeTab === "diagnosis" && (
@@ -5336,6 +5466,9 @@ function App() {
           <AdvisoryView
             lang={lang}
             parcel={currentParcel}
+            parcels={parcels}
+            onSelectParcel={(id) => setCurrentParcelId(id)}
+            onOpenParcelModal={(mode, parcelObj = null) => setParcelModal({ mode, parcel: parcelObj })}
             onNavigate={(tab) => setActiveTab(tab)}
           />
         )}
@@ -5505,6 +5638,7 @@ function App() {
       <GlobalSearchModal
         open={showSearchModal}
         lang={lang}
+        plantedCrops={parcels.map((p) => p.crop).filter(Boolean)}
         onClose={() => setShowSearchModal(false)}
         onNavigate={(tab) => setActiveTab(tab)}
         onSelectParcel={(id) => setCurrentParcelId(id)}
@@ -5515,16 +5649,22 @@ function App() {
         open={showTourModal}
         lang={lang}
         activeTab={activeTab}
+        searchOpen={showSearchModal}
+        onCloseSearch={() => setShowSearchModal(false)}
         onNavigate={(tab) => setActiveTab(tab)}
         onSetLang={(nextLang) => updateSyncedPreferences({ language: nextLang })}
         onTriggerTourDemo={(actionId) => {
           if (actionId === "open_search") setShowSearchModal(true);
           else if (actionId === "play_briefing") document.querySelector('[data-tour="dash-voice-btn"]')?.click();
-          else if (actionId === "focus_sgi") document.querySelector('[data-tour="dash-sgi-card"] button')?.focus();
+          else if (actionId === "focus_sgi") document.querySelector('[data-tour="dash-sgi-btn"]')?.click();
           else if (actionId === "toggle_curve") document.querySelector('[data-tour="dash-curve-toggle"]')?.click();
-          else if (actionId === "diag_sample") document.querySelector('[data-tour="diag-upload"] [data-sample-card]')?.click();
-          else if (actionId === "geo_satellite") document.querySelector('[data-tour="geo-layers"] button:nth-of-type(2)')?.click();
+          else if (actionId === "diag_sample") document.querySelector('[data-tour="diag-sample-first"]')?.click();
+          else if (actionId === "open_first_report") document.querySelector('[data-tour="dash-view-report"]')?.click();
+          else if (actionId === "geo_satellite") document.querySelector('[data-tour="geo-satellite-btn"]')?.click();
+          else if (actionId === "analytics_sync") document.querySelector('[data-tour="analytics-sync-btn"]')?.click();
+          else if (actionId === "mandi_refresh") document.querySelector('[data-tour="mandi-refresh-btn"]')?.click();
           else if (actionId === "advisory_crop") document.querySelector('[data-tour="advisory-mycrop"]')?.click();
+          else if (actionId === "assistant_starter") document.querySelector('[data-tour="assistant-starter-first"]')?.click();
           else if (actionId === "profile_manage") document.querySelector('[data-tour="profile-manage-btn"]')?.click();
         }}
         onSkip={() => {
@@ -5553,7 +5693,7 @@ function App() {
 // =========================================================================
 // 3. MASTER DASHBOARD VIEW (TeamHub Reference Structure)
 // =========================================================================
-function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpenParcelModal, onDeleteParcel, deletingParcelId, reports, onOpenReport, onNavigate, currentUser, liveForecast, dailyPrediction, onRefreshDaily, onToast, lang }) {
+function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpenParcelModal, onDeleteParcel, deletingParcelId, reports, onOpenReport, onNavigate, currentUser, liveForecast, dailyPrediction, onRefreshDaily, onToast, lang, tourActive = false }) {
   const t = (k, d) => (window.t ? window.t(k, d) : (d || k));
   const [curveMode, setCurveMode] = useState("diurnal");
   const [hoveredCurveIdx, setHoveredCurveIdx] = useState(null);
@@ -6042,6 +6182,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
             <div className="text-xs font-bold text-[#646E62] flex items-center">
               <span>{t("card_sporulation_sgi", "Sporulation SGI")}</span>
               <AgroTooltip
+                tourId="dash-sgi-btn"
                 term="Sporulation Growth Index (SGI)"
                 description="0–10 fungal spore germination risk model driven by ambient temperature, relative humidity, and leaf wetness duration."
               />
@@ -6698,7 +6839,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
         </div>
 
         {(!reports || reports.length === 0) ? (
-          <div className="p-8 text-center bg-[#EBF2E4] rounded-2xl border border-dashed border-[#B8CFA6] space-y-3">
+          <div className="p-6 sm:p-8 text-center bg-[#EBF2E4] rounded-2xl border border-dashed border-[#B8CFA6] space-y-3">
             <div className="w-11 h-11 rounded-xl bg-white border border-[#B8CFA6] text-[#5E7F47] flex items-center justify-center mx-auto shadow-xs">
               <AgroIcon name="microscope" className="w-5 h-5" />
             </div>
@@ -6706,12 +6847,33 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
             <p className="text-xs text-[#646E62] max-w-md mx-auto">
               {t("rep_empty_desc", "Upload or capture a leaf photo from your parcel to run SAHI neural vision diagnosis and view personalized reports here.")}
             </p>
-            <button
-              onClick={() => onNavigate("diagnosis")}
-              className="th-btn-primary text-xs px-5 py-2.5 rounded-xl font-extrabold shadow-xs"
-            >
-              {t("rep_first_scan_btn", "Run First Specimen Scan")}
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                onClick={() => onNavigate("diagnosis")}
+                className="th-btn-primary text-xs px-5 py-2.5 rounded-xl font-extrabold shadow-xs"
+              >
+                {t("rep_first_scan_btn", "Run First Specimen Scan")}
+              </button>
+              {tourActive && (
+                <button
+                  type="button"
+                  data-tour="dash-view-report"
+                  onClick={() => onOpenReport && onOpenReport({
+                    id: "SAMPLE-TOUR-01",
+                    condition: "Early Blight (Sample Tour Preview)",
+                    crop: parcel?.crop || "Wheat",
+                    confidence_percent: 94.2,
+                    severity: "Moderate",
+                    risk_score: 48,
+                    immediate_action: "Sample preview showing what a clinical diagnostic certificate looks like once you scan a leaf in Diagnosis Lab.",
+                    organic_treatment: "Apply neem-based botanical protectant @ 5 ml/L during cool morning spray window.",
+                  })}
+                  className="px-4 py-2.5 rounded-xl bg-white border border-[#5E7F47] text-xs font-extrabold text-[#425C31] hover:bg-[#F3F5F0] transition shadow-xs"
+                >
+                  View Report →
+                </button>
+              )}
+            </div>
           </div>
         ) : (
         <>
@@ -6749,6 +6911,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
                   <div className="flex items-center justify-between pt-1 border-t border-[#DCE2D5]/70">
                     <span className="font-bold text-[#3E4F47] tabular-nums">{confNum.toFixed(1)}% Conf.</span>
                     <button
+                      data-tour={i === 0 ? "dash-view-report" : undefined}
                       onClick={() => (onOpenReport ? onOpenReport(row) : onNavigate("diagnosis"))}
                       className="text-xs font-extrabold text-[#5E7F47] hover:text-[#3E4F47]"
                     >
@@ -6810,6 +6973,7 @@ function DashboardView({ parcel, parcels, currentParcelId, onSelectParcel, onOpe
                       <td className="py-3 text-[#646E62] max-w-xs truncate" title={actionSummary}>{actionSummary}</td>
                       <td className="py-3 text-right pr-1">
                         <button
+                          data-tour={i === 0 ? "dash-view-report" : undefined}
                           onClick={() => (onOpenReport ? onOpenReport(row) : onNavigate("diagnosis"))}
                           className="text-xs font-bold text-[#5E7F47] hover:text-[#3E4F47] transition"
                         >
@@ -7075,12 +7239,13 @@ function DiagnosisView({ parcel, currentUser, onNavigate, onToast, onNewReport, 
           </div>
           <ClickSpark block sparkColor="#5E7F47" sparkRadius={16} sparkSize={7}>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {SAMPLE_SPECIMENS.map((s) => {
+              {SAMPLE_SPECIMENS.map((s, sIdx) => {
                 const isSelected = activeSampleId === s.id;
                 return (
                   <div
                     key={s.id}
                     data-sample-card={s.id}
+                    data-tour={sIdx === 0 ? "diag-sample-first" : undefined}
                     onClick={() => handleSelectSample(s)}
                     className={`p-2.5 rounded-xl border transition cursor-pointer text-left space-y-1.5 ${
                       isSelected
@@ -7570,14 +7735,22 @@ function GeospatialView({ parcel, parcels = [], lang }) {
   const [farms, setFarms] = useState([]);
   const [selectedFarm, setSelectedFarm] = useState(null);
   const [filter, setFilter] = useState("all");
-  const [activeBasemap, setActiveBasemap] = useState("osm");
+  const [activeBasemap, setActiveBasemap] = useState("esri_sat");
   const [showBuffers, setShowBuffers] = useState(true);
-  const [currentZoom, setCurrentZoom] = useState(8.5);
+  const [currentZoom, setCurrentZoom] = useState(parcels?.length > 0 ? 12.5 : 8.5);
   const [mapCenter, setMapCenter] = useState({ lat: parcel?.lat || 23.2324, lon: parcel?.lon || 87.8615 });
   const [mapReady, setMapReady] = useState(false);
 
-  // 100% Free Open-Source Basemaps (Zero API Key, Zero Commercial Restrictions)
+  // 100% Free Open-Source Basemaps (Satellite first by default so fields are visually clear)
   const FREE_BASEMAPS = {
+    esri_sat: {
+      name: t("basemap_sat", "Open Satellite"),
+      tag: t("basemap_sat_tag", "Orthophoto Field View"),
+      icon: "satellite",
+      url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      attribution: 'Tiles &copy; Esri &mdash; Open GIS Community',
+      maxZoom: 19,
+    },
     osm: {
       name: t("basemap_osm", "OpenStreetMap"),
       tag: t("basemap_osm_tag", "Standard Open-Source"),
@@ -7594,14 +7767,6 @@ function GeospatialView({ parcel, parcels = [], lang }) {
       subdomains: ["a", "b", "c"],
       attribution: '&copy; <a href="https://opentopomap.org" target="_blank">OpenTopoMap</a> (&copy; OSM)',
       maxZoom: 17,
-    },
-    esri_sat: {
-      name: t("basemap_sat", "Open Satellite"),
-      tag: t("basemap_sat_tag", "Orthophoto Field View"),
-      icon: "satellite",
-      url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      attribution: 'Tiles &copy; Esri &mdash; Open GIS Community',
-      maxZoom: 19,
     },
     osm_hot: {
       name: t("basemap_clean", "OSM Agro-Clean"),
@@ -7649,9 +7814,14 @@ function GeospatialView({ parcel, parcels = [], lang }) {
       }));
       const combined = [...ownPoints, ...regionalPoints];
       setFarms(combined);
-      if (combined.length > 0) setSelectedFarm(combined[0]);
-      if (mapInstanceRef.current && parcel?.lat && parcel?.lon) {
-        mapInstanceRef.current.flyTo([parcel.lat, parcel.lon], 9.5, { duration: 1.0 });
+      const preferredOwn = ownPoints.find((op) => op.farm_id === parcel?.id) || ownPoints[0];
+      if (preferredOwn) {
+        setSelectedFarm(preferredOwn);
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.flyTo([preferredOwn.latitude, preferredOwn.longitude], 12.5, { duration: 1.0 });
+        }
+      } else if (combined.length > 0) {
+        setSelectedFarm(combined[0]);
       }
     });
   }, [parcel?.id, parcels?.length]);
@@ -7672,11 +7842,11 @@ function GeospatialView({ parcel, parcels = [], lang }) {
       if (w === 0 || h === 0) return;
 
       try {
-        const initialCfg = FREE_BASEMAPS[activeBasemap] || FREE_BASEMAPS.osm;
+        const initialCfg = FREE_BASEMAPS[activeBasemap] || FREE_BASEMAPS.esri_sat;
 
         const map = L.map(container, {
-          center: [23.2324, 87.8615],
-          zoom: 8.5,
+          center: [parcel?.lat || 23.2324, parcel?.lon || 87.8615],
+          zoom: parcels?.length > 0 ? 12.5 : 8.5,
           minZoom: 4,
           maxZoom: 19,
           zoomControl: true,
@@ -7908,6 +8078,7 @@ function GeospatialView({ parcel, parcels = [], lang }) {
                 return (
                   <button
                     key={key}
+                    data-tour={key === "esri_sat" ? "geo-satellite-btn" : undefined}
                     onClick={() => switchBasemap(key)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
                       isAct
@@ -8247,11 +8418,12 @@ function AnalyticsView({ parcel, liveForecast: parentLiveForecast, dailyPredicti
             </span>
             <button
               type="button"
+              data-tour="analytics-sync-btn"
               onClick={handleSyncPredictionNow}
               disabled={syncingPred}
               className="px-3 py-1 rounded-full bg-white border border-[#DCE2D5] hover:border-[#88A76E] text-[11px] font-bold text-[#3E4F47] transition disabled:opacity-50"
             >
-              {syncingPred ? "Syncing..." : t("climate_sync_now", "Sync Live")} ({lastUpdatedLabel})
+              {syncingPred ? "Syncing..." : t("climate_sync_now", "Sync Now")} ({lastUpdatedLabel})
             </button>
           </div>
         </div>
@@ -8480,6 +8652,7 @@ function AnalyticsView({ parcel, liveForecast: parentLiveForecast, dailyPredicti
             <span className="text-[11px] font-semibold text-[#646E62]">{t("climate_rates_unit", "Rates per Quintal (100 kg)")}</span>
             <button
               type="button"
+              data-tour="mandi-refresh-btn"
               onClick={() => fetchRealtimeMarket(true)}
               disabled={syncingMarket}
               className="px-2.5 py-1 rounded-lg bg-[#F3F5F0] border border-[#DCE2D5] hover:border-[#88A76E] text-[11px] font-bold text-[#3E4F47] transition disabled:opacity-50"
@@ -8541,13 +8714,10 @@ function AnalyticsView({ parcel, liveForecast: parentLiveForecast, dailyPredicti
 }
 
 // =========================================================================
-// 7. 104 CROPS GUIDE VIEW (Complete Agronomic Registry of all 104 Crops)
+// 7. MY PLANTED CROP GUIDE (Farmer View — Planted Parcel Crops Only)
 // =========================================================================
-function AdvisoryView({ lang, parcel, onNavigate }) {
+function AdvisoryView({ lang, parcel, parcels = [], onSelectParcel, onOpenParcelModal, onNavigate }) {
   const t = (k, d) => (window.t ? window.t(k, d) : (d || k));
-  const [filter, setFilter] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("All");
-  const [viewMode, setViewMode] = useState("handbook");
 
   const [crops, setCrops] = useState(() => {
     if (typeof window !== "undefined" && window.CROPS_104_DATA && Array.isArray(window.CROPS_104_DATA) && window.CROPS_104_DATA.length >= 100) {
@@ -8556,10 +8726,11 @@ function AdvisoryView({ lang, parcel, onNavigate }) {
     return [];
   });
 
-  const [selectedCropName, setSelectedCropName] = useState(() => {
-    const active = parcel?.crop || "";
-    return active || "Wheat";
-  });
+  const [selectedCropName, setSelectedCropName] = useState(() => parcel?.crop || "");
+
+  useEffect(() => {
+    if (parcel?.crop) setSelectedCropName(parcel.crop);
+  }, [parcel?.crop, parcel?.id]);
 
   useEffect(() => {
     window.AgriAPI.getCrops().then((data) => {
@@ -8569,42 +8740,34 @@ function AdvisoryView({ lang, parcel, onNavigate }) {
     });
   }, []);
 
-  const categories = [
-    { key: "All", label: `All (${crops.length || 104})` },
-    { key: "Cereals & Millets", label: "Cereals & Millets" },
-    { key: "Pulses & Legumes", label: "Pulses & Legumes" },
-    { key: "Oilseeds", label: "Oilseeds" },
-    { key: "Vegetables", label: "Vegetables" },
-    { key: "Fruits & Nuts", label: "Fruits & Nuts" },
-    { key: "Spices & Plantation", label: "Spices & Plantation" },
-    { key: "Cash & Commercial", label: "Cash & Commercial" },
-  ];
+  const plantedParcels = Array.isArray(parcels) ? parcels : [];
+  const plantedCrops = useMemo(() => {
+    const seen = new Set();
+    const out = [];
+    plantedParcels.forEach((p) => {
+      const cname = String(p?.crop || "").trim();
+      if (!cname) return;
+      const key = cname.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ cropName: cname, parcel: p });
+    });
+    return out;
+  }, [plantedParcels]);
 
-  const filtered = crops.filter((c) => {
-    const q = filter.trim().toLowerCase();
-    const matchesQuery =
-      !q ||
-      (c.display_name || c.crop_name || "").toLowerCase().includes(q) ||
-      (c.category || "").toLowerCase().includes(q) ||
-      (c.fertilisers || "").toLowerCase().includes(q) ||
-      (c.common_disease || "").toLowerCase().includes(q) ||
-      (c.critical_micronutrients || "").toLowerCase().includes(q);
-    if (!matchesQuery) return false;
-    if (selectedCategory === "All") return true;
-    return c.category === selectedCategory;
-  });
-
-  // Resolve selected crop inside filtered list gracefully (exact or partial match on active parcel crop, else first)
-  const resolvedIndex = (() => {
-    if (!filtered.length) return -1;
-    const targetLower = (selectedCropName || "").toLowerCase();
-    let idx = filtered.findIndex((c) => (c.crop_name || "").toLowerCase() === targetLower);
-    if (idx >= 0) return idx;
-    idx = filtered.findIndex((c) => (c.crop_name || "").toLowerCase().includes(targetLower) || targetLower.includes((c.crop_name || "").toLowerCase()));
-    return idx >= 0 ? idx : 0;
-  })();
-
-  const activeCrop = resolvedIndex >= 0 ? filtered[resolvedIndex] : (crops[0] || null);
+  const activeTargetCrop = selectedCropName || plantedCrops[0]?.cropName || "";
+  const activeCrop = useMemo(() => {
+    if (!plantedCrops.length || !crops.length) return null;
+    const targetLower = activeTargetCrop.toLowerCase();
+    return (
+      crops.find((c) => String(c.crop_name || "").toLowerCase() === targetLower) ||
+      crops.find((c) => {
+        const cn = String(c.crop_name || "").toLowerCase();
+        return cn.includes(targetLower) || targetLower.includes(cn);
+      }) ||
+      null
+    );
+  }, [crops, plantedCrops.length, activeTargetCrop]);
 
   const getCategoryColor = (cat) => {
     switch (cat) {
@@ -8624,408 +8787,283 @@ function AdvisoryView({ lang, parcel, onNavigate }) {
 
   return (
     <div className="space-y-5">
-
-      {/* Clean Editorial Header + Controls Card */}
+      {/* Header Card Scoped Strictly to Farmer's Planted Crop(s) */}
       <div data-tour="advisory-main" className="th-card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#DCE2D5] pb-4">
           <div>
             <h2 className="text-xl font-extrabold text-[#252525]">
-              <BlurText text={t("crops_guide_title", "104 Comprehensive Crops Agronomic Guide")} delay={35} duration={340} />
+              <BlurText text={agroTr(lang, "My Planted Crop Agronomy Protocol", "मेरी रोपी गई फसल का कृषि प्रोटोकॉल", "ਮੇਰੀ ਬੀਜੀ ਫ਼ਸਲ ਦਾ ਖੇਤੀ ਪ੍ਰੋਟੋਕੋਲ")} delay={35} duration={340} />
             </h2>
             <p className="text-xs text-[#646E62] mt-0.5">
-              {t("crops_guide_subtitle", "Scientific fertilization schedules, optimal microclimates, and disease management across all 104 Indian agricultural crops.")}
+              {agroTr(
+                lang,
+                "Tailored N-P-K ratios, soil pH targets, microclimate limits, and disease protection strictly for crops planted on your farm.",
+                "केवल आपके खेतों में रोपी गई फसलों के लिए सटीक N-P-K अनुपात, मिट्टी pH, मौसम सीमाएं और रोग सुरक्षा।",
+                "ਸਿਰਫ਼ ਤੁਹਾਡੇ ਖੇਤਾਂ ਵਿੱਚ ਬੀਜੀਆਂ ਫ਼ਸਲਾਂ ਲਈ ਸਹੀ N-P-K ਤੱਤ, ਮਿੱਟੀ pH, ਮੌਸਮ ਹੱਦਾਂ ਅਤੇ ਬਿਮਾਰੀ ਸੁਰੱਖਿਆ।"
+              )}
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap">
-            {parcel?.crop && (
-              <ClickSpark sparkColor="#5E7F47" sparkRadius={14} sparkSize={6}>
+          <div className="flex items-center gap-2 flex-wrap">
+            {plantedCrops.length > 0 ? (
+              plantedCrops.map((item) => {
+                const isSel = item.cropName.toLowerCase() === activeTargetCrop.toLowerCase();
+                return (
+                  <button
+                    key={item.cropName}
+                    type="button"
+                    data-tour={isSel ? "advisory-mycrop" : undefined}
+                    onClick={() => {
+                      setSelectedCropName(item.cropName);
+                      if (onSelectParcel && item.parcel?.id) onSelectParcel(item.parcel.id);
+                    }}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold border transition inline-flex items-center gap-1.5 ${
+                      isSel
+                        ? "bg-[#5E7F47] text-white border-[#5E7F47] shadow-xs"
+                        : "bg-[#EBF2E4] text-[#425C31] border-[#B8CFA6] hover:bg-[#DCE2D5]/70"
+                    }`}
+                  >
+                    <AgroIcon name="leaf" className={`w-3.5 h-3.5 ${isSel ? "text-white" : "text-[#5E7F47]"}`} />
+                    <span>{item.cropName} · {item.parcel?.shortName || item.parcel?.name}</span>
+                  </button>
+                );
+              })
+            ) : (
+              onOpenParcelModal && (
                 <button
                   type="button"
                   data-tour="advisory-mycrop"
-                  onClick={() => {
-                    setSelectedCategory("All");
-                    setFilter("");
-                    setSelectedCropName(parcel.crop);
-                    setViewMode("handbook");
-                  }}
-                  className="px-3 py-2 rounded-xl bg-[#EBF2E4] border border-[#B8CFA6] text-xs font-bold text-[#425C31] hover:bg-[#DCE2D5]/60 transition inline-flex items-center gap-1.5"
+                  onClick={() => onOpenParcelModal("add")}
+                  className="th-btn-primary text-xs px-4 py-2 rounded-xl font-bold shadow-xs"
                 >
-                  <AgroIcon name="leaf" className="w-3.5 h-3.5 text-[#5E7F47]" />
-                  <span>{agroTr(lang, "My Crop", "मेरी फसल", "ਮੇਰੀ ਫ਼ਸਲ")}: {parcel.crop}</span>
+                  + {t("add_parcel_btn", "Add Farm Parcel")}
                 </button>
-              </ClickSpark>
+              )
             )}
-
-            <div className="relative">
-              <span className="absolute left-3 top-2.5 text-[#646E62] pointer-events-none">
-                <AgroIcon name="search" className="w-3.5 h-3.5" />
-              </span>
-              <input
-                type="text"
-                placeholder={t("crops_search_placeholder", "Search crop, disease, or nutrient...")}
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                className="bg-[#F3F5F0] border border-[#DCE2D5] rounded-xl text-xs pl-8 pr-3 py-2 text-[#252525] w-64 focus:ring-2 focus:ring-[#88A76E] focus:outline-none placeholder-[#646E62]"
-              />
-            </div>
-
-            {filter && (
-              <button
-                type="button"
-                onClick={() => setFilter("")}
-                className="text-xs text-[#646E62] hover:text-[#252525] font-bold px-1.5 py-1"
-              >
-                {t("crops_clear", "Clear")}
-              </button>
-            )}
-
-            <div className="flex items-center gap-1 bg-[#F3F5F0] p-1 rounded-xl border border-[#DCE2D5] text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setViewMode("handbook")}
-                className={`px-3 py-1 rounded-lg transition ${viewMode === "handbook" ? "bg-[#5E7F47] text-white shadow-xs" : "text-[#646E62] hover:text-[#252525]"}`}
-              >
-                {agroTr(lang, "Handbook", "पुस्तिका", "ਕਿਤਾਬਚਾ")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("table")}
-                className={`px-3 py-1 rounded-lg transition ${viewMode === "table" ? "bg-[#5E7F47] text-white shadow-xs" : "text-[#646E62] hover:text-[#252525]"}`}
-              >
-                {agroTr(lang, "Matrix Table", "तालिका दृश्य", "ਟੇਬਲ ਵਿਊ")}
-              </button>
-            </div>
           </div>
-        </div>
-
-        {/* Category Filter Bar */}
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex flex-wrap gap-1.5">
-            {categories.map((cat) => {
-              const isAct = selectedCategory === cat.key;
-              return (
-                <button
-                  key={cat.key}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat.key)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                    isAct
-                      ? "bg-[#5E7F47] text-white shadow-xs"
-                      : "bg-[#F3F5F0] text-[#3E4F47] border border-[#DCE2D5] hover:bg-[#EBF2E4]/70"
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
-          </div>
-          <span className="text-xs font-semibold text-[#646E62] tabular-nums">
-            {filtered.length} matching crops
-          </span>
         </div>
       </div>
 
-      {/* Main Content Area: Master-Detail Handbook OR Matrix Table */}
-      {viewMode === "table" ? (
-        <div className="th-card p-4 overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-[#F3F5F0] border-b border-[#DCE2D5] text-[#646E62] font-bold">
-                <th className="py-2.5 px-3">Crop</th>
-                <th className="py-2.5 px-3">Category</th>
-                <th className="py-2.5 px-3">Ideal N-P-K (kg/ha)</th>
-                <th className="py-2.5 px-3">Soil pH</th>
-                <th className="py-2.5 px-3">Temp / RH</th>
-                <th className="py-2.5 px-3">Primary Pathology Risk</th>
-                <th className="py-2.5 px-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#DCE2D5]">
-              {filtered.map((c, i) => {
-                const isCur = activeCrop && activeCrop.crop_name === c.crop_name;
-                return (
-                  <tr
-                    key={c.crop_name || i}
-                    onClick={() => { setSelectedCropName(c.crop_name); setViewMode("handbook"); }}
-                    className={`cursor-pointer transition ${isCur ? "bg-[#EBF2E4]/70" : "hover:bg-[#F5F6E0]"}`}
-                  >
-                    <td className="py-2.5 px-3 font-extrabold text-[#252525]">{c.display_name || c.crop_name}</td>
-                    <td className="py-2.5 px-3">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${getCategoryColor(c.category)}`}>
-                        {c.category}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 font-mono font-bold text-[#252525] tabular-nums">{c.ideal_n} - {c.ideal_p} - {c.ideal_k}</td>
-                    <td className="py-2.5 px-3 font-bold text-[#3E4F47] tabular-nums">{c.optimal_ph}</td>
-                    <td className="py-2.5 px-3 text-[#3E4F47] tabular-nums">{c.optimal_temp_c}°C • {c.optimal_humidity_pct}%</td>
-                    <td className="py-2.5 px-3 text-[#646E62] max-w-xs truncate" title={c.common_disease}>{c.common_disease || "—"}</td>
-                    <td className="py-2.5 px-3 text-right font-bold text-[#5E7F47]">Open Dossier →</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      {plantedCrops.length === 0 ? (
+        <div className="th-card p-8 text-center space-y-3 border-2 border-dashed border-[#B8CFA6] bg-[#F8FAF5]">
+          <div className="w-12 h-12 rounded-2xl bg-white border border-[#B8CFA6] text-[#5E7F47] flex items-center justify-center mx-auto shadow-xs">
+            <AgroIcon name="leaf" className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-extrabold text-[#252525]">
+            {agroTr(lang, "No Planted Farm Parcels Registered Yet", "अभी कोई रोपी गई फसल पंजीकृत नहीं है", "ਅਜੇ ਕੋਈ ਬੀਜੀ ਫ਼ਸਲ ਦਰਜ ਨਹੀਂ ਹੈ")}
+          </h3>
+          <p className="text-xs text-[#646E62] max-w-lg mx-auto leading-relaxed">
+            {agroTr(
+              lang,
+              "Add your farm parcel and select the crop you planted to unlock its customized NPK nutrition plan, optimal soil pH band, and disease thresholds.",
+              "अपना खेत जोड़ें और रोपी गई फसल चुनें ताकि आपको सटीक NPK पोषण, मिट्टी pH और रोग सुरक्षा प्रोटोकॉल मिल सके।",
+              "ਆਪਣਾ ਖੇਤ ਜੋੜੋ ਅਤੇ ਬੀਜੀ ਫ਼ਸਲ ਚੁਣੋ ਤਾਂ ਜੋ ਤੁਹਾਨੂੰ ਸਹੀ NPK ਖਾਦ, ਮਿੱਟੀ pH ਅਤੇ ਬਿਮਾਰੀ ਪ੍ਰੋਟੋਕੋਲ ਮਿਲ ਸਕੇ।"
+            )}
+          </p>
+          {onOpenParcelModal && (
+            <button
+              type="button"
+              onClick={() => onOpenParcelModal("add")}
+              className="th-btn-primary text-xs px-5 py-2.5 rounded-xl font-extrabold shadow-xs"
+            >
+              + {t("add_parcel_btn", "Add Farm Parcel")}
+            </button>
+          )}
         </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      ) : activeCrop ? (
+        <FadeContent trigger="load" yOffset={8} duration={320} key={activeCrop.crop_name}>
+          <div className="th-card p-6 space-y-5">
+            {/* Dossier Header */}
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#DCE2D5] pb-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h3 className="text-2xl font-extrabold text-[#252525] tracking-tight">
+                    {activeCrop.display_name || activeCrop.crop_name}
+                  </h3>
+                  <span className={`text-xs font-bold px-2.5 py-0.5 rounded-md border ${getCategoryColor(activeCrop.category)}`}>
+                    {activeCrop.category}
+                  </span>
+                </div>
+                <p className="text-xs text-[#646E62]">
+                  Primary Pathology Watch: <b className="text-[#96473A]">{activeCrop.common_disease || "Foliar Blight"}</b>
+                </p>
+              </div>
 
-          {/* LEFT DIRECTORY (4 COLS): Searchable AnimatedList of Crops */}
-          <div className="lg:col-span-4 th-card p-3 space-y-2.5">
-            <div className="flex items-center justify-between px-1 pb-1.5 border-b border-[#DCE2D5]">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#646E62]">
-                {agroTr(lang, "Crop Index", "फसल सूची", "ਫ਼ਸਲ ਸੂਚੀ")} ({filtered.length})
-              </span>
-              <span className="text-[10px] text-[#646E62]">{agroTr(lang, "Click or ↑↓ arrows", "चुनें या ↑↓ तीर दबाएं", "ਚੁਣੋ ਜਾਂ ↑↓ ਤੀਰ ਦਬਾਓ")}</span>
+              {onNavigate && (
+                <ClickSpark sparkColor="#FFFFFF" sparkRadius={14} sparkSize={6}>
+                  <Magnet padding={18} magnetStrength={8}>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate("diagnosis")}
+                      className="th-btn-primary text-xs px-3.5 py-2 rounded-xl font-bold shadow-xs"
+                    >
+                      <AgroIcon name="microscope" className="w-3.5 h-3.5" />
+                      <span>Scan {activeCrop.crop_name} Leaf</span>
+                    </button>
+                  </Magnet>
+                </ClickSpark>
+              )}
             </div>
 
-            {filtered.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[#646E62]">
-                {agroTr(lang, `No crops matched “${filter}”. Try another keyword.`, `“${filter}” से कोई फसल नहीं मिली।`, `“${filter}” ਨਾਲ ਕੋਈ ਫ਼ਸਲ ਨਹੀਂ ਮਿਲੀ।`)}
-              </div>
-            ) : (
-              <AnimatedList
-                items={filtered}
-                selectedIndex={resolvedIndex}
-                onItemSelect={(c) => setSelectedCropName(c.crop_name)}
-                selectOnHover={false}
-                enableArrowNavigation={true}
-                animation="fade"
-                animateOnce={true}
-                stagger={0.015}
-                showGradients={true}
-                fadeSize={28}
-                displayScrollbar={true}
-                frame={false}
-                theme="auto"
-                accentColor="#88A76E"
-                radius={12}
-                gap={8}
-                width="100%"
-                maxHeight={560}
-                itemClassName="animated-list__item--custom"
-                renderItem={(c, _idx, isSel) => (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`text-[13px] font-extrabold truncate ${isSel ? "text-[#425C31]" : "text-[#252525]"}`}>
-                        {c.display_name || c.crop_name}
-                      </span>
-                      <span className={`text-[9px] font-bold px-2 py-0.5 rounded-md border shrink-0 ${getCategoryColor(c.category)}`}>
-                        {c.category}
+            {/* Visual NPK Ratio + Soil pH & Climate Matrix */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Macro Nutrient Ratio Panel */}
+              <div className="p-4 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-[#252525]">Target N-P-K Nutrient Profile</span>
+                  <span className="text-[11px] font-bold text-[#646E62] tabular-nums">kg / hectare</span>
+                </div>
+
+                {[
+                  { label: "Nitrogen (N)", val: Number(activeCrop.ideal_n || 0), color: "#5E7F47" },
+                  { label: "Phosphorus (P)", val: Number(activeCrop.ideal_p || 0), color: "#88A76E" },
+                  { label: "Potassium (K)", val: Number(activeCrop.ideal_k || 0), color: "#C98842" },
+                ].map((n) => (
+                  <div key={n.label} className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="font-semibold text-[#3E4F47]">{n.label}</span>
+                      <span className="font-extrabold text-[#252525] tabular-nums">
+                        <CountUp key={`${activeCrop.crop_name}-${n.label}`} to={n.val} suffix=" kg/ha" duration={0.45} trigger="load" />
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#646E62] tabular-nums">
-                      <span className="truncate">{c.optimal_temp_c}°C • RH {c.optimal_humidity_pct}% · NPK {Math.round(c.ideal_n)}-{Math.round(c.ideal_p)}-{Math.round(c.ideal_k)}</span>
-                      <span className="font-bold text-[#3E4F47] shrink-0">pH {c.optimal_ph}</span>
+                    <div className="w-full h-2 rounded-full bg-white border border-[#DCE2D5] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{ width: `${Math.max(8, Math.min(100, Math.round((n.val / npkMax) * 100)))}%`, backgroundColor: n.color }}
+                      ></div>
                     </div>
+                  </div>
+                ))}
+
+                {activeCrop.critical_micronutrients && (
+                  <div className="pt-2 border-t border-[#DCE2D5] text-[11px] text-[#3E4F47]">
+                    Critical Micronutrients: <b className="text-[#252525]">{activeCrop.critical_micronutrients}</b>
                   </div>
                 )}
-              />
-            )}
-          </div>
-
-          {/* RIGHT AGRONOMIC DOSSIER (8 COLS): Full Specification & Protocols */}
-          <div className="lg:col-span-8">
-            {activeCrop ? (
-              <FadeContent trigger="load" yOffset={8} duration={320} key={activeCrop.crop_name}>
-                <div className="th-card p-6 space-y-5">
-                  {/* Dossier Header */}
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#DCE2D5] pb-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        <h3 className="text-2xl font-extrabold text-[#252525] tracking-tight">
-                          {activeCrop.display_name || activeCrop.crop_name}
-                        </h3>
-                        <span className={`text-xs font-bold px-2.5 py-0.5 rounded-md border ${getCategoryColor(activeCrop.category)}`}>
-                          {activeCrop.category}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#646E62]">
-                        Primary Pathology Watch: <b className="text-[#96473A]">{activeCrop.common_disease || "Foliar Blight"}</b>
-                      </p>
-                    </div>
-
-                    {onNavigate && (
-                      <ClickSpark sparkColor="#FFFFFF" sparkRadius={14} sparkSize={6}>
-                        <Magnet padding={18} magnetStrength={8}>
-                          <button
-                            type="button"
-                            onClick={() => onNavigate("diagnosis")}
-                            className="th-btn-primary text-xs px-3.5 py-2 rounded-xl font-bold shadow-xs"
-                          >
-                            <AgroIcon name="microscope" className="w-3.5 h-3.5" />
-                            <span>Scan {activeCrop.crop_name} Leaf</span>
-                          </button>
-                        </Magnet>
-                      </ClickSpark>
-                    )}
-                  </div>
-
-                  {/* Visual NPK Ratio + Soil pH & Climate Matrix */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {/* Macro Nutrient Ratio Panel */}
-                    <div className="p-4 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-extrabold text-[#252525]">Target N-P-K Nutrient Profile</span>
-                        <span className="text-[11px] font-bold text-[#646E62] tabular-nums">kg / hectare</span>
-                      </div>
-
-                      {[
-                        { label: "Nitrogen (N)", val: Number(activeCrop.ideal_n || 0), color: "#5E7F47" },
-                        { label: "Phosphorus (P)", val: Number(activeCrop.ideal_p || 0), color: "#88A76E" },
-                        { label: "Potassium (K)", val: Number(activeCrop.ideal_k || 0), color: "#C98842" },
-                      ].map((n) => (
-                        <div key={n.label} className="space-y-1">
-                          <div className="flex justify-between text-xs">
-                            <span className="font-semibold text-[#3E4F47]">{n.label}</span>
-                            <span className="font-extrabold text-[#252525] tabular-nums">
-                              <CountUp key={`${activeCrop.crop_name}-${n.label}`} to={n.val} suffix=" kg/ha" duration={0.45} trigger="load" />
-                            </span>
-                          </div>
-                          <div className="w-full h-2 rounded-full bg-white border border-[#DCE2D5] overflow-hidden">
-                            <div
-                              className="h-full rounded-full transition-all duration-500"
-                              style={{ width: `${Math.max(8, Math.min(100, Math.round((n.val / npkMax) * 100)))}%`, backgroundColor: n.color }}
-                            ></div>
-                          </div>
-                        </div>
-                      ))}
-
-                      {activeCrop.critical_micronutrients && (
-                        <div className="pt-2 border-t border-[#DCE2D5] text-[11px] text-[#3E4F47]">
-                          Critical Micronutrients: <b className="text-[#252525]">{activeCrop.critical_micronutrients}</b>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Soil pH Gauge & Climate Envelope */}
-                    <div className="p-4 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-extrabold text-[#252525]">Optimal Soil & Microclimate</span>
-                        <span className="text-xs font-extrabold text-[#425C31] tabular-nums">
-                          <CountUp key={`${activeCrop.crop_name}-ph`} to={Number(activeCrop.optimal_ph) || 6.5} prefix="pH " duration={0.45} trigger="load" />
-                        </span>
-                      </div>
-
-                      {/* Linear Soil pH Scale 4.0 -> 9.0 */}
-                      <div className="space-y-1">
-                        <div className="relative w-full h-2.5 rounded-full bg-gradient-to-r from-[#C98842] via-[#88A76E] to-[#3E4F47] border border-[#DCE2D5]">
-                          <span
-                            className="w-4 h-4 rounded-full bg-white border-2 border-[#252525] shadow-sm absolute top-1/2 -translate-y-1/2 -translate-x-1/2 transition-all duration-500"
-                            style={{ left: `${phPct}%` }}
-                          ></span>
-                        </div>
-                        <div className="flex justify-between text-[10px] text-[#646E62] tabular-nums">
-                          <span>4.0 (Acidic)</span>
-                          <span>7.0 (Neutral)</span>
-                          <span>9.0 (Alkaline)</span>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2.5 pt-1 text-xs tabular-nums">
-                        <div className="p-2.5 bg-white rounded-lg border border-[#DCE2D5]">
-                          <div className="text-[10px] text-[#646E62]">Optimal Temp</div>
-                          <div className="text-sm font-extrabold text-[#252525]">
-                            <CountUp key={`${activeCrop.crop_name}-temp`} to={Number(activeCrop.optimal_temp_c) || 24} suffix="°C" duration={0.45} trigger="load" />
-                          </div>
-                        </div>
-                        <div className="p-2.5 bg-white rounded-lg border border-[#DCE2D5]">
-                          <div className="text-[10px] text-[#646E62]">Optimal Humidity</div>
-                          <div className="text-sm font-extrabold text-[#252525]">
-                            <CountUp key={`${activeCrop.crop_name}-rh`} to={Number(activeCrop.optimal_humidity_pct) || 70} suffix="%" duration={0.45} trigger="load" />
-                          </div>
-                        </div>
-                        <div className="p-2.5 bg-white rounded-lg border border-[#DCE2D5]">
-                          <div className="text-[10px] text-[#646E62]">Seasonal Rainfall</div>
-                          <div className="text-sm font-extrabold text-[#252525]">
-                            <CountUp key={`${activeCrop.crop_name}-rain`} to={Number(activeCrop.optimal_rainfall_mm) || 800} decimals={0} suffix=" mm" duration={0.45} trigger="load" />
-                          </div>
-                        </div>
-                        <div className="p-2.5 bg-white rounded-lg border border-[#DCE2D5]">
-                          <div className="text-[10px] text-[#646E62]">Root Moisture Band</div>
-                          <div className="text-sm font-extrabold text-[#252525]">
-                            {activeCrop.irrigation_min_moisture ?? 35}% - {activeCrop.waterlogging_max_moisture ?? 75}%
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                {/* Environmental Risk Threshold Strip */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
-                  <div className="p-3 rounded-xl bg-white border border-[#DCE2D5]">
-                    <div className="text-[10px] text-[#646E62] font-semibold">Cold Limit</div>
-                    <div className="text-sm font-extrabold text-[#252525] mt-0.5">{activeCrop.chilling_injury_threshold_c ?? 5}°C</div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-white border border-[#DCE2D5]">
-                    <div className="text-[10px] text-[#646E62] font-semibold">Heat Stress Limit</div>
-                    <div className="text-sm font-extrabold text-[#96473A] mt-0.5">{activeCrop.heat_stress_threshold_c ?? 35}°C</div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-white border border-[#DCE2D5]">
-                    <div className="text-[10px] text-[#646E62] font-semibold">Disease Window</div>
-                    <div className="text-sm font-extrabold text-[#9A6121] mt-0.5">
-                      {activeCrop.disease_risk_temp_c ?? 22}°C • ≥{activeCrop.disease_risk_humidity_pct ?? 80}% RH
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-white border border-[#DCE2D5]">
-                    <div className="text-[10px] text-[#646E62] font-semibold">Flood Alert</div>
-                    <div className="text-sm font-extrabold text-[#3E4F47] mt-0.5">{activeCrop.flood_risk_rainfall_mm ?? 150} mm</div>
-                  </div>
-                </div>
-
-                {/* Full Unclipped Nutrient & Pathology Action Protocols */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="p-4 rounded-xl bg-[#EBF2E4]/75 border border-[#B8CFA6] space-y-2">
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#425C31]">
-                      <AgroIcon name="flask" className="w-4 h-4 text-[#5E7F47]" />
-                      <span>{t("crops_ideal_npk", "Fertilizer & Micronutrient Schedule")}</span>
-                    </div>
-                    <p className="text-xs text-[#252525] leading-relaxed font-medium">
-                      {activeCrop.fertilisers || "Apply balanced NPK fertilizer split across basal and vegetative stages."}
-                    </p>
-                    {activeCrop.micronutrient_advisory && (
-                      <p className="text-[11px] text-[#3E4F47] pt-1.5 border-t border-[#B8CFA6]/60 leading-relaxed">
-                        <b>Micronutrient Guide:</b> {activeCrop.micronutrient_advisory}
-                      </p>
-                    )}
-                    {activeCrop.deficiency_symptoms && (
-                      <p className="text-[11px] text-[#646E62] leading-relaxed">
-                        <b>Deficiency Sign:</b> {activeCrop.deficiency_symptoms}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-[#FAF0ED]/70 border border-[#E8C4BE] space-y-2">
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#96473A]">
-                      <AgroIcon name="alert" className="w-4 h-4 text-[#C98842]" />
-                      <span>{t("crops_preventive_protocol", "Disease Prevention & Field Protocol")}</span>
-                    </div>
-                    <p className="text-xs text-[#252525] leading-relaxed font-semibold">
-                      {activeCrop.common_disease}
-                    </p>
-                    <p className="text-xs text-[#3E4F47] leading-relaxed">
-                      {activeCrop.preventive_measure}
-                    </p>
-                    {(activeCrop.custom_heat_alert || activeCrop.custom_flood_alert) && (
-                      <div className="pt-1.5 border-t border-[#E8C4BE]/70 space-y-1 text-[11px] text-[#646E62]">
-                        {activeCrop.custom_heat_alert && <div><b>Heat Impact:</b> {activeCrop.custom_heat_alert}</div>}
-                        {activeCrop.custom_flood_alert && <div><b>Waterlogging Impact:</b> {activeCrop.custom_flood_alert}</div>}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                </div>
-              </FadeContent>
-            ) : (
-              <div className="th-card p-10 text-center text-xs text-[#646E62]">
-                Select a crop from the index to view its agronomic protocol.
               </div>
-            )}
-          </div>
 
+              {/* Soil pH Gauge & Climate Envelope */}
+              <div className="p-4 bg-[#F3F5F0] rounded-xl border border-[#DCE2D5] space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-[#252525]">Optimal Soil & Microclimate</span>
+                  <span className="text-xs font-extrabold text-[#425C31] tabular-nums">
+                    <CountUp key={`${activeCrop.crop_name}-ph`} to={Number(activeCrop.optimal_ph) || 6.5} prefix="pH " duration={0.45} trigger="load" />
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="relative w-full h-2.5 rounded-full bg-gradient-to-r from-[#C98842] via-[#88A76E] to-[#3E4F47] border border-[#DCE2D5]">
+                    <span
+                      className="w-4 h-4 rounded-full bg-white border-2 border-[#252525] shadow-sm absolute top-1/2 -translate-y-1/2 -translate-x-1/2 transition-all duration-500"
+                      style={{ left: `${phPct}%` }}
+                    ></span>
+                  </div>
+                  <div className="flex justify-between text-[10px] text-[#646E62] tabular-nums">
+                    <span>4.0 (Acidic)</span>
+                    <span>7.0 (Neutral)</span>
+                    <span>9.0 (Alkaline)</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 pt-1 text-xs tabular-nums">
+                  <div className="p-2.5 bg-white rounded-lg border border-[#DCE2D5]">
+                    <div className="text-[10px] text-[#646E62]">Optimal Temp</div>
+                    <div className="text-sm font-extrabold text-[#252525]">
+                      <CountUp key={`${activeCrop.crop_name}-temp`} to={Number(activeCrop.optimal_temp_c) || 24} suffix="°C" duration={0.45} trigger="load" />
+                    </div>
+                  </div>
+                  <div className="p-2.5 bg-white rounded-lg border border-[#DCE2D5]">
+                    <div className="text-[10px] text-[#646E62]">Optimal Humidity</div>
+                    <div className="text-sm font-extrabold text-[#252525]">
+                      <CountUp key={`${activeCrop.crop_name}-rh`} to={Number(activeCrop.optimal_humidity_pct) || 70} suffix="%" duration={0.45} trigger="load" />
+                    </div>
+                  </div>
+                  <div className="p-2.5 bg-white rounded-lg border border-[#DCE2D5]">
+                    <div className="text-[10px] text-[#646E62]">Seasonal Rainfall</div>
+                    <div className="text-sm font-extrabold text-[#252525]">
+                      <CountUp key={`${activeCrop.crop_name}-rain`} to={Number(activeCrop.optimal_rainfall_mm) || 800} decimals={0} suffix=" mm" duration={0.45} trigger="load" />
+                    </div>
+                  </div>
+                  <div className="p-2.5 bg-white rounded-lg border border-[#DCE2D5]">
+                    <div className="text-[10px] text-[#646E62]">Root Moisture Band</div>
+                    <div className="text-sm font-extrabold text-[#252525]">
+                      {activeCrop.irrigation_min_moisture ?? 35}% - {activeCrop.waterlogging_max_moisture ?? 75}%
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Environmental Risk Threshold Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
+              <div className="p-3 rounded-xl bg-white border border-[#DCE2D5]">
+                <div className="text-[10px] text-[#646E62] font-semibold">Cold Limit</div>
+                <div className="text-sm font-extrabold text-[#252525] mt-0.5">{activeCrop.chilling_injury_threshold_c ?? 5}°C</div>
+              </div>
+              <div className="p-3 rounded-xl bg-white border border-[#DCE2D5]">
+                <div className="text-[10px] text-[#646E62] font-semibold">Heat Stress Limit</div>
+                <div className="text-sm font-extrabold text-[#96473A] mt-0.5">{activeCrop.heat_stress_threshold_c ?? 35}°C</div>
+              </div>
+              <div className="p-3 rounded-xl bg-white border border-[#DCE2D5]">
+                <div className="text-[10px] text-[#646E62] font-semibold">Disease Window</div>
+                <div className="text-sm font-extrabold text-[#9A6121] mt-0.5">
+                  {activeCrop.disease_risk_temp_c ?? 22}°C • ≥{activeCrop.disease_risk_humidity_pct ?? 80}% RH
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-white border border-[#DCE2D5]">
+                <div className="text-[10px] text-[#646E62] font-semibold">Flood Alert</div>
+                <div className="text-sm font-extrabold text-[#3E4F47] mt-0.5">{activeCrop.flood_risk_rainfall_mm ?? 150} mm</div>
+              </div>
+            </div>
+
+            {/* Full Nutrient & Pathology Action Protocols */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-[#EBF2E4]/75 border border-[#B8CFA6] space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#425C31]">
+                  <AgroIcon name="flask" className="w-4 h-4 text-[#5E7F47]" />
+                  <span>{t("crops_ideal_npk", "Fertilizer & Micronutrient Schedule")}</span>
+                </div>
+                <p className="text-xs text-[#252525] leading-relaxed font-medium">
+                  {activeCrop.fertilisers || "Apply balanced NPK fertilizer split across basal and vegetative stages."}
+                </p>
+                {activeCrop.micronutrient_advisory && (
+                  <p className="text-[11px] text-[#3E4F47] pt-1.5 border-t border-[#B8CFA6]/60 leading-relaxed">
+                    <b>Micronutrient Guide:</b> {activeCrop.micronutrient_advisory}
+                  </p>
+                )}
+                {activeCrop.deficiency_symptoms && (
+                  <p className="text-[11px] text-[#646E62] leading-relaxed">
+                    <b>Deficiency Sign:</b> {activeCrop.deficiency_symptoms}
+                  </p>
+                )}
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#FAF0ED]/70 border border-[#E8C4BE] space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#96473A]">
+                  <AgroIcon name="alert" className="w-4 h-4 text-[#C98842]" />
+                  <span>{t("crops_preventive_protocol", "Disease Prevention & Field Protocol")}</span>
+                </div>
+                <p className="text-xs text-[#252525] leading-relaxed font-semibold">
+                  {activeCrop.common_disease}
+                </p>
+                <p className="text-xs text-[#3E4F47] leading-relaxed">
+                  {activeCrop.preventive_measure}
+                </p>
+                {(activeCrop.custom_heat_alert || activeCrop.custom_flood_alert) && (
+                  <div className="pt-1.5 border-t border-[#E8C4BE]/70 space-y-1 text-[11px] text-[#646E62]">
+                    {activeCrop.custom_heat_alert && <div><b>Heat Impact:</b> {activeCrop.custom_heat_alert}</div>}
+                    {activeCrop.custom_flood_alert && <div><b>Waterlogging Impact:</b> {activeCrop.custom_flood_alert}</div>}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </FadeContent>
+      ) : (
+        <div className="th-card p-10 text-center text-xs text-[#646E62]">
+          {agroTr(lang, `Loading agronomy protocol for ${activeTargetCrop}…`, `${activeTargetCrop} प्रोटोकॉल लोड हो रहा है…`, `${activeTargetCrop} ਪ੍ਰੋਟੋਕੋਲ ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ…`)}
         </div>
       )}
-
     </div>
   );
 }
@@ -9202,6 +9240,7 @@ function AssistantView({ parcel, currentUser, lang }) {
               {promptChips.map((chip, idx) => (
                 <button
                   key={idx}
+                  data-tour={idx === 0 ? "assistant-starter-first" : undefined}
                   onClick={() => handleSend(chip)}
                   className="p-3 bg-[#F3F5F0] hover:bg-[#EBF2E4] border border-[#DCE2D5] hover:border-[#B8CFA6] rounded-xl text-xs font-semibold text-[#252525] transition flex items-center justify-between gap-2 group"
                 >
@@ -9219,6 +9258,7 @@ function AssistantView({ parcel, currentUser, lang }) {
             {promptChips.map((chip, idx) => (
               <button
                 key={idx}
+                data-tour={idx === 0 ? "assistant-starter-first" : undefined}
                 onClick={() => handleSend(chip)}
                 className="px-2.5 py-1 bg-[#F3F5F0] hover:bg-[#DCE2D5]/50 border border-[#DCE2D5] rounded-lg text-[11px] font-semibold text-[#3E4F47] transition"
               >
@@ -9481,12 +9521,6 @@ function ProfileView({ parcel, parcels = [], currentParcelId, onSelectParcel, re
                             {p.crop}
                           </span>
 
-                          {isActive && !manageParcels && (
-                            <span className="absolute -top-2 -right-2 px-2 py-0.5 rounded-full bg-[#14281F] text-[#EBF2E4] text-[9px] font-extrabold tracking-wide uppercase shadow-sm border border-[#B8CFA6]/60">
-                              {agroTr(lang, "Active", "सक्रिय", "ਸਰਗਰਮ")}
-                            </span>
-                          )}
-
                           {manageParcels && (
                             <div className="absolute inset-0 rounded-2xl bg-black/45 flex items-center justify-center gap-2 backdrop-blur-[1px]">
                               <span className="w-8 h-8 rounded-full bg-white/90 text-[#252525] flex items-center justify-center shadow-sm" title={agroTr(lang, "Edit Parcel", "खेत संपादित करें", "ਖੇਤ ਸੋਧੋ")}>
@@ -9497,6 +9531,12 @@ function ProfileView({ parcel, parcels = [], currentParcelId, onSelectParcel, re
                         </button>
                       </GlareHover>
                     </ClickSpark>
+
+                    {isActive && !manageParcels && (
+                      <span className="absolute -top-2.5 -right-2.5 z-10 pointer-events-none px-2 py-0.5 rounded-full bg-[#14281F] text-[#EBF2E4] text-[9px] font-extrabold tracking-wide uppercase shadow-md border border-[#B8CFA6]/80">
+                        {agroTr(lang, "Active", "सक्रिय", "ਸਰਗਰਮ")}
+                      </span>
+                    )}
 
                     {manageParcels && onDeleteParcel && (
                       <button
@@ -9542,6 +9582,7 @@ function ProfileView({ parcel, parcels = [], currentParcelId, onSelectParcel, re
                 <ClickSpark sparkColor="#5E7F47" sparkRadius={16} sparkSize={6}>
                   <button
                     type="button"
+                    data-tour="profile-add-btn"
                     aria-label={agroTr(lang, "Add Parcel", "खेत जोड़ें", "ਖੇਤ ਜੋੜੋ")}
                     onClick={() => onOpenParcelModal("add")}
                     className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-[#F3F5F0] hover:bg-[#EBF2E4] border-2 border-dashed border-[#B8CFA6] text-[#5E7F47] flex items-center justify-center transition-all duration-200 group-hover:scale-105 shadow-xs"

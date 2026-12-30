@@ -62,6 +62,7 @@ async function build() {
       let html = fs.readFileSync(indexPath, 'utf-8');
       html = html
         .replace(/css\/style\.css(\?v=[a-z0-9_]+)?/g, `css/style.css?v=${stamp}`)
+        .replace(/js\/translations\.js(\?v=[a-z0-9_]+)?/g, `js/translations.js?v=${stamp}`)
         .replace(/js\/api_client\.js(\?v=[a-z0-9_]+)?/g, `js/api_client.js?v=${stamp}`)
         .replace(/js\/app\.js(\?v=[a-z0-9_]+)?/g, `js/app.js?v=${stamp}`);
       fs.writeFileSync(indexPath, html, 'utf-8');
