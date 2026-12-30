@@ -72,6 +72,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material3.FilterChip
 import com.agrovision.agro.core.session.LayoutDensity
 import com.agrovision.agro.core.session.ThemeMode
+import com.agrovision.agro.ui.components.agroTourTarget
 import com.agrovision.agro.ui.components.agroTr
 import com.agrovision.agro.ui.components.AgroCard
 import com.agrovision.agro.ui.components.AgroErrorBanner
@@ -88,6 +89,7 @@ import androidx.compose.ui.focus.focusRequester
 @Composable
 fun ProfileScreen(
     onSignedOut: () -> Unit,
+    onStartTour: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -149,7 +151,7 @@ fun ProfileScreen(
         }
 
         item {
-            AgroCard(modifier = Modifier.fillMaxWidth()) {
+            AgroCard(modifier = Modifier.fillMaxWidth().agroTourTarget("tour_parcel_switcher")) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -161,7 +163,10 @@ fun ProfileScreen(
                         color = colors.textPrimary,
                     )
                     val prefLang = state.session.preferredLanguage
-                    TextButton(onClick = viewModel::replayFeatureTour) {
+                    TextButton(onClick = {
+                        viewModel.replayFeatureTour()
+                        onStartTour()
+                    }) {
                         Text(agroTr(prefLang, "Replay Tour", "गाइडेड टूर देखें", "ਗਾਈਡਡ ਟੂਰ ਵੇਖੋ"))
                     }
                 }
@@ -227,7 +232,7 @@ fun ProfileScreen(
         if (state.deletedFarms.isNotEmpty()) {
             item {
                 val prefLang = state.session.preferredLanguage
-                AgroCard(modifier = Modifier.fillMaxWidth()) {
+                AgroCard(modifier = Modifier.fillMaxWidth().agroTourTarget("tour_parcel_switcher")) {
                     Text(
                         text = agroTr(prefLang, "Recently Removed Parcels (30-Day Recovery)", "हाल ही में हटाए गए खेत (30-दिन रिकवरी)", "ਹਾਲ ਹੀ ਵਿੱਚ ਹਟਾਏ ਖੇਤ (30-ਦਿਨ ਰਿਕਵਰੀ)"),
                         style = MaterialTheme.typography.titleSmall,
@@ -404,7 +409,7 @@ private fun NetflixParcelSwitcherCard(
         )
     }
 
-    AgroCard(modifier = Modifier.fillMaxWidth()) {
+    AgroCard(modifier = Modifier.fillMaxWidth().agroTourTarget("tour_parcel_switcher")) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,

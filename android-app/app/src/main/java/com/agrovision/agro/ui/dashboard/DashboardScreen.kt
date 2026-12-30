@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -59,6 +60,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -111,7 +113,9 @@ import com.agrovision.agro.ui.components.AgroLoadingState
 import com.agrovision.agro.ui.components.AgroProvenanceTag
 import com.agrovision.agro.ui.components.AgroReveal
 import com.agrovision.agro.ui.components.AgroStatusBadge
+import com.agrovision.agro.ui.components.LocalAgroTourActiveTargetKey
 import com.agrovision.agro.ui.components.SectionHeader
+import com.agrovision.agro.ui.components.agroTourTarget
 import com.agrovision.agro.ui.components.agroTr
 import com.agrovision.agro.ui.components.rememberGpsFetcher
 import java.time.LocalDate
@@ -141,8 +145,52 @@ fun DashboardScreen(
     val lang = LocalAppLanguage.current.code
     val baseUrl = state.session.serverBaseUrl
     var showAddParcelDialog by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val activeTourTarget = LocalAgroTourActiveTargetKey.current
+    val diurnalSlotsPreview = state.liveForecast?.diurnalCurve?.takeIf { it.isNotEmpty() }
+        ?: state.dailyPrediction?.diurnalCurve.orEmpty()
+
+    LaunchedEffect(
+        activeTourTarget,
+        state.activeFarm?.id,
+        state.isLoading,
+        state.errorMessage,
+        state.dailyPrediction != null,
+        diurnalSlotsPreview.isNotEmpty(),
+        state.recentReports.size,
+    ) {
+        if (activeTourTarget == null) return@LaunchedEffect
+        val preOffset =
+            (if (state.isLoading && state.dailyPrediction == null && state.liveForecast == null) 1 else 0) +
+                (if (state.errorMessage != null) 1 else 0)
+        val targetIndex = when (activeTourTarget) {
+            "tour_sgi_btn" -> if (state.activeFarm != null) 3 + preOffset else 3
+            "tour_voice_briefing" -> if (state.activeFarm != null) {
+                3 + preOffset + 1
+            } else {
+                3
+            }
+            "tour_recent_reports" -> {
+                val parcelSectionCount = when {
+                    state.activeFarm == null && !state.isLoading -> 1
+                    state.activeFarm != null -> {
+                        1 + (if (state.dailyPrediction != null) 1 else 0) + (if (diurnalSlotsPreview.isNotEmpty()) 1 else 0)
+                    }
+                    else -> 0
+                }
+                3 + preOffset + parcelSectionCount + 1
+            }
+            else -> null
+        }
+        if (targetIndex != null) {
+            val total = listState.layoutInfo.totalItemsCount
+            val safeIndex = if (total > 0) targetIndex.coerceIn(0, total - 1) else targetIndex.coerceAtLeast(0)
+            listState.animateScrollToItem(safeIndex)
+        }
+    }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -506,6 +554,7 @@ fun DashboardScreen(
                                 AgroInfoTooltip(
                                     term = "Sporulation Growth Index (SGI)",
                                     explanation = "0–10 fungal spore germination risk model driven by ambient temperature, relative humidity, and leaf wetness duration.",
+                                    modifier = Modifier.agroTourTarget("tour_sgi_btn"),
                                 )
                             }
                             KpiCard(
@@ -551,7 +600,10 @@ fun DashboardScreen(
                         color = colors.textSecondary,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(onClick = viewModel::speakDailyAdvisory) {
+                    OutlinedButton(
+                        onClick = viewModel::speakDailyAdvisory,
+                        modifier = Modifier.agroTourTarget("tour_voice_briefing"),
+                    ) {
                         Icon(
                             imageVector = if (isPlaying) Icons.Outlined.Stop else Icons.AutoMirrored.Outlined.VolumeUp,
                             contentDescription = null,
@@ -586,7 +638,10 @@ fun DashboardScreen(
 
         if (state.recentReports.isEmpty() && !state.isLoading) {
             item {
-                AgroCard(modifier = Modifier.fillMaxWidth()) {
+                AgroCard(
+                    modifier = Modifier.fillMaxWidth().agroTourTarget("tour_recent_reports"),
+                    onClick = onOpenDiagnosis,
+                ) {
                     Text(
                         text = stringResource(R.string.dash_no_reports),
                         style = MaterialTheme.typography.bodyMedium,
@@ -635,7 +690,10 @@ fun DashboardScreen(
                                 level = report.riskAssessment.riskLevel,
                             )
                             Spacer(modifier = Modifier.height(4.dp))
-                            TextButton(onClick = { onOpenReport(report.reportId) }) {
+                            TextButton(
+                                onClick = { onOpenReport(report.reportId) },
+                                modifier = if (idx == 0) Modifier.agroTourTarget("tour_recent_reports") else Modifier,
+                            ) {
                                 Text("View Report")
                                 Spacer(modifier = Modifier.width(2.dp))
                                 Icon(

@@ -248,13 +248,15 @@ class AuthFarmRepository(
         tutorialCompleted: Boolean? = null,
         version: Int? = null,
     ): ApiResult<FarmerPreferencesDto> {
+        val current = sessionManager.getCurrentSession()
+        val effectiveTutorial = tutorialCompleted ?: current.tutorialCompleted
         val result = safeApiCall {
             api.updatePreferences(
                 FarmerPreferencesUpdateRequest(
                     theme = theme,
                     language = language,
                     layout = layout,
-                    tutorialCompleted = tutorialCompleted,
+                    tutorialCompleted = effectiveTutorial,
                     version = version,
                 )
             )

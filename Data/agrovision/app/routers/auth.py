@@ -637,7 +637,7 @@ async def update_farmer_preferences(
     old_prefs = normalize_preferences(getattr(current_farmer, "preferences_json", None))
     old_prefs["language"] = current_farmer.preferred_language or old_prefs.get("language", "en")
     merged = dict(old_prefs)
-    for k, v in req.model_dump(exclude={"version"}, exclude_unset=True).items():
+    for k, v in req.model_dump(exclude={"version"}, exclude_unset=True, exclude_none=True).items():
         merged[k] = v
     normalized = normalize_preferences(merged)
     current_farmer.preferences_json = json.dumps(normalized)

@@ -60,6 +60,7 @@ import com.agrovision.agro.ui.components.AgroLoadingState
 import com.agrovision.agro.ui.components.AgroProvenanceTag
 import com.agrovision.agro.ui.components.AgroStatusBadge
 import com.agrovision.agro.ui.components.SectionHeader
+import com.agrovision.agro.ui.components.agroTourTarget
 import com.agrovision.agro.ui.components.agroTr
 import com.agrovision.agro.ui.components.rememberGpsFetcher
 import org.osmdroid.config.Configuration
@@ -205,6 +206,11 @@ fun GeospatialScreen(
                             selected = activeBaseLayer == layer,
                             onClick = { activeBaseLayer = layer },
                             label = { Text(gisLayerLabel(lang, layer)) },
+                            modifier = if (layer == GisBaseLayer.SATELLITE) {
+                                Modifier.agroTourTarget("tour_gis_satellite")
+                            } else {
+                                Modifier
+                            },
                         )
                     }
                     Spacer(modifier = Modifier.width(4.dp))

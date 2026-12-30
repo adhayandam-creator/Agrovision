@@ -53,6 +53,7 @@ import com.agrovision.agro.ui.components.AgroErrorBanner
 import com.agrovision.agro.ui.components.AgroProvenanceTag
 import com.agrovision.agro.ui.components.AgroReveal
 import com.agrovision.agro.ui.components.SectionHeader
+import com.agrovision.agro.ui.components.agroTourTarget
 import com.agrovision.agro.ui.components.agroTr
 import com.agrovision.agro.ui.components.rememberSpeechRecognizerController
 
@@ -149,6 +150,7 @@ fun AssistantScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .agroTourTarget("tour_kisan_prompt")
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

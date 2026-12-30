@@ -54,6 +54,7 @@ import com.agrovision.agro.core.theme.AgroTheme
 import com.agrovision.agro.core.theme.AgroThemeTokens
 import com.agrovision.agro.data.model.CurrentDailyPrediction
 import com.agrovision.agro.data.model.DailyPredictionOut
+import com.agrovision.agro.ui.components.agroTourTarget
 import com.agrovision.agro.ui.components.agroTr
 import com.agrovision.agro.data.model.Forecast7dItem
 import com.agrovision.agro.data.model.HistorySeriesItem
@@ -159,6 +160,7 @@ fun AutonomousSporulationModelCard(
                         enabled = !isSyncing,
                         shape = RoundedCornerShape(999.dp),
                         border = BorderStroke(1.dp, colors.borderDefault),
+                        modifier = Modifier.agroTourTarget("tour_analytics_sync"),
                     ) {
                         if (isSyncing) {
                             CircularProgressIndicator(

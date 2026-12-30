@@ -23,6 +23,7 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,13 +47,22 @@ import com.agrovision.agro.ui.components.AgroLoadingState
 import com.agrovision.agro.ui.components.AgroProvenanceTag
 import com.agrovision.agro.ui.components.AgroStatusBadge
 import com.agrovision.agro.ui.components.SectionHeader
+import com.agrovision.agro.ui.components.agroTourTarget
 import com.agrovision.agro.ui.components.agroTr
+import com.agrovision.agro.ui.components.LocalAgroTourActiveTargetKey
 
 @Composable
 fun AnalyticsScreen(
     viewModel: AnalyticsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val tourTarget = LocalAgroTourActiveTargetKey.current
+    LaunchedEffect(tourTarget) {
+        when (tourTarget) {
+            "tour_analytics_sync" -> viewModel.selectTab(1)
+            "tour_mandi_refresh" -> viewModel.selectTab(3)
+        }
+    }
 
     AnalyticsContent(
         state = state,
@@ -90,7 +100,10 @@ fun AnalyticsContent(
                 title = stringResource(R.string.analytics_title),
                 subtitle = "${state.selectedCrop} • ${state.selectedStage} (${state.selectedState})",
                 trailing = {
-                    IconButton(onClick = onRefresh) {
+                    IconButton(
+                        onClick = onRefresh,
+                        modifier = Modifier.agroTourTarget("tour_mandi_refresh"),
+                    ) {
                         Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.common_refresh))
                     }
                 },

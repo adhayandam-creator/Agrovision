@@ -42,12 +42,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,7 +88,12 @@ import com.agrovision.agro.ui.analytics.AnalyticsScreen
 import com.agrovision.agro.ui.assistant.AssistantScreen
 import com.agrovision.agro.ui.auth.AuthScreen
 import com.agrovision.agro.ui.components.AgroGlobalSearchDialog
-import com.agrovision.agro.ui.components.AgroOnboardingTourDialog
+import com.agrovision.agro.ui.components.AgroOnboardingTourOverlay
+import com.agrovision.agro.ui.components.AgroTourCatalog
+import com.agrovision.agro.ui.components.AgroTourTargetRegistry
+import com.agrovision.agro.ui.components.LocalAgroTourActiveTargetKey
+import com.agrovision.agro.ui.components.LocalAgroTourRegistry
+import com.agrovision.agro.ui.components.agroTourTarget
 import com.agrovision.agro.ui.components.agroTr
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -148,6 +155,8 @@ fun AgroAppRoot(
     var showLangMenu by remember { mutableStateOf(false) }
     var showGlobalSearch by remember { mutableStateOf(false) }
     var showOnboardingTour by remember { mutableStateOf(false) }
+    var tourStepIndex by remember { mutableIntStateOf(0) }
+    val tourRegistry = remember { AgroTourTargetRegistry() }
 
     val activeFarmerId = sessionState?.farmerId
     LaunchedEffect(activeFarmerId) {
@@ -186,6 +195,11 @@ fun AgroAppRoot(
     val showChrome = currentRoute != null &&
         currentRoute != AgroRoutes.AUTH &&
         currentRoute != AgroRoutes.ONBOARDING
+    val activeTourTargetKey = if (showChrome && showOnboardingTour) {
+        AgroTourCatalog.steps.getOrNull(tourStepIndex)?.targetKey
+    } else {
+        null
+    }
 
     val bottomTabs = listOf(
         BottomTab(AgroRoutes.DASHBOARD, R.string.nav_dashboard, Icons.Outlined.Home),
@@ -205,6 +219,11 @@ fun AgroAppRoot(
         }
     }
 
+    CompositionLocalProvider(
+        LocalAgroTourRegistry provides tourRegistry,
+        LocalAgroTourActiveTargetKey provides activeTourTargetKey,
+    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -249,6 +268,7 @@ fun AgroAppRoot(
                                 shape = RoundedCornerShape(999.dp),
                                 color = colors.statusInfoBg,
                                 modifier = Modifier
+                                    .agroTourTarget("tour_lang_pill")
                                     .clip(RoundedCornerShape(999.dp))
                                     .clickable { showLangMenu = true },
                             ) {
@@ -282,7 +302,10 @@ fun AgroAppRoot(
                             }
                         }
 
-                        IconButton(onClick = { showGlobalSearch = true }) {
+                        IconButton(
+                            onClick = { showGlobalSearch = true },
+                            modifier = Modifier.agroTourTarget("tour_search_btn"),
+                        ) {
                             Icon(
                                 Icons.Outlined.Search,
                                 contentDescription = agroTr(activeLang.code, "Search", "खोजें", "ਖੋਜੋ"),
@@ -436,7 +459,10 @@ fun AgroAppRoot(
                             )
                         }
                     },
-                    onStartTour = { showOnboardingTour = true },
+                    onStartTour = {
+                        tourStepIndex = 0
+                        showOnboardingTour = true
+                    },
                 )
             }
 
@@ -473,41 +499,22 @@ fun AgroAppRoot(
                             popUpTo(0) { inclusive = true }
                         }
                     },
+                    onStartTour = {
+                        tourStepIndex = 0
+                        showOnboardingTour = true
+                    },
                 )
             }
         }
         }
     }
 
-    LaunchedEffect(loadedSession.farmerId, loadedSession.onboarded, loadedSession.tutorialCompleted) {
-        if (loadedSession.isLoggedIn && loadedSession.onboarded && !loadedSession.tutorialCompleted && showChrome) {
-            showOnboardingTour = true
-        }
-    }
-
-    if (showChrome && showNotificationsSheet) {
-        NotificationBellBottomSheet(
-            onDismiss = { showNotificationsSheet = false },
-        )
-    }
-
-    if (showChrome && showGlobalSearch && authFarmRepository != null) {
-        AgroGlobalSearchDialog(
-            langCode = loadedSession.preferredLanguage,
-            onDismiss = { showGlobalSearch = false },
-            onSearch = { q -> authFarmRepository.globalSearch(q) },
-            onSelectHit = { hit ->
-                when (hit.type) {
-                    "parcel" -> navigateSingleTop(AgroRoutes.PROFILE)
-                    "report" -> if (hit.id.isNotBlank()) navController.navigate(AgroRoutes.report(hit.id))
-                    "crop" -> navigateSingleTop(AgroRoutes.ADVISORY)
-                }
-            },
-        )
-    }
-
     if (showChrome && showOnboardingTour) {
-        AgroOnboardingTourDialog(
+        val currentTargetKey = AgroTourCatalog.steps.getOrNull(tourStepIndex)?.targetKey
+        AgroOnboardingTourOverlay(
+            stepIndex = tourStepIndex,
+            onStepChange = { tourStepIndex = it },
+            targetRect = currentTargetKey?.let { tourRegistry.bounds[it] },
             langCode = loadedSession.preferredLanguage,
             onNavigateRoute = { route -> navigateSingleTop(route) },
             onSelectLanguage = { lang ->
@@ -516,6 +523,7 @@ fun AgroAppRoot(
                     LocaleManager.applyLanguage(lang)
                     authFarmRepository?.updatePreferences(
                         language = lang.code,
+                        tutorialCompleted = loadedSession.tutorialCompleted,
                         version = loadedSession.preferencesVersion,
                     )
                 }
@@ -544,6 +552,43 @@ fun AgroAppRoot(
                         tutorialCompleted = true,
                         version = loadedSession.preferencesVersion,
                     )
+                }
+            },
+        )
+    }
+    }
+    }
+
+    var autoTourTriggeredForFarmer by rememberSaveable(loadedSession.farmerId) { mutableStateOf(false) }
+    LaunchedEffect(loadedSession.farmerId, loadedSession.onboarded, loadedSession.tutorialCompleted, showChrome) {
+        if (loadedSession.isLoggedIn &&
+            loadedSession.onboarded &&
+            !loadedSession.tutorialCompleted &&
+            !autoTourTriggeredForFarmer &&
+            showChrome
+        ) {
+            autoTourTriggeredForFarmer = true
+            tourStepIndex = 0
+            showOnboardingTour = true
+        }
+    }
+
+    if (showChrome && showNotificationsSheet) {
+        NotificationBellBottomSheet(
+            onDismiss = { showNotificationsSheet = false },
+        )
+    }
+
+    if (showChrome && showGlobalSearch && authFarmRepository != null) {
+        AgroGlobalSearchDialog(
+            langCode = loadedSession.preferredLanguage,
+            onDismiss = { showGlobalSearch = false },
+            onSearch = { q -> authFarmRepository.globalSearch(q) },
+            onSelectHit = { hit ->
+                when (hit.type) {
+                    "parcel" -> navigateSingleTop(AgroRoutes.PROFILE)
+                    "report" -> if (hit.id.isNotBlank()) navController.navigate(AgroRoutes.report(hit.id))
+                    "crop" -> navigateSingleTop(AgroRoutes.ADVISORY)
                 }
             },
         )

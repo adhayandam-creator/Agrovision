@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -58,18 +61,36 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
@@ -80,9 +101,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlin.math.roundToInt
 import com.agrovision.agro.core.i18n.AppLanguage
 import com.agrovision.agro.core.i18n.LocalAppLanguage
 import com.agrovision.agro.core.network.ApiResult
@@ -440,8 +464,43 @@ private fun SearchHitRow(hit: SearchHit, onClick: () -> Unit) {
     }
 }
 
+@Stable
+class AgroTourTargetRegistry {
+    val bounds = mutableStateMapOf<String, Rect>()
+
+    fun register(key: String, rect: Rect) {
+        if (rect.width > 0f && rect.height > 0f) {
+            bounds[key] = rect
+        }
+    }
+
+    fun unregister(key: String) {
+        bounds.remove(key)
+    }
+}
+
+val LocalAgroTourRegistry = compositionLocalOf<AgroTourTargetRegistry?> { null }
+val LocalAgroTourActiveTargetKey = compositionLocalOf<String?> { null }
+
+fun Modifier.agroTourTarget(key: String): Modifier = composed {
+    val registry = LocalAgroTourRegistry.current
+    DisposableEffect(key, registry) {
+        onDispose { registry?.unregister(key) }
+    }
+    if (registry == null) {
+        this
+    } else {
+        this.onGloballyPositioned { coords ->
+            if (coords.isAttached) {
+                registry.register(key, coords.boundsInRoot())
+            }
+        }
+    }
+}
+
 data class AgroTourStepSpec(
     val route: String,
+    val targetKey: String,
     val pageLabelEn: String,
     val pageLabelHi: String,
     val pageLabelPa: String,
@@ -463,226 +522,241 @@ object AgroTourCatalog {
     val steps: List<AgroTourStepSpec> = listOf(
         AgroTourStepSpec(
             route = "dashboard",
-            pageLabelEn = "Dashboard · Top Header",
-            pageLabelHi = "डैशबोर्ड · शीर्ष पट्टी",
-            pageLabelPa = "ਡੈਸ਼ਬੋਰਡ · ਉੱਪਰੀ ਪੱਟੀ",
+            targetKey = "tour_lang_pill",
+            pageLabelEn = "Dashboard · Language",
+            pageLabelHi = "डैशबोर्ड · भाषा",
+            pageLabelPa = "ਡੈਸ਼ਬੋਰਡ · ਭਾਸ਼ਾ",
             titleEn = "1. Language Switcher, Alerts & Profile",
             titleHi = "1. भाषा चुनें, अलर्ट घंटी और प्रोफ़ाइल",
             titlePa = "1. ਭਾਸ਼ਾ ਬਦਲੋ, ਅਲਰਟ ਘੰਟੀ ਅਤੇ ਪ੍ਰੋਫਾਈਲ",
-            bodyEn = "Switch smoothly between English, Hindi, and Punjabi without reloading. Tap the Bell icon for WhatsApp/SMS outbreak alerts or your Avatar for Farm Profile.",
-            bodyHi = "बिना रीलोड हुए कभी भी अंग्रेज़ी, हिन्दी या पंजाबी चुनें। WhatsApp/SMS अलर्ट के लिए घंटी या प्रोफ़ाइल के लिए अवतार पर टैप करें।",
-            bodyPa = "ਬਿਨਾਂ ਰੀਲੋਡ ਕੀਤੇ ਕਦੇ ਵੀ ਅੰਗਰੇਜ਼ੀ, ਹਿੰਦੀ ਜਾਂ ਪੰਜਾਬੀ ਬਦਲੋ। WhatsApp/SMS ਅਲਰਟ ਲਈ ਘੰਟੀ ਜਾਂ ਪ੍ਰੋਫਾਈਲ ਲਈ ਅਵਤਾਰ 'ਤੇ ਟੈਪ ਕਰੋ।",
-            tapHintEn = "Tap the EN / हिं / ਪੰ pill at the top-right",
-            tapHintHi = "ऊपर दाईं ओर EN / हिं / ਪੰ बटन टैप करें",
-            tapHintPa = "ਉੱਪਰ ਸੱਜੇ ਪਾਸੇ EN / हिं / ਪੰ ਬਟਨ ਟੈਪ ਕਰੋ",
-            voiceEn = "Welcome to AGROVISION. Use the compact top bar to switch English, Hindi, or Punjabi instantaneously without losing your screen, view alerts, or open your profile.",
-            voiceHi = "एग्रोविज़न में आपका स्वागत है। ऊपर की पट्टी से आप बिना स्क्रीन रीलोड किए भाषा बदल सकते हैं, अलर्ट देख सकते हैं या अपनी प्रोफ़ाइल खोल सकते हैं।",
-            voicePa = "ਐਗਰੋਵਿਜ਼ਨ ਵਿੱਚ ਤੁਹਾਡਾ ਸਵਾਗਤ ਹੈ। ਉੱਪਰ ਵਾਲੀ ਪੱਟੀ ਤੋਂ ਤੁਸੀਂ ਬਿਨਾਂ ਸਕ੍ਰੀਨ ਰੀਲੋਡ ਕੀਤੇ ਭਾਸ਼ਾ ਬਦਲ ਸਕਦੇ ਹੋ ਅਤੇ ਅਲਰਟ ਵੇਖ ਸਕਦੇ ਹੋ।",
+            bodyEn = "Tap the highlighted EN / हिं / ਪੰ button above to change language anytime without reloading.",
+            bodyHi = "बिना रीलोड हुए कभी भी अंग्रेज़ी, हिन्दी या पंजाबी चुनने के लिए ऊपर हाइलाइट किए गए EN / हिं / ਪੰ बटन को दबाएँ।",
+            bodyPa = "ਬਿਨਾਂ ਰੀਲੋਡ ਕੀਤੇ ਅੰਗਰੇਜ਼ੀ, ਹਿੰਦੀ ਜਾਂ ਪੰਜਾਬੀ ਚੁਣਨ ਲਈ ਉੱਪਰ ਦਿਖਾਏ EN / हिं / ਪੰ ਬਟਨ ਨੂੰ ਦਬਾਓ।",
+            tapHintEn = "Tap inside the glowing box to switch Language",
+            tapHintHi = "भाषा बदलने के लिए चमकते बॉक्स के अंदर दबाएँ",
+            tapHintPa = "ਭਾਸ਼ਾ ਬਦਲਣ ਲਈ ਚਮਕਦੇ ਬਾਕਸ ਦੇ ਅੰਦਰ ਦਬਾਓ",
+            voiceEn = "Welcome to AGROVISION. Tap inside the highlighted language box at the top bar to switch English, Hindi, or Punjabi instantaneously.",
+            voiceHi = "एग्रोविज़न में आपका स्वागत है। ऊपर हाइलाइट किए गए भाषा बटन को दबाकर आप तुरंत हिन्दी या पंजाबी चुन सकते हैं।",
+            voicePa = "ਐਗਰੋਵਿਜ਼ਨ ਵਿੱਚ ਤੁਹਾਡਾ ਸਵਾਗਤ ਹੈ। ਉੱਪਰ ਦਿਖਾਏ ਭਾਸ਼ਾ ਬਟਨ ਨੂੰ ਦਬਾ ਕੇ ਤੁਸੀਂ ਤੁਰੰਤ ਭਾਸ਼ਾ ਬਦਲ ਸਕਦੇ ਹੋ।",
         ),
         AgroTourStepSpec(
             route = "dashboard",
-            pageLabelEn = "Dashboard · Global Search",
-            pageLabelHi = "डैशबोर्ड · वैश्विक खोज",
-            pageLabelPa = "ਡੈਸ਼ਬੋਰਡ · ਗਲੋਬਲ ਖੋਜ",
+            targetKey = "tour_search_btn",
+            pageLabelEn = "Dashboard · Search",
+            pageLabelHi = "डैशबोर्ड · खोज",
+            pageLabelPa = "ਡੈਸ਼ਬੋਰਡ · ਖੋਜ",
             titleEn = "2. Instant Global Search",
             titleHi = "2. त्वरित वैश्विक खोज",
             titlePa = "2. ਤੁਰੰਤ ਗਲੋਬਲ ਖੋਜ",
-            bodyEn = "Tap the magnifying glass icon to open the search bar and jump straight to your parcels, past leaf diagnosis reports, or your planted crop's protocol.",
-            bodyHi = "अपने खेतों, पुरानी पत्तियों की जांच रिपोर्ट और आपकी बोई हुई फसल के प्रोटोकॉल तुरंत खोजने के लिए सर्च आइकन पर टैप करें।",
-            bodyPa = "ਆਪਣੇ ਖੇਤਾਂ, ਪੁਰਾਣੀਆਂ ਜਾਂਚ ਰਿਪੋਰਟਾਂ ਅਤੇ ਆਪਣੀ ਬੀਜੀ ਫ਼ਸਲ ਦੇ ਪ੍ਰੋਟोकੋਲ ਲੱਭਣ ਲਈ ਖੋਜ ਆਈਕਨ 'ਤੇ ਟੈਪ ਕਰੋ।",
-            tapHintEn = "Tap the Search Magnifier icon beside the language pill",
-            tapHintHi = "भाषा बटन के पास खोज लेंस आइकन टैप करें",
-            tapHintPa = "ਭਾਸ਼ਾ ਬਟਨ ਦੇ ਕੋਲ ਖੋਜ ਆਈਕਨ ਟੈਪ ਕਰੋ",
-            voiceEn = "Tap the search magnifying glass in the top bar anytime to jump straight to any farm parcel, scan report, or your planted crop protocol.",
-            voiceHi = "ऊपर दिए खोज आइकन से आप तुरंत अपने किसी भी खेत, रोग रिपोर्ट या बोई गई फसल की जानकारी पर जा सकते हैं।",
-            voicePa = "ਉੱਪਰ ਖੋਜ ਆਈਕਨ 'ਤੇ ਟੈਪ ਕਰਕੇ ਤੁਸੀਂ ਤੁਰੰਤ ਆਪਣੇ ਖੇਤ, ਜਾਂਚ ਰਿਪੋਰਟ ਜਾਂ ਬੀਜੀ ਫ਼ਸਲ ਤੱਕ ਪਹੁੰਚ ਸਕਦੇ ਹੋ।",
+            bodyEn = "Tap the highlighted Magnifier button to open Global Search for parcels, scan reports, and your planted crop.",
+            bodyHi = "अपने खेत, जांच रिपोर्ट और बोई गई फसल खोजने के लिए ऊपर हाइलाइट किए गए खोज लेंस आइकन को दबाएँ।",
+            bodyPa = "ਆਪਣੇ ਖੇਤ, ਜਾਂਚ ਰਿਪੋਰਟਾਂ ਅਤੇ ਬੀਜੀ ਫ਼ਸਲ ਲੱਭਣ ਲਈ ਉੱਪਰ ਦਿਖਾਏ ਖੋਜ ਆਈਕਨ ਨੂੰ ਦਬਾਓ।",
+            tapHintEn = "Tap inside the glowing box to open Global Search",
+            tapHintHi = "खोज बार खोलने के लिए चमकता आइकन दबाएँ",
+            tapHintPa = "ਖੋਜ ਖੋਲ੍ਹਣ ਲਈ ਚਮਕਦਾ ਆਈਕਨ ਦਬਾਓ",
+            voiceEn = "Tap the highlighted search button at the top bar anytime to jump straight to any farm parcel, scan report, or your planted crop.",
+            voiceHi = "ऊपर हाइलाइट किए गए खोज आइकन को दबाकर आप तुरंत अपने खेत, रिपोर्ट या फसल की जानकारी खोल सकते हैं।",
+            voicePa = "ਉੱਪਰ ਦਿਖਾਏ ਖੋਜ ਬਟਨ ਨੂੰ ਦਬਾ ਕੇ ਤੁਸੀਂ ਤੁਰੰਤ ਆਪਣੇ ਖੇਤ, ਰਿਪੋਰਟ ਜਾਂ ਫ਼ਸਲ ਤੱਕ ਜਾ ਸਕਦੇ ਹੋ।",
         ),
         AgroTourStepSpec(
             route = "dashboard",
+            targetKey = "tour_sgi_btn",
             pageLabelEn = "Dashboard · SGI Risk",
             pageLabelHi = "डैशबोर्ड · SGI जोखिम",
             pageLabelPa = "ਡੈਸ਼ਬੋਰਡ · SGI ਜੋਖ਼ਮ",
-            titleEn = "3. Sporulation SGI Index & Phenology",
-            titleHi = "3. SGI रोग सूचकांक और फसल अवस्था",
-            titlePa = "3. SGI ਬਿਮਾਰੀ ਸੂਚਕ ਅੰਕ ਅਤੇ ਫ਼ਸਲ ਅਵਸਥਾ",
-            bodyEn = "Check Soil Moisture, Canopy Health, Spray Window, and Sporulation SGI (0–10). Tap the SGI (?) icon to keep the disease-risk explanation card open and readable.",
-            bodyHi = "मिट्टी की नमी, कैनोपी स्वास्थ्य, छिड़काव विंडो और SGI (0–10) देखें। SGI के (?) आइकन पर टैप करने पर विवरण कार्ड खुला रहता है।",
-            bodyPa = "ਮਿੱਟੀ ਦੀ ਨਮੀ, ਕੈਨੋਪੀ ਸਿਹਤ, ਸਪਰੇਅ ਸਮਾਂ ਅਤੇ SGI (0–10) ਵੇਖੋ। SGI ਦੇ (?) ਆਈਕਨ 'ਤੇ ਟੈਪ ਕਰਕੇ ਸਪਸ਼ਟੀਕਰਨ ਕਾਰਡ ਵੇਖੋ।",
-            tapHintEn = "Tap the (?) icon inside the Sporulation SGI card",
-            tapHintHi = "Sporulation SGI कार्ड के अंदर (?) आइकन टैप करें",
-            tapHintPa = "Sporulation SGI ਕਾਰਡ ਵਿੱਚ (?) ਆਈਕਨ ਟੈਪ ਕਰੋ",
-            voiceEn = "On your Dashboard, Sporulation SGI scores fungal risk from 0 to 10. Tap its question mark icon anytime to read the risk breakdown.",
-            voiceHi = "डैशबोर्ड पर SGI शून्य से दस तक फफूंद संक्रमण का जोखिम बताता है। पूरी जानकारी के लिए (?) आइकन पर टैप करें।",
-            voicePa = "ਡੈਸ਼ਬੋਰਡ 'ਤੇ SGI ਜ਼ੀਰੋ ਤੋਂ ਦਸ ਤੱਕ ਉੱਲੀ ਦੇ ਖ਼ਤਰੇ ਨੂੰ ਦਰਸਾਉਂਦਾ ਹੈ। ਵੇਰਵੇ ਲਈ (?) ਆਈਕਨ ਦਬਾਓ।",
+            titleEn = "3. Sporulation SGI Risk (?)",
+            titleHi = "3. SGI रोग सूचकांक (?)",
+            titlePa = "3. SGI ਬਿਮਾਰੀ ਸੂਚਕ ਅੰਕ (?)",
+            bodyEn = "Tap the highlighted (?) button beside Sporulation SGI to open and read the full fungal germination breakdown.",
+            bodyHi = "फफूंद रोग जोखिम (0–10) का पूरा विवरण पढ़ने के लिए हाइलाइट किए गए (?) आइकन को दबाएँ।",
+            bodyPa = "ਉੱਲੀ ਬਿਮਾਰੀ ਖ਼ਤਰੇ (0–10) ਦਾ ਵੇਰਵਾ ਪੜ੍ਹਨ ਲਈ ਦਿਖਾਏ (?) ਆਈਕਨ ਨੂੰ ਦਬਾਓ।",
+            tapHintEn = "Tap the glowing (?) icon to inspect SGI details",
+            tapHintHi = "SGI जानकारी देखने के लिए चमकता (?) बटन दबाएँ",
+            tapHintPa = "SGI ਵੇਰਵੇ ਵੇਖਣ ਲਈ ਚਮਕਦਾ (?) ਬਟਨ ਦਬਾਓ",
+            voiceEn = "Tap the highlighted question mark inside the Sporulation SGI card to read the fungal spread explanation.",
+            voiceHi = "SGI जोखिम को विस्तार से समझने के लिए चमकते (?) बटन को दबाएँ।",
+            voicePa = "SGI ਖ਼ਤਰੇ ਨੂੰ ਸਮਝਣ ਲਈ ਚਮਕਦੇ (?) ਬਟਨ ਨੂੰ ਦਬਾਓ।",
         ),
         AgroTourStepSpec(
             route = "diagnosis",
+            targetKey = "tour_diag_capture",
             pageLabelEn = "Diagnosis Lab",
             pageLabelHi = "निदान लैब",
             pageLabelPa = "ਜਾਂਚ ਲੈਬ",
             titleEn = "4. Vision AI Crop Diagnosis Lab",
             titleHi = "4. विज़न AI फसल रोग जांच लैब",
             titlePa = "4. ਵਿਜ਼ਨ AI ਫ਼ਸਲ ਬਿਮਾਰੀ ਜਾਂਚ ਲੈਬ",
-            bodyEn = "New farmers start here! Take a clear leaf photo with the camera or pick an image, optionally tick visible symptoms, and run Vision AI for confidence %, treatment dose, and PDF export.",
-            bodyHi = "नए किसान यहाँ से शुरू करें! कैमरे से पत्ती की साफ़ फ़ोटो लें या इमेज चुनें, लक्षण चुनें और AI से सटीक रोग पहचान व उपचार मात्रा पाएं।",
-            bodyPa = "ਨਵੇਂ ਕਿਸਾਨ ਇੱਥੋਂ ਸ਼ੁਰੂ ਕਰਨ! ਕੈਮਰੇ ਨਾਲ ਪੱਤੇ ਦੀ ਸਾਫ਼ ਫੋਟੋ ਲਓ ਜਾਂ ਗੈਲਰੀ ਤੋਂ ਚੁਣੋ ਅਤੇ AI ਤੋਂ ਸਹੀ ਬਿਮਾਰੀ ਤੇ ਇਲਾਜ ਦੀ ਮਾਤਰਾ ਪ੍ਰਾਪਤ ਕਰੋ।",
-            tapHintEn = "Tap Capture / Pick Leaf Image to scan a specimen",
-            tapHintHi = "जांच शुरू करने के लिए फ़ोटो लें या पत्ती चुनें टैप करें",
-            tapHintPa = "ਜਾਂਚ ਸ਼ੁਰੂ ਕਰਨ ਲਈ ਫੋਟੋ ਲਓ ਜਾਂ ਪੱਤਾ ਚੁਣੋ ਟੈਪ ਕਰੋ",
-            voiceEn = "First-time scans begin here in the Diagnosis Lab. Capture a leaf photo or choose one from gallery to get instant Vision AI disease identification and dosage.",
-            voiceHi = "पहली जांच निदान लैब में होती है। पत्ती की साफ़ फ़ोटो लेकर या चुनकर तुरंत AI से रोग पहचान और उपचार जानें।",
-            voicePa = "ਪਹਿਲੀ ਜਾਂਚ ਨਿਦਾਨ ਲੈਬ ਵਿੱਚ ਸ਼ੁਰੂ ਹੁੰਦੀ ਹੈ। ਪੱਤੇ ਦੀ ਫੋਟੋ ਲਓ ਜਾਂ ਚੁਣੋ ਅਤੇ ਤੁਰੰਤ ਬਿਮਾਰੀ ਦੀ ਪਛਾਣ ਪ੍ਰਾਪਤ ਕਰੋ।",
+            bodyEn = "First-time scans begin here! Tap Camera or Gallery inside the highlighted box to scan a leaf and get disease confidence & treatment.",
+            bodyHi = "पहली जांच यहाँ से शुरू करें! पत्ती की फ़ोटो लेने या चुनने के लिए चमकते कैमरा / गैलरी बॉक्स में दबाएँ।",
+            bodyPa = "ਪਹਿਲੀ ਜਾਂਚ ਇੱਥੋਂ ਸ਼ੁਰੂ ਕਰੋ! ਪੱਤੇ ਦੀ ਫੋਟੋ ਲੈਣ ਜਾਂ ਚੁਣਨ ਲਈ ਚਮਕਦੇ ਕੈਮਰਾ / ਗੈਲਰੀ ਬਾਕਸ ਵਿੱਚ ਦਬਾਓ।",
+            tapHintEn = "Tap Camera or Pick Image inside the glowing box",
+            tapHintHi = "बॉक्स के अंदर कैमरा या गैलरी बटन दबाएँ",
+            tapHintPa = "ਬਾਕਸ ਅੰਦਰ ਕੈਮਰਾ ਜਾਂ ਗੈਲਰੀ ਬਟਨ ਦਬਾਓ",
+            voiceEn = "First-time scans begin in Vision AI Diagnosis Lab. Tap inside the highlighted box to take a leaf photo or select one from gallery.",
+            voiceHi = "पहली जांच निदान लैब में होती है। पत्ती की फ़ोटो लेने के लिए चमकते बॉक्स के अंदर दबाएँ।",
+            voicePa = "ਪਹਿਲੀ ਜਾਂਚ ਨਿਦਾਨ ਲੈਬ ਵਿੱਚ ਹੁੰਦੀ ਹੈ। ਪੱਤੇ ਦੀ ਫੋਟੋ ਲੈਣ ਲਈ ਦਿਖਾਏ ਬਾਕਸ ਵਿੱਚ ਦਬਾਓ।",
         ),
         AgroTourStepSpec(
             route = "dashboard",
+            targetKey = "tour_recent_reports",
             pageLabelEn = "Dashboard · Recent Scans",
             pageLabelHi = "डैशबोर्ड · हालिया जांच",
             pageLabelPa = "ਡੈਸ਼ਬੋਰਡ · ਤਾਜ਼ਾ ਜਾਂਚਾਂ",
-            titleEn = "5. Recent Specimen Reports & View Report",
-            titleHi = "5. हालिया जांच इतिहास और रिपोर्ट देखें",
-            titlePa = "5. ਤਾਜ਼ਾ ਜਾਂਚ ਇਤਿਹਾਸ ਅਤੇ ਰਿਪੋਰਟ ਵੇਖੋ",
-            bodyEn = "After running your first Vision AI scan, recent reports appear right at the bottom of your Dashboard. Tap View Report on any card for full treatment and PDF.",
-            bodyHi = "पहली AI जांच करने के बाद, आपकी हालिया रिपोर्ट डैशबोर्ड के नीचे दिखाई देंगी। पूरा उपचार और PDF देखने के लिए रिपोर्ट कार्ड पर टैप करें।",
-            bodyPa = "ਪਹਿਲੀ AI ਜਾਂਚ ਤੋਂ ਬਾਅਦ, ਤੁਹਾਡੀਆਂ ਤਾਜ਼ਾ ਰਿਪੋਰਟਾਂ ਡੈਸ਼ਬੋਰਡ ਦੇ ਹੇਠਾਂ ਦਿਸਣਗੀਆਂ। ਪੂਰਾ ਇਲਾਜ ਤੇ PDF ਵੇਖਣ ਲਈ ਕਾਰਡ 'ਤੇ ਟੈਪ ਕਰੋ।",
-            tapHintEn = "Tap View Report on any saved scan card",
-            tapHintHi = "किसी भी रिपोर्ट कार्ड पर 'View Report' टैप करें",
-            tapHintPa = "ਕਿਸੇ ਵੀ ਰਿਪੋਰਟ ਕਾਰਡ 'ਤੇ 'View Report' ਟੈਪ ਕਰੋ",
-            voiceEn = "Once you complete a scan, it stays saved under Recent Diagnosis Reports. Tap View Report on any card to reopen the diagnosis and audio advice.",
-            voiceHi = "जांच पूरी होने के बाद सभी रिपोर्ट डैशबोर्ड के नीचे सेव रहती हैं। पूरी जानकारी के लिए रिपोर्ट पर टैप करें।",
-            voicePa = "ਜਾਂਚ ਪੂਰੀ ਹੋਣ ਤੋਂ ਬਾਅਦ ਰਿਪੋਰਟਾਂ ਡੈਸ਼ਬੋਰਡ ਦੇ ਹੇਠਾਂ ਸੁਰੱਖਿਅਤ ਰਹਿੰਦੀਆਂ ਹਨ। ਵੇਰਵੇ ਲਈ ਕਾਰਡ 'ਤੇ ਟੈਪ ਕਰੋ।",
+            titleEn = "5. Recent Reports & View Report",
+            titleHi = "5. हालिया जांच और रिपोर्ट देखें",
+            titlePa = "5. ਤਾਜ਼ਾ ਜਾਂਚਾਂ ਅਤੇ ਰਿਪੋਰਟ ਵੇਖੋ",
+            bodyEn = "After scanning a leaf, reports appear in the highlighted section below. Tap View Report on any card for full treatment & PDF.",
+            bodyHi = "पत्ती स्कैन करने के बाद रिपोर्ट नीचे इस खंड में दिखती हैं। पूरा उपचार देखने के लिए कार्ड पर 'View Report' दबाएँ।",
+            bodyPa = "ਪੱਤਾ ਸਕੈਨ ਕਰਨ ਤੋਂ ਬਾਅਦ ਰਿਪੋਰਟਾਂ ਹੇਠਾਂ ਇਸ ਹਿੱਸੇ ਵਿੱਚ ਦਿਸਦੀਆਂ ਹਨ। ਵੇਰਵੇ ਲਈ 'View Report' ਦਬਾਓ।",
+            tapHintEn = "Tap inside the highlighted Recent Reports section",
+            tapHintHi = "रिपोर्ट खोलने के लिए हाइलाइट किए गए कार्ड पर दबाएँ",
+            tapHintPa = "ਰਿਪੋਰਟ ਖੋਲ੍ਹਣ ਲਈ ਦਿਖਾਏ ਕਾਰਡ 'ਤੇ ਦਬਾਓ",
+            voiceEn = "Completed scans stay here under Recent Diagnosis Reports. Tap View Report inside the highlighted section to inspect treatment and dosage.",
+            voiceHi = "जांच पूरी होने के बाद सभी रिपोर्ट यहाँ दिखती हैं। पूरा विवरण देखने के लिए हाइलाइट किए गए कार्ड पर टैप करें।",
+            voicePa = "ਜਾਂਚ ਤੋਂ ਬਾਅਦ ਰਿਪੋਰਟਾਂ ਇੱਥੇ ਦਿਸਦੀਆਂ ਹਨ। ਪੂਰਾ ਵੇਰਵਾ ਵੇਖਣ ਲਈ ਦਿਖਾਏ ਕਾਰਡ 'ਤੇ ਦਬਾਓ।",
         ),
         AgroTourStepSpec(
             route = "dashboard",
-            pageLabelEn = "Dashboard · Voice & Curve",
-            pageLabelHi = "डैशबोर्ड · वॉयस और वक्र",
-            pageLabelPa = "ਡੈਸ਼ਬੋਰਡ · ਵਾਇਸ ਅਤੇ ਗ੍ਰਾਫ",
-            titleEn = "6. Diurnal Transpiration & Voice Advisory",
-            titleHi = "6. 24-घंटे वाष्पोत्सर्जन वक्र और वॉयस सलाह",
-            titlePa = "6. 24-ਘੰਟੇ ਟ੍ਰਾਂਸਪੀਰੇਸ਼ਨ ਗ੍ਰਾਫ ਅਤੇ ਵਾਇਸ ਸਲਾਹ",
-            bodyEn = "The time marker stays aligned with your current local hour, letting you inspect hourly heat without shifting your farm slot, and Listen Advisory reads advice aloud.",
-            bodyHi = "समय सूचक आपके वर्तमान समय पर स्थित रहता है और 'सलाह सुनें' बटन आज की खेती सलाह आपकी भाषा में पढ़कर सुनाता है।",
-            bodyPa = "ਸਮਾਂ ਸੂਚਕ ਮੌਜੂਦਾ ਘੰਟੇ 'ਤੇ ਸੈੱਟ ਰਹਿੰਦਾ ਹੈ ਅਤੇ 'ਸਲਾਹ ਸੁਣੋ' ਬਟਨ ਅੱਜ ਦੀ ਸਲਾਹ ਤੁਹਾਡੀ ਭਾਸ਼ਾ ਵਿੱਚ ਸੁਣਾਉਂਦਾ ਹੈ।",
-            tapHintEn = "Tap Listen Advisory or touch an hour slot on the 24h curve",
-            tapHintHi = "'Listen Advisory' दबाएं या 24h वक्र पर कोई समय टैप करें",
-            tapHintPa = "'Listen Advisory' ਦਬਾਓ ਜਾਂ 24h ਗ੍ਰਾਫ ਉੱਤੇ ਸਮਾਂ ਟੈਪ ਕਰੋ",
-            voiceEn = "Tap Listen Advisory anytime for spoken irrigation and spray guidance, and inspect hourly canopy transpiration along the twenty-four hour curve.",
-            voiceHi = "खेती सलाह बोलकर सुनने के लिए सलाह सुनें दबाएं और 24 घंटे के ग्राफ़ में हर समय की नमी देखें।",
-            voicePa = "ਸਲਾਹ ਬੋਲ ਕੇ ਸੁਣਨ ਲਈ 'ਸਲਾਹ ਸੁਣੋ' ਦਬਾਓ ਅਤੇ 24 ਘੰਟੇ ਦੇ ਗ੍ਰਾਫ ਵਿੱਚ ਨਮੀ ਦੀ ਜਾਂਚ ਕਰੋ।",
+            targetKey = "tour_voice_briefing",
+            pageLabelEn = "Dashboard · Voice Briefing",
+            pageLabelHi = "डैशबोर्ड · वॉयस सलाह",
+            pageLabelPa = "ਡੈਸ਼ਬੋਰਡ · ਵਾਇਸ ਸਲਾਹ",
+            titleEn = "6. Listen Advisory & 24h Curve",
+            titleHi = "6. सलाह सुनें और 24-घंटे वक्र",
+            titlePa = "6. ਸਲਾਹ ਸੁਣੋ ਅਤੇ 24-ਘੰਟੇ ਗ੍ਰਾਫ",
+            bodyEn = "Tap the highlighted Listen Advisory button to hear today's irrigation and spray recommendations spoken in your chosen language.",
+            bodyHi = "आज की खेती सलाह अपनी भाषा में सुनने के लिए हाइलाइट किए गए 'Listen' बटन को दबाएँ।",
+            bodyPa = "ਅੱਜ ਦੀ ਖੇਤੀ ਸਲਾਹ ਆਪਣੀ ਭਾਸ਼ਾ ਵਿੱਚ ਸੁਣਨ ਲਈ ਦਿਖਾਏ 'Listen' ਬਟਨ ਨੂੰ ਦਬਾਓ।",
+            tapHintEn = "Tap the glowing Listen button to test voice advisory",
+            tapHintHi = "आवाज़ में सलाह सुनने के लिए चमकते Listen बटन को दबाएँ",
+            tapHintPa = "ਆਵਾਜ਼ ਵਿੱਚ ਸਲਾਹ ਸੁਣਨ ਲਈ ਚਮਕਦੇ Listen ਬਟਨ ਨੂੰ ਦਬਾਓ",
+            voiceEn = "Tap the highlighted Listen button anytime to hear today's agronomic and spray advisory spoken aloud.",
+            voiceHi = "आज की खेती सलाह बोलकर सुनने के लिए हाइलाइट किए गए बटन को दबाएँ।",
+            voicePa = "ਅੱਜ ਦੀ ਸਲਾਹ ਬੋਲ ਕੇ ਸੁਣਨ ਲਈ ਦਿਖਾਏ ਬਟਨ ਨੂੰ ਦਬਾਓ।",
         ),
         AgroTourStepSpec(
             route = "geospatial",
+            targetKey = "tour_gis_satellite",
             pageLabelEn = "GIS Satellite Map",
             pageLabelHi = "GIS सैटेलाइट नक्शा",
             pageLabelPa = "GIS ਸੈਟੇਲਾਈਟ ਨਕਸ਼ਾ",
             titleEn = "7. Satellite GIS Centered on Your Parcel",
-            titleHi = "7. आपके खेत पर केंद्रित सैटेलाइट GIS नक्शा",
-            titlePa = "7. ਤੁਹਾਡੇ ਖੇਤ 'ਤੇ ਕੇਂਦਰਿਤ ਸੈਟੇਲਾਈਟ GIS ਨਕਸ਼ਾ",
-            bodyEn = "Opens directly on high-resolution Satellite imagery centered on your registered parcel! Green farmland pins denote healthy plots; amber/red warn of nearby 5 km disease pressure.",
-            bodyHi = "नक्शा सीधे आपके पंजीकृत खेत पर सैटेलाइट व्यू के साथ खुलता है! हरे पिन स्वस्थ खेत और लाल/पीले पिन 5 किमी के रोग जोखिम दिखाते हैं।",
-            bodyPa = "ਨਕਸ਼ਾ ਸਿੱਧਾ ਤੁਹਾਡੇ ਖੇਤ 'ਤੇ ਸੈਟੇਲਾਈਟ ਦ੍ਰਿਸ਼ ਨਾਲ ਖੁੱਲ੍ਹਦਾ ਹੈ! ਹਰੇ ਪਿੰਨ ਸੁਰੱਖਿਅਤ ਅਤੇ ਲਾਲ/ਪੀਲੇ ਪਿੰਨ 5 ਕਿਮੀ ਦੇ ਖ਼ਤਰੇ ਦੱਸਦੇ ਹਨ।",
-            tapHintEn = "Inspect the Satellite base layer & tap any farmland pin",
-            tapHintHi = "सैटेलाइट नक्शे पर किसी भी खेत पिन पर टैप करें",
-            tapHintPa = "ਸੈਟੇਲਾਈਟ ਨਕਸ਼ੇ 'ਤੇ ਕਿਸੇ ਵੀ ਖੇਤ ਪਿੰਨ ਉੱਤੇ ਟੈਪ ਕਰੋ",
-            voiceEn = "Your GIS Farm Map defaults to Satellite imagery focused on your own parcel, showing surrounding agricultural telemetry pins and five-kilometer contagion zones.",
-            voiceHi = "GIS मानचित्र आपके अपने खेत पर सैटेलाइट दृश्य के साथ खुलता है और आसपास के 5 किलोमीटर के कृषि जोखिम दिखाता है।",
-            voicePa = "GIS ਨਕਸ਼ਾ ਤੁਹਾਡੇ ਆਪਣੇ ਖੇਤ 'ਤੇ ਸੈਟੇਲਾਈਟ ਦ੍ਰਿਸ਼ ਨਾਲ ਖੁੱਲ੍ਹਦਾ ਹੈ ਅਤੇ ਆਲੇ-ਦੁਆਲੇ ਦੇ ਖ਼ਤਰੇ ਦਿਖਾਉਂਦਾ ਹੈ।",
+            titleHi = "7. आपके खेत पर केंद्रित सैटेलाइट GIS",
+            titlePa = "7. ਤੁਹਾਡੇ ਖੇਤ 'ਤੇ ਕੇਂਦਰਿਤ ਸੈਟੇਲਾਈਟ GIS",
+            bodyEn = "Opens on Satellite view focused on your parcel! Tap Satellite / Street chips inside the highlighted box to switch layers.",
+            bodyHi = "नक्शा सीधे आपके खेत पर सैटेलाइट व्यू के साथ खुलता है। परत बदलने के लिए चमकते बॉक्स के अंदर दबाएँ।",
+            bodyPa = "ਨਕਸ਼ਾ ਤੁਹਾਡੇ ਖੇਤ 'ਤੇ ਸੈਟੇਲਾਈਟ ਦ੍ਰਿਸ਼ ਨਾਲ ਖੁੱਲ੍ਹਦਾ ਹੈ। ਪਰਤ ਬਦਲਣ ਲਈ ਚਮਕਦੇ ਬਾਕਸ ਅੰਦਰ ਦਬਾਓ।",
+            tapHintEn = "Tap Satellite / Street in the glowing box",
+            tapHintHi = "चमकते बॉक्स में सैटेलाइट / स्ट्रीट चिप दबाएँ",
+            tapHintPa = "ਚਮਕਦੇ ਬਾਕਸ ਵਿੱਚ ਸੈਟੇਲਾਈਟ / ਸਟ੍ਰੀਟ ਦਬਾਓ",
+            voiceEn = "Your GIS Farm Map defaults to Satellite imagery focused on your parcel. Tap the highlighted layer controls to switch map views.",
+            voiceHi = "GIS मानचित्र सैटेलाइट दृश्य पर खुलता है। व्यू बदलने के लिए हाइलाइट किए गए बटन दबाएँ।",
+            voicePa = "GIS ਨਕਸ਼ਾ ਸੈਟੇਲਾਈਟ ਦ੍ਰਿਸ਼ 'ਤੇ ਖੁੱਲ੍ਹਦਾ ਹੈ। ਨਕਸ਼ਾ ਬਦਲਣ ਲਈ ਦਿਖਾਏ ਬਟਨ ਦਬਾਓ।",
         ),
         AgroTourStepSpec(
             route = "analytics",
-            pageLabelEn = "Analytics · Disease & Spray",
-            pageLabelHi = "एनालिटिक्स · पूर्वानुमान",
-            pageLabelPa = "ਵਿਸ਼ਲੇਸ਼ਣ · ਭਵਿੱਖਬਾਣੀ",
-            titleEn = "8. Daily Prediction & 7-Day Spray Sync",
-            titleHi = "8. दैनिक रोग पूर्वानुमान और 7-दिन स्प्रे सिंक",
-            titlePa = "8. ਰੋਜ਼ਾਨਾ ਭਵਿੱਖਬਾਣੀ ਅਤੇ 7-ਦਿਨ ਸਪਰੇਅ ਸਿੰਕ",
-            bodyEn = "View hourly Open-Meteo weather telemetry, fungal sporulation models, and Clear vs Hold spray windows. Tap Sync Now to refresh live meteorology for your parcel.",
-            bodyHi = "ताज़ा मौसम, फफूंद संक्रमण संभावना और छिड़काव विंडो देखें। अपने खेत का ताज़ा डेटा लाने के लिए 'Sync Now' पर टैप करें।",
-            bodyPa = "ਤਾਜ਼ਾ ਮੌਸਮ, ਉੱਲੀ ਖ਼ਤਰਾ ਅਤੇ ਸਪਰੇਅ ਵਿੰਡੋ ਵੇਖੋ। ਆਪਣੇ ਖੇਤ ਦਾ ਤਾਜ਼ਾ ਡਾਟਾ ਲਿਆਉਣ ਲਈ 'Sync Now' ਦਬਾਓ।",
-            tapHintEn = "Tap Sync Now to recompute 7-day Spray & Disease scores",
-            tapHintHi = "ताज़ा डेटा लाने के लिए 'Sync Now' बटन पर टैप करें",
-            tapHintPa = "ਤਾਜ਼ਾ ਡਾਟਾ ਲਿਆਉਣ ਲਈ 'Sync Now' ਬਟਨ ਦਬਾਓ",
-            voiceEn = "In Analytics, tap Sync Now to pull fresh local weather, seven-day Clear or Hold spray recommendations, and daily disease sporulation risk.",
-            voiceHi = "एनालिटिक्स में ताज़ा मौसम, 7 दिन की स्प्रे विंडो और रोग पूर्वानुमान अपडेट करने के लिए Sync Now दबाएं।",
-            voicePa = "ਵਿਸ਼ਲੇਸ਼ਣ ਵਿੱਚ ਤਾਜ਼ਾ ਮੌਸਮ ਅਤੇ 7-ਦਿਨ ਸਪਰੇਅ ਸਲਾਹ ਲਿਆਉਣ ਲਈ Sync Now ਦਬਾਓ।",
+            targetKey = "tour_analytics_sync",
+            pageLabelEn = "Analytics · Sync Now",
+            pageLabelHi = "एनालिटिक्स · सिंक",
+            pageLabelPa = "ਵਿਸ਼ਲੇਸ਼ਣ · ਸਿੰਕ",
+            titleEn = "8. Daily Sporulation Prediction Sync",
+            titleHi = "8. दैनिक रोग पूर्वानुमान सिंक",
+            titlePa = "8. ਰੋਜ਼ਾਨਾ ਭਵਿੱਖਬਾਣੀ ਸਿੰਕ",
+            bodyEn = "Tap the highlighted Sync Now button to pull fresh live Open-Meteo weather and recompute 7-day disease risk for your parcel.",
+            bodyHi = "अपने खेत के लिए ताज़ा मौसम और 7-दिन रोग पूर्वानुमान अपडेट करने के लिए चमकते 'Sync Now' बटन को दबाएँ।",
+            bodyPa = "ਆਪਣੇ ਖੇਤ ਲਈ ਤਾਜ਼ਾ ਮੌਸਮ ਅਤੇ 7-ਦਿਨ ਬਿਮਾਰੀ ਅਨੁਮਾਨ ਲੈਣ ਲਈ ਚਮਕਦੇ 'Sync Now' ਬਟਨ ਨੂੰ ਦਬਾਓ।",
+            tapHintEn = "Tap the glowing Sync Now button",
+            tapHintHi = "डेटा सिंक करने के लिए चमकता 'Sync Now' बटन दबाएँ",
+            tapHintPa = "ਡਾਟਾ ਸਿੰਕ ਕਰਨ ਲਈ ਚਮਕਦਾ 'Sync Now' ਬਟਨ ਦਬਾਓ",
+            voiceEn = "In Analytics, tap the highlighted Sync Now button to pull live meteorology and update seven-day sporulation risk.",
+            voiceHi = "ताज़ा मौसम और रोग पूर्वानुमान अपडेट करने के लिए चमकते 'Sync Now' बटन को दबाएँ।",
+            voicePa = "ਤਾਜ਼ਾ ਮੌਸਮ ਅਤੇ ਬਿਮਾਰੀ ਅਨੁਮਾਨ ਲਈ ਚਮਕਦੇ 'Sync Now' ਬਟਨ ਨੂੰ ਦਬਾਓ।",
         ),
         AgroTourStepSpec(
             route = "analytics",
+            targetKey = "tour_mandi_refresh",
             pageLabelEn = "Analytics · Live Mandi",
             pageLabelHi = "एनालिटिक्स · लाइव मंडी",
             pageLabelPa = "ਵਿਸ਼ਲੇਸ਼ਣ · ਲਾਈਵ ਮੰਡੀ",
-            titleEn = "9. Live Mandi Spot Rates & MSP Refresh",
-            titleHi = "9. लाइव मंडी भाव और MSP तुलना",
-            titlePa = "9. ਲਾਈਵ ਮੰਡੀ ਭਾਅ ਅਤੇ MSP ਤੁਲਨਾ",
-            bodyEn = "Switch to the Mandi MSP tab for real-time crop spot rates compared to Government MSP. Tap the Refresh icon anytime for an instant live feed check.",
-            bodyHi = "सरकारी MSP के साथ ताज़ा मंडी बाज़ार भाव देखने के लिए Mandi MSP टैब खोलें और रीफ़्रेश बटन दबाकर नवीनतम दरें प्राप्त करें।",
-            bodyPa = "ਸਰਕਾਰੀ MSP ਨਾਲ ਤਾਜ਼ਾ ਮੰਡੀ ਭਾਅ ਵੇਖਣ ਲਈ Mandi MSP ਟੈਬ ਖੋਲ੍ਹੋ ਅਤੇ ਰੀਫ੍ਰੈਸ਼ ਬਟਨ ਨਾਲ ਤਾਜ਼ਾ ਦਰਾਂ ਪ੍ਰਾਪਤ ਕਰੋ।",
-            tapHintEn = "Open the Mandi MSP tab & tap Refresh for instant rates",
-            tapHintHi = "Mandi MSP टैब में जाकर 'Refresh' पर टैप करें",
-            tapHintPa = "Mandi MSP ਟੈਬ ਖੋਲ੍ਹ ਕੇ 'Refresh' ਉੱਤੇ ਟੈਪ ਕਰੋ",
-            voiceEn = "Under the Mandi MSP tab, compare live spot prices across agricultural markets against minimum support price, and tap refresh anytime.",
-            voiceHi = "मंडी MSP टैब में आप सरकारी न्यूनतम समर्थन मूल्य की तुलना में ताज़ा मंडी भाव देख सकते हैं।",
-            voicePa = "ਮੰਡੀ MSP ਟੈਬ ਵਿੱਚ ਤੁਸੀਂ ਸਰਕਾਰੀ MSP ਦੇ ਮੁਕਾਬਲੇ ਤਾਜ਼ਾ ਮੰਡੀ ਭਾਅ ਵੇਖ ਸਕਦੇ ਹੋ।",
+            titleEn = "9. Live Mandi Spot Rates Refresh",
+            titleHi = "9. लाइव मंडी भाव रीफ़्रेश",
+            titlePa = "9. ਲਾਈਵ ਮੰਡੀ ਭਾਅ ਰੀਫ੍ਰੈਸ਼",
+            bodyEn = "Viewing Mandi MSP rates against Government MSP. Tap the highlighted Refresh icon anytime for instantaneous spot price updates.",
+            bodyHi = "सरकारी MSP के साथ ताज़ा मंडी भाव देखें। तुरंत नए भाव लाने के लिए ऊपर चमकते रीफ़्रेश आइकन को दबाएँ।",
+            bodyPa = "ਸਰਕਾਰੀ MSP ਦੇ ਨਾਲ ਤਾਜ਼ਾ ਮੰਡੀ ਭਾਅ ਵੇਖੋ। ਤੁਰੰਤ ਨਵੇਂ ਭਾਅ ਲਈ ਚਮਕਦੇ ਰੀਫ੍ਰੈਸ਼ ਆਈਕਨ ਨੂੰ ਦਬਾਓ।",
+            tapHintEn = "Tap the glowing Refresh icon to update Mandi rates",
+            tapHintHi = "भाव ताज़ा करने के लिए चमकता रीफ़्रेश आइकन दबाएँ",
+            tapHintPa = "ਭਾਅ ਤਾਜ਼ਾ ਕਰਨ ਲਈ ਚਮਕਦਾ ਰੀਫ੍ਰੈਸ਼ ਆਈਕਨ ਦਬਾਓ",
+            voiceEn = "Under the Mandi MSP tab, compare live market rates with support prices, and tap the highlighted refresh button anytime.",
+            voiceHi = "मंडी MSP टैब में ताज़ा भाव अपडेट करने के लिए हाइलाइट किए गए रीफ़्रेश आइकन को दबाएँ।",
+            voicePa = "ਮੰਡੀ MSP ਟੈਬ ਵਿੱਚ ਤਾਜ਼ਾ ਭਾਅ ਲਈ ਦਿਖਾਏ ਰੀਫ੍ਰੈਸ਼ ਬਟਨ ਨੂੰ ਦਬਾਓ।",
         ),
         AgroTourStepSpec(
             route = "advisory",
+            targetKey = "tour_my_crop",
             pageLabelEn = "My Planted Crop",
             pageLabelHi = "मेरी फसल सलाह",
             pageLabelPa = "ਮੇਰੀ ਫ਼ਸਲ ਸਲਾਹ",
-            titleEn = "10. Scoped My Planted Crop Advisory",
-            titleHi = "10. आपकी बोई हुई फसल का सटीक प्रोटोकॉल",
-            titlePa = "10. ਤੁਹਾਡੀ ਬੀਜੀ ਫ਼ਸਲ ਦਾ ਸਹੀ ਪ੍ਰੋਟोकੋਲ",
-            bodyEn = "Focused strictly on the crops planted in your parcels—showing ideal N-P-K doses, soil pH, fertilizers, and preventive measures without clutter (the full 104-crop directory lives in Admin Ops Control).",
-            bodyHi = "यहाँ केवल आपके खेत में बोई गई फसल के आदर्श N-P-K, मिट्टी pH, खाद और रोग रोकथाम नियम दिखते हैं (104 फसलों की पूरी सूची एडमिन पैनल में है)।",
-            bodyPa = "ਇੱਥੇ ਸਿਰਫ਼ ਤੁਹਾਡੇ ਖੇਤਾਂ ਵਿੱਚ ਬੀਜੀ ਫ਼ਸਲ ਲਈ N-P-K, ਮਿੱਟੀ pH, ਖਾਦ ਅਤੇ ਰੋਕਥਾਮ ਦੇ ਵੇਰਵੇ ਦਿਸਦੇ ਹਨ।",
-            tapHintEn = "Tap your crop card to view N-P-K & fertilizer schedule",
-            tapHintHi = "खाद और N-P-K नियम देखने के लिए अपनी फसल कार्ड टैप करें",
-            tapHintPa = "ਖਾਦ ਅਤੇ N-P-K ਨਿਯਮ ਵੇਖਣ ਲਈ ਆਪਣੀ ਫ਼ਸਲ ਕਾਰਡ ਟੈਪ ਕਰੋ",
-            voiceEn = "Your Crop Advisory focuses strictly on the crops planted in your parcels, giving exact N-P-K ratios, soil pH, and fertilizer schedules.",
-            voiceHi = "फसल सलाह में केवल आपकी अपनी बोई हुई फसल की खाद, N-P-K और मिट्टी pH के सटीक नियम दिखाई देते हैं।",
-            voicePa = "ਫ਼ਸਲ ਸਲਾਹ ਵਿੱਚ ਸਿਰਫ਼ ਤੁਹਾਡੀ ਆਪਣੀ ਬੀਜੀ ਫ਼ਸਲ ਦੀ ਖਾਦ ਅਤੇ ਮਿੱਟੀ pH ਦੇ ਨਿਯਮ ਦਿਸਦੇ ਹਨ।",
+            titleEn = "10. Scoped My Planted Crop Guide",
+            titleHi = "10. मेरी बोई गई फसल गाइड",
+            titlePa = "10. ਮੇਰੀ ਬੀਜੀ ਫ਼ਸਲ ਗਾਈਡ",
+            bodyEn = "Focused strictly on crops planted in your parcels. Tap the highlighted crop card for N-P-K doses, soil pH, and fertilizers.",
+            bodyHi = "यहाँ केवल आपके खेत में बोई फसल का विवरण दिखता है। N-P-K और खाद नियम देखने के लिए हाइलाइट किए गए कार्ड को दबाएँ।",
+            bodyPa = "ਇੱਥੇ ਸਿਰਫ਼ ਤੁਹਾਡੇ ਖੇਤਾਂ ਵਿੱਚ ਬੀਜੀ ਫ਼ਸਲ ਦਾ ਵੇਰਵਾ ਦਿਸਦਾ ਹੈ। ਵੇਰਵੇ ਲਈ ਦਿਖਾਏ ਕਾਰਡ ਨੂੰ ਦਬਾਓ।",
+            tapHintEn = "Tap the highlighted crop card inside the glowing box",
+            tapHintHi = "नियम खोलने के लिए चमकते बॉक्स में फसल कार्ड दबाएँ",
+            tapHintPa = "ਨਿਯਮ ਖੋਲ੍ਹਣ ਲਈ ਚਮਕਦੇ ਬਾਕਸ ਵਿੱਚ ਫ਼ਸਲ ਕਾਰਡ ਦਬਾਓ",
+            voiceEn = "Your Crop Guide shows protocols strictly for the crops planted in your parcels. Tap the highlighted card to open its full sheet.",
+            voiceHi = "फ़सल गाइड में केवल आपकी बोई गई फसल की जानकारी दिखती है। पूरा विवरण खोलने के लिए कार्ड पर टैप करें।",
+            voicePa = "ਫ਼ਸਲ ਗਾਈਡ ਵਿੱਚ ਸਿਰਫ਼ ਤੁਹਾਡੀ ਬੀਜੀ ਫ਼ਸਲ ਦਾ ਵੇਰਵਾ ਦਿਸਦਾ ਹੈ। ਪੂਰੀ ਜਾਣਕਾਰੀ ਲਈ ਕਾਰਡ 'ਤੇ ਦਬਾਓ।",
         ),
         AgroTourStepSpec(
             route = "assistant",
+            targetKey = "tour_kisan_prompt",
             pageLabelEn = "Kisan AI Chat",
             pageLabelHi = "किसान AI सहायक",
             pageLabelPa = "ਕਿਸਾਨ AI ਸਹਾਇਕ",
-            titleEn = "11. Kisan AI Multilingual Starter Prompts",
-            titleHi = "11. किसान AI और तैयार प्रश्न सुझाव",
-            titlePa = "11. ਕਿਸਾਨ AI ਅਤੇ ਤਿਆਰ ਸਵਾਲ ਸੁਝਾਅ",
-            bodyEn = "Ask crop or spray questions by typing or speaking in English, Hindi, or Punjabi. Tap one of the quick starter prompts for an immediate tailored answer.",
-            bodyHi = "अंग्रेज़ी, हिन्दी या पंजाबी में लिखें या बोलें। तुरंत जवाब पाने के लिए ऊपर दिए त्वरित प्रश्न सुझावों में से किसी एक पर टैप करें।",
-            bodyPa = "ਅੰਗਰੇਜ਼ੀ, ਹਿੰਦੀ ਜਾਂ ਪੰਜਾਬੀ ਵਿੱਚ ਲਿਖੋ ਜਾਂ ਬੋਲੋ। ਤੁਰੰਤ ਜਵਾਬ ਲਈ ਉੱਪਰ ਦਿੱਤੇ ਤਿਆਰ ਸਵਾਲਾਂ ਵਿੱਚੋਂ ਕਿਸੇ ਇੱਕ 'ਤੇ ਟੈਪ ਕਰੋ।",
-            tapHintEn = "Tap one of the Starter Prompt chips inside Kisan AI",
-            tapHintHi = "किसान AI में किसी भी त्वरित प्रश्न चिप पर टैप करें",
-            tapHintPa = "ਕਿਸਾਨ AI ਵਿੱਚ ਕਿਸੇ ਵੀ ਸਵਾਲ ਚਿੱਪ 'ਤੇ ਟੈਪ ਕਰੋ",
-            voiceEn = "In Kisan AI, tap any quick starter prompt chip or ask your own question by voice in English, Hindi, or Punjabi.",
-            voiceHi = "किसान AI में किसी भी तैयार सुझाव पर टैप करें या अपनी आवाज़ में खेती से जुड़ा कोई भी सवाल पूछें।",
-            voicePa = "ਕਿਸਾਨ AI ਵਿੱਚ ਕਿਸੇ ਵੀ ਸਵਾਲ ਸੁਝਾਅ 'ਤੇ ਟੈਪ ਕਰੋ ਜਾਂ ਆਪਣੀ ਆਵਾਜ਼ ਵਿੱਚ ਖੇਤੀ ਦਾ ਸਵਾਲ ਪੁੱਛੋ।",
+            titleEn = "11. Kisan AI Quick Starter Prompts",
+            titleHi = "11. किसान AI और त्वरित सुझाव",
+            titlePa = "11. ਕਿਸਾਨ AI ਅਤੇ ਤਿਆਰ ਸਵਾਲ",
+            bodyEn = "Tap any starter prompt inside the highlighted bar (or use the mic) to get instant multilingual advice for your crop.",
+            bodyHi = "तुरंत खेती सलाह पाने के लिए हाइलाइट किए गए बॉक्स में किसी भी प्रश्न चिप को दबाएँ या माइक का उपयोग करें।",
+            bodyPa = "ਤੁਰੰਤ ਸਲਾਹ ਲੈਣ ਲਈ ਦਿਖਾਏ ਬਾਕਸ ਵਿੱਚ ਕਿਸੇ ਵੀ ਸਵਾਲ ਚਿੱਪ ਨੂੰ ਦਬਾਓ ਜਾਂ ਮਾਈਕ ਵਰਤੋ।",
+            tapHintEn = "Tap a Starter Prompt chip inside the glowing box",
+            tapHintHi = "चमकते बॉक्स के अंदर कोई भी त्वरित प्रश्न चिप दबाएँ",
+            tapHintPa = "ਚਮਕਦੇ ਬਾਕਸ ਅੰਦਰ ਕੋਈ ਵੀ ਸਵਾਲ ਚਿੱਪ ਦਬਾਓ",
+            voiceEn = "In Kisan AI, tap any quick starter prompt inside the highlighted bar for an instant tailored response.",
+            voiceHi = "किसान AI में तुरंत जवाब पाने के लिए हाइलाइट की गई पट्टी में किसी भी सुझाव को दबाएँ।",
+            voicePa = "ਕਿਸਾਨ AI ਵਿੱਚ ਤੁਰੰਤ ਜਵਾਬ ਲਈ ਦਿਖਾਈ ਗਈ ਪੱਟੀ ਵਿੱਚ ਕਿਸੇ ਵੀ ਸਵਾਲ ਨੂੰ ਦਬਾਓ।",
         ),
         AgroTourStepSpec(
             route = "profile",
-            pageLabelEn = "Profile · Parcels & Theme",
-            pageLabelHi = "प्रोफ़ाइल · खेत और थीम",
-            pageLabelPa = "ਪ੍ਰੋਫਾਈਲ · ਖੇਤ ਅਤੇ ਥੀਮ",
+            targetKey = "tour_parcel_switcher",
+            pageLabelEn = "Profile · Parcels",
+            pageLabelHi = "प्रोफ़ाइल · खेत",
+            pageLabelPa = "ਪ੍ਰੋਫਾਈਲ · ਖੇਤ",
             titleEn = "12. Parcel Switcher, Add Farm & Theme",
-            titleHi = "12. खेत स्विचर, नया खेत जोड़ें और थीम",
-            titlePa = "12. ਖੇਤ ਸਵਿੱਚਰ, ਨਵਾਂ ਖੇਤ ਜੋੜੋ ਅਤੇ ਥੀਮ",
-            bodyEn = "Switch active parcels smoothly in Profile, tap + Add Parcel to register another farm, set Light/Dark/System theme without losing language, or restore deleted farms within 30 days.",
-            bodyHi = "प्रोफ़ाइल से सक्रिय खेत बदलें, '+ नया खेत जोड़ें' से दूसरा खेत पंजीकृत करें, लाइट/डार्क थीम चुनें या 30 दिनों के अंदर हटाए गए खेत वापस लाएं।",
-            bodyPa = "ਪ੍ਰੋਫਾਈਲ ਤੋਂ ਖੇਤ ਬਦਲੋ, '+ ਨਵਾਂ ਖੇਤ ਜੋੜੋ' ਨਾਲ ਹੋਰ ਖੇਤ ਦਰਜ ਕਰੋ, ਲਾਈਟ/ਡਾਰਕ ਥੀਮ ਚੁਣੋ ਜਾਂ 30 ਦਿਨਾਂ ਵਿੱਚ ਹਟਾਏ ਖੇਤ ਬਹਾਲ ਕਰੋ।",
-            tapHintEn = "Tap a Parcel Tile to switch farms or + Add Parcel",
-            tapHintHi = "खेत बदलने के लिए किसी टाइल पर या '+ Add Parcel' पर टैप करें",
-            tapHintPa = "ਖੇਤ ਬਦਲਣ ਲਈ ਕਿਸੇ ਟਾਈਲ 'ਤੇ ਜਾਂ '+ Add Parcel' 'ਤੇ ਟੈਪ ਕਰੋ",
-            voiceEn = "Finally, in Farm Profile, switch between your registered parcels, tap Add Parcel to add another farm, or switch between Light and Dark theme. Replay this tour anytime from Dashboard.",
-            voiceHi = "अंत में, फ़ार्म प्रोफ़ाइल से आप अपने खेत बदल सकते हैं, नया खेत जोड़ सकते हैं और लाइट या डार्क थीम चुन सकते हैं।",
-            voicePa = "ਅੰਤ ਵਿੱਚ, ਫਾਰਮ ਪ੍ਰੋਫਾਈਲ ਤੋਂ ਤੁਸੀਂ ਖੇਤ ਬਦਲ ਸਕਦੇ ਹੋ, ਨਵਾਂ ਖੇਤ ਜੋੜ ਸਕਦੇ ਹੋ ਅਤੇ ਲਾਈਟ ਜਾਂ ਡਾਰਕ ਥੀਮ ਚੁਣ ਸਕਦੇ ਹੋ।",
+            titleHi = "12. खेत स्विचर, नया खेत और थीम",
+            titlePa = "12. ਖੇਤ ਸਵਿੱਚਰ, ਨਵਾਂ ਖੇਤ ਅਤੇ ਥੀਮ",
+            bodyEn = "Tap a parcel tile in the highlighted switcher to monitor it across the app, or tap + Add Farm to register another parcel.",
+            bodyHi = "सक्रिय खेत बदलने या नया खेत जोड़ने के लिए हाइलाइट किए गए बॉक्स में किसी टाइल या '+ Add Farm' को दबाएँ।",
+            bodyPa = "ਖੇਤ ਬਦਲਣ ਜਾਂ ਨਵਾਂ ਖੇਤ ਜੋੜਨ ਲਈ ਦਿਖਾਏ ਬਾਕਸ ਵਿੱਚ ਟਾਈਲ ਜਾਂ '+ Add Farm' ਦਬਾਓ।",
+            tapHintEn = "Tap a parcel tile or + Add inside the glowing box",
+            tapHintHi = "बॉक्स के अंदर किसी खेत टाइल या '+' को दबाएँ",
+            tapHintPa = "ਬਾਕਸ ਅੰਦਰ ਕਿਸੇ ਖੇਤ ਟਾਈਲ ਜਾਂ '+' ਨੂੰ ਦਬਾਓ",
+            voiceEn = "Finally, in Farm Profile, tap any highlighted parcel tile to switch farms or add a new parcel. Tap Finish to exit the tour.",
+            voiceHi = "अंत में, फ़ार्म प्रोफ़ाइल से आप खेत बदल सकते हैं या नया खेत जोड़ सकते हैं। बाहर निकलने के लिए 'टूर पूरा करें' दबाएँ।",
+            voicePa = "ਅੰਤ ਵਿੱਚ, ਫਾਰਮ ਪ੍ਰੋਫਾਈਲ ਤੋਂ ਤੁਸੀਂ ਖੇਤ ਬਦਲ ਸਕਦੇ ਹੋ ਜਾਂ ਨਵਾਂ ਖੇਤ ਜੋੜ ਸਕਦੇ ਹੋ।",
         ),
     )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AgroOnboardingTourDialog(
+fun AgroOnboardingTourOverlay(
+    stepIndex: Int,
+    onStepChange: (Int) -> Unit,
+    targetRect: Rect?,
     langCode: String = "en",
     onNavigateRoute: ((String) -> Unit)? = null,
     onSelectLanguage: ((AppLanguage) -> Unit)? = null,
@@ -691,38 +765,42 @@ fun AgroOnboardingTourDialog(
     onSkip: () -> Unit,
     onComplete: () -> Unit,
 ) {
-    var stepIndex by remember { mutableIntStateOf(0) }
     var voiceEnabled by remember { mutableStateOf(true) }
     var autoAdvance by remember { mutableStateOf(false) }
+    var rootSize by remember { mutableStateOf(IntSize.Zero) }
+    var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
+
     val steps = AgroTourCatalog.steps
-    val cur = steps[stepIndex]
+    val safeIdx = stepIndex.coerceIn(0, steps.lastIndex)
+    val cur = steps[safeIdx]
     val activeLang = AppLanguage.fromCode(langCode)
     val reduceMotion = rememberReducedMotion()
     val colors = AgroThemeTokens.colors
+    val density = LocalDensity.current
     val bodyScroll = rememberScrollState()
 
-    val pulseScale = if (reduceMotion) {
-        1f
+    val pulseProgress = if (reduceMotion) {
+        0.5f
     } else {
-        val transition = rememberInfiniteTransition(label = "tour_tap")
+        val transition = rememberInfiniteTransition(label = "tour_enclosure")
         val anim by transition.animateFloat(
-            initialValue = 0.90f,
-            targetValue = 1.15f,
+            initialValue = 0f,
+            targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 800),
+                animation = tween(durationMillis = 850),
                 repeatMode = RepeatMode.Reverse,
             ),
-            label = "tap_pulse",
+            label = "enclosure_pulse",
         )
         anim
     }
 
-    LaunchedEffect(stepIndex) {
+    LaunchedEffect(safeIdx) {
         onNavigateRoute?.invoke(cur.route)
         bodyScroll.scrollTo(0)
     }
 
-    LaunchedEffect(stepIndex, activeLang.code, voiceEnabled) {
+    LaunchedEffect(safeIdx, activeLang.code, voiceEnabled) {
         if (voiceEnabled) {
             val script = when (activeLang) {
                 AppLanguage.HI -> cur.voiceHi
@@ -736,261 +814,349 @@ fun AgroOnboardingTourDialog(
         }
     }
 
-    LaunchedEffect(stepIndex, autoAdvance, voiceEnabled) {
-        if (autoAdvance && stepIndex < steps.lastIndex) {
+    LaunchedEffect(safeIdx, autoAdvance, voiceEnabled) {
+        if (autoAdvance && safeIdx < steps.lastIndex) {
             delay(10500)
-            stepIndex = (stepIndex + 1).coerceAtMost(steps.lastIndex)
+            onStepChange((safeIdx + 1).coerceAtMost(steps.lastIndex))
         }
     }
 
-    Dialog(
-        onDismissRequest = {
-            onStopSpeech?.invoke()
-            onSkip()
-        },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
+    val padPx = with(density) { 6.dp.toPx() }
+    val cornerPx = with(density) { 14.dp.toPx() }
+    val localCutout: Rect? = remember(targetRect, overlayOrigin, rootSize) {
+        if (targetRect == null || rootSize.width <= 0 || rootSize.height <= 0) {
+            null
+        } else {
+            val shifted = targetRect.translate(-overlayOrigin.x, -overlayOrigin.y)
+            Rect(
+                left = (shifted.left - padPx).coerceIn(0f, rootSize.width.toFloat()),
+                top = (shifted.top - padPx).coerceIn(0f, rootSize.height.toFloat()),
+                right = (shifted.right + padPx).coerceIn(0f, rootSize.width.toFloat()),
+                bottom = (shifted.bottom + padPx).coerceIn(0f, rootSize.height.toFloat()),
+            ).takeIf { it.width > 4f && it.height > 4f }
+        }
+    }
+
+    val targetInLowerHalf = localCutout != null && rootSize.height > 0 && localCutout.center.y >= rootSize.height * 0.52f
+    val ringColor = MaterialTheme.colorScheme.primary
+    val outerGlowColor = Color(0xFFDCE89A)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { rootSize = it }
+            .onGloballyPositioned { coords ->
+                if (coords.isAttached) overlayOrigin = coords.positionInRoot()
+            },
     ) {
-        Box(
+        // 1. Visual Dim Scrim with Clear Cutout + Glowing Pulsing Enclosure Box
+        Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.24f))
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 14.dp),
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
         ) {
-            // Top active-area spotlight indicator pill so user sees live screen + target highlight
+            drawRect(color = Color.Black.copy(alpha = 0.44f))
+            if (localCutout != null) {
+                drawRoundRect(
+                    color = Color.Transparent,
+                    topLeft = Offset(localCutout.left, localCutout.top),
+                    size = Size(localCutout.width, localCutout.height),
+                    cornerRadius = CornerRadius(cornerPx, cornerPx),
+                    blendMode = BlendMode.Clear,
+                )
+                val pulseWidth = (3f + 3f * pulseProgress) * density.density
+                drawRoundRect(
+                    color = outerGlowColor.copy(alpha = 0.45f + 0.35f * pulseProgress),
+                    topLeft = Offset(localCutout.left - 3f, localCutout.top - 3f),
+                    size = Size(localCutout.width + 6f, localCutout.height + 6f),
+                    cornerRadius = CornerRadius(cornerPx + 3f, cornerPx + 3f),
+                    style = Stroke(width = pulseWidth + 4f),
+                )
+                drawRoundRect(
+                    color = ringColor,
+                    topLeft = Offset(localCutout.left, localCutout.top),
+                    size = Size(localCutout.width, localCutout.height),
+                    cornerRadius = CornerRadius(cornerPx, cornerPx),
+                    style = Stroke(width = 3.dp.toPx()),
+                )
+            }
+        }
+
+        // 2. Absorb stray taps ONLY outside cutout so touches inside the cutout hit the real button directly!
+        if (localCutout != null && rootSize.width > 0 && rootSize.height > 0) {
+            val eatStrayTaps = Modifier.pointerInput(localCutout) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    }
+                }
+            }
+            val wDp = with(density) { rootSize.width.toDp() }
+            val cLeftDp = with(density) { localCutout.left.toDp() }
+            val cTopDp = with(density) { localCutout.top.toDp() }
+            val cHeightDp = with(density) { localCutout.height.toDp() }
+            val remBottomDp = with(density) { (rootSize.height - localCutout.bottom).coerceAtLeast(0f).toDp() }
+            val remRightDp = with(density) { (rootSize.width - localCutout.right).coerceAtLeast(0f).toDp() }
+
+            if (localCutout.top > 0f) {
+                Box(modifier = Modifier.fillMaxWidth().height(cTopDp).then(eatStrayTaps))
+            }
+            if (remBottomDp > 0.dp) {
+                Box(modifier = Modifier.offset { IntOffset(0, localCutout.bottom.roundToInt()) }.width(wDp).height(remBottomDp).then(eatStrayTaps))
+            }
+            if (localCutout.left > 0f) {
+                Box(modifier = Modifier.offset { IntOffset(0, localCutout.top.roundToInt()) }.width(cLeftDp).height(cHeightDp).then(eatStrayTaps))
+            }
+            if (remRightDp > 0.dp) {
+                Box(modifier = Modifier.offset { IntOffset(localCutout.right.roundToInt(), localCutout.top.roundToInt()) }.width(remRightDp).height(cHeightDp).then(eatStrayTaps))
+            }
+
+            // Floating "Press this" cue badge anchored right next to the highlighted box
+            val badgeBelow = localCutout.top < with(density) { 120.dp.toPx() }
+            val badgeX = localCutout.left.roundToInt().coerceIn(
+                with(density) { 8.dp.roundToPx() },
+                (rootSize.width - with(density) { 160.dp.roundToPx() }).coerceAtLeast(with(density) { 8.dp.roundToPx() }),
+            )
+            val badgeY = if (badgeBelow) {
+                (localCutout.bottom + with(density) { 6.dp.toPx() }).roundToInt()
+            } else {
+                (localCutout.top - with(density) { 36.dp.toPx() }).roundToInt().coerceAtLeast(with(density) { 28.dp.roundToPx() })
+            }
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = MaterialTheme.colorScheme.primary,
-                shadowElevation = 8.dp,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 6.dp),
+                shadowElevation = 6.dp,
+                modifier = Modifier.offset { IntOffset(badgeX, badgeY) },
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.TouchApp,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .graphicsLayer { scaleX = pulseScale; scaleY = pulseScale },
+                        modifier = Modifier.size(14.dp),
                     )
                     Text(
-                        text = agroTr(activeLang.code, cur.pageLabelEn, cur.pageLabelHi, cur.pageLabelPa),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        text = agroTr(activeLang.code, "Press this", "इसे दबाएँ", "ਇਸ ਨੂੰ ਦਬਾਓ"),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = MaterialTheme.colorScheme.onPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
+        }
 
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-                tonalElevation = 8.dp,
-                shadowElevation = 14.dp,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .heightIn(max = 470.dp),
+        // 3. Compact Smart-Positioned Tour Instruction Card (opposite half from target)
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+            tonalElevation = 8.dp,
+            shadowElevation = 14.dp,
+            modifier = Modifier
+                .align(if (targetInLowerHalf) Alignment.TopCenter else Alignment.BottomCenter)
+                .then(if (targetInLowerHalf) Modifier.statusBarsPadding() else Modifier.navigationBarsPadding())
+                .padding(horizontal = 12.dp, vertical = 12.dp)
+                .fillMaxWidth()
+                .heightIn(max = 340.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Pinned Header: step pill + Skip
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = colors.statusGoodBg,
+                        border = BorderStroke(1.dp, colors.statusGoodBorder),
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = colors.statusGoodBg,
-                            border = BorderStroke(1.dp, colors.statusGoodBorder),
-                        ) {
-                            Text(
-                                text = "${agroTr(activeLang.code, "Step", "चरण", "ਕਦਮ")} ${stepIndex + 1}/${steps.size}",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = colors.statusGoodText,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
-                        TextButton(onClick = { onStopSpeech?.invoke(); onSkip() }) {
-                            Text(agroTr(activeLang.code, "Skip Tour", "टूर छोड़ें", "ਟੂਰ ਛੱਡੋ"))
-                        }
+                        Text(
+                            text = "${agroTr(activeLang.code, cur.pageLabelEn, cur.pageLabelHi, cur.pageLabelPa)} · ${safeIdx + 1}/${steps.size}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = colors.statusGoodText,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
                     }
+                    TextButton(onClick = { onStopSpeech?.invoke(); onSkip() }) {
+                        Text(agroTr(activeLang.code, "Skip", "छोड़ें", "ਛੱਡੋ"))
+                    }
+                }
 
-                    LinearProgressIndicator(
-                        progress = { (stepIndex + 1).toFloat() / steps.size.toFloat() },
-                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(999.dp)),
+                LinearProgressIndicator(
+                    progress = { (safeIdx + 1).toFloat() / steps.size.toFloat() },
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(999.dp)),
+                )
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(bodyScroll),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = agroTr(activeLang.code, cur.titleEn, cur.titleHi, cur.titlePa),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = colors.textPrimary,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        text = agroTr(activeLang.code, cur.bodyEn, cur.bodyHi, cur.bodyPa),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
                     )
 
-                    // Scrollable Middle Content so Back/Next never clip on small screens
-                    Column(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .verticalScroll(bodyScroll),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = colors.statusWarnBg,
+                        border = BorderStroke(1.dp, colors.statusWarnBorder),
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            AppLanguage.entries.forEach { langOpt ->
-                                val isSelected = langOpt == activeLang
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else colors.cardWarm,
-                                    border = BorderStroke(1.dp, colors.borderDefault),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { onSelectLanguage?.invoke(langOpt) },
-                                ) {
-                                    Text(
-                                        text = langOpt.shortBadge,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else colors.textPrimary,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    )
-                                }
-                            }
-                        }
-
-                        Text(
-                            text = agroTr(activeLang.code, cur.titleEn, cur.titleHi, cur.titlePa),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                            color = colors.textPrimary,
-                            modifier = Modifier.semantics { heading() },
-                        )
-                        Text(
-                            text = agroTr(activeLang.code, cur.bodyEn, cur.bodyHi, cur.bodyPa),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textSecondary,
-                        )
-
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = colors.statusWarnBg,
-                            border = BorderStroke(1.dp, colors.statusWarnBorder),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .graphicsLayer { scaleX = pulseScale; scaleY = pulseScale }
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.TouchApp,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                                Text(
-                                    text = agroTr(activeLang.code, cur.tapHintEn, cur.tapHintHi, cur.tapHintPa),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = colors.statusWarnText,
-                                )
-                            }
-                        }
-
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            OutlinedButton(
-                                onClick = {
-                                    voiceEnabled = !voiceEnabled
-                                    if (!voiceEnabled) onStopSpeech?.invoke()
-                                },
-                                modifier = Modifier.defaultMinSize(minHeight = 40.dp),
-                            ) {
-                                Icon(
-                                    imageVector = if (voiceEnabled) Icons.Outlined.VolumeUp else Icons.Outlined.VolumeOff,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    if (voiceEnabled) agroTr(activeLang.code, "Voice ON", "आवाज़ चालू", "ਆਵਾਜ਼ ਚਾਲੂ")
-                                    else agroTr(activeLang.code, "Muted", "म्यूट", "ਮਿਊਟ"),
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    voiceEnabled = true
-                                    val script = when (activeLang) {
-                                        AppLanguage.HI -> cur.voiceHi
-                                        AppLanguage.PA -> cur.voicePa
-                                        AppLanguage.EN -> cur.voiceEn
-                                    }
-                                    onSpeakText?.invoke(script, activeLang.code)
-                                },
-                                modifier = Modifier.defaultMinSize(minHeight = 40.dp),
-                            ) {
-                                Text(agroTr(activeLang.code, "Replay Audio", "फिर सुनें", "ਦੁਬਾਰਾ ਸੁਣੋ"))
-                            }
-                            TextButton(onClick = { autoAdvance = !autoAdvance }) {
-                                Text(
-                                    if (autoAdvance) agroTr(activeLang.code, "Auto ON", "ऑटो चालू", "ਆਟੋ ਚਾਲੂ")
-                                    else agroTr(activeLang.code, "Auto OFF", "ऑटो बंद", "ਆਟੋ ਬੰਦ"),
-                                )
-                            }
+                            Icon(
+                                Icons.Outlined.TouchApp,
+                                contentDescription = null,
+                                tint = colors.statusWarnText,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = agroTr(activeLang.code, cur.tapHintEn, cur.tapHintHi, cur.tapHintPa),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.statusWarnText,
+                            )
                         }
                     }
 
-                    HorizontalDivider(color = colors.borderSubtle)
-
-                    // Pinned Footer: Back & Next / Finish
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        if (stepIndex > 0) {
-                            TextButton(onClick = { stepIndex-- }) {
-                                Text(agroTr(activeLang.code, "← Back", "← पिछला", "← ਪਿਛਲਾ"))
+                        AppLanguage.entries.forEach { langOpt ->
+                            val isSelected = langOpt == activeLang
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else colors.cardWarm,
+                                border = BorderStroke(1.dp, colors.borderDefault),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onSelectLanguage?.invoke(langOpt) },
+                            ) {
+                                Text(
+                                    text = langOpt.shortBadge,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else colors.textPrimary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                )
                             }
-                        } else {
-                            Spacer(modifier = Modifier.width(4.dp))
                         }
-                        Button(
+                        OutlinedButton(
                             onClick = {
-                                if (stepIndex < steps.lastIndex) {
-                                    stepIndex++
-                                } else {
-                                    onStopSpeech?.invoke()
-                                    onComplete()
-                                }
+                                voiceEnabled = !voiceEnabled
+                                if (!voiceEnabled) onStopSpeech?.invoke()
                             },
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            modifier = Modifier.height(34.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp),
                         ) {
+                            Icon(
+                                imageVector = if (voiceEnabled) Icons.Outlined.VolumeUp else Icons.Outlined.VolumeOff,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                if (stepIndex < steps.lastIndex) agroTr(activeLang.code, "Next →", "अगला →", "ਅਗਲਾ →")
-                                else agroTr(activeLang.code, "Finish Tour ✓", "टूर पूरा करें ✓", "ਟੂਰ ਪੂਰਾ ਕਰੋ ✓"),
+                                text = if (voiceEnabled) agroTr(activeLang.code, "Voice ON", "आवाज़ चालू", "ਆਵਾਜ਼ ਚਾਲੂ")
+                                else agroTr(activeLang.code, "Muted", "म्यूट", "ਮਿਊਟ"),
+                                style = MaterialTheme.typography.labelSmall,
                             )
                         }
+                        TextButton(
+                            onClick = {
+                                voiceEnabled = true
+                                val script = when (activeLang) {
+                                    AppLanguage.HI -> cur.voiceHi
+                                    AppLanguage.PA -> cur.voicePa
+                                    AppLanguage.EN -> cur.voiceEn
+                                }
+                                onSpeakText?.invoke(script, activeLang.code)
+                            },
+                            modifier = Modifier.height(34.dp),
+                        ) {
+                            Text(agroTr(activeLang.code, "Replay", "सुनें", "ਸੁਣੋ"), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = colors.borderSubtle)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (safeIdx > 0) {
+                        TextButton(onClick = { onStepChange(safeIdx - 1) }) {
+                            Text(agroTr(activeLang.code, "← Back", "← पिछला", "← ਪਿਛਲਾ"))
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
+                    Button(
+                        onClick = {
+                            if (safeIdx < steps.lastIndex) {
+                                onStepChange(safeIdx + 1)
+                            } else {
+                                onStopSpeech?.invoke()
+                                onComplete()
+                            }
+                        },
+                        modifier = Modifier.defaultMinSize(minHeight = 42.dp),
+                    ) {
+                        Text(
+                            if (safeIdx < steps.lastIndex) agroTr(activeLang.code, "Next →", "अगला →", "ਅਗਲਾ →")
+                            else agroTr(activeLang.code, "Finish Tour ✓", "टूर पूरा करें ✓", "ਟੂਰ ਪੂਰਾ ਕਰੋ ✓"),
+                        )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+fun AgroOnboardingTourDialog(
+    langCode: String = "en",
+    onNavigateRoute: ((String) -> Unit)? = null,
+    onSelectLanguage: ((AppLanguage) -> Unit)? = null,
+    onSpeakText: ((String, String) -> Unit)? = null,
+    onStopSpeech: (() -> Unit)? = null,
+    onSkip: () -> Unit,
+    onComplete: () -> Unit,
+) {
+    var stepIndex by remember { mutableIntStateOf(0) }
+    val registry = LocalAgroTourRegistry.current
+    val curKey = AgroTourCatalog.steps.getOrNull(stepIndex)?.targetKey
+    AgroOnboardingTourOverlay(
+        stepIndex = stepIndex,
+        onStepChange = { stepIndex = it },
+        targetRect = curKey?.let { registry?.bounds?.get(it) },
+        langCode = langCode,
+        onNavigateRoute = onNavigateRoute,
+        onSelectLanguage = onSelectLanguage,
+        onSpeakText = onSpeakText,
+        onStopSpeech = onStopSpeech,
+        onSkip = onSkip,
+        onComplete = onComplete,
+    )
 }
 
 @Composable

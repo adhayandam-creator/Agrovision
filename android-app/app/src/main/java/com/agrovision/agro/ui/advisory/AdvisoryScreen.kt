@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
@@ -52,6 +52,7 @@ import com.agrovision.agro.ui.components.AgroErrorBanner
 import com.agrovision.agro.ui.components.AgroLoadingState
 import com.agrovision.agro.ui.components.AgroProvenanceTag
 import com.agrovision.agro.ui.components.SectionHeader
+import com.agrovision.agro.ui.components.agroTourTarget
 import com.agrovision.agro.ui.components.agroTr
 
 @Composable
@@ -195,19 +196,24 @@ fun CropsGuideContent(
                         color = colors.textSecondary,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
-                    Button(onClick = onOpenParcels) {
+                    Button(
+                        onClick = onOpenParcels,
+                        modifier = Modifier.agroTourTarget("tour_my_crop"),
+                    ) {
                         Text(agroTr(lang, "+ Add Farm Parcel", "+ नया खेत जोड़ें", "+ ਨਵਾਂ ਖੇਤ ਜੋੜੋ"))
                     }
                 }
             }
         } else {
             // Scoped to farmer's planted crop protocols
-            items(state.filteredCrops, key = { it.cropName }) { crop ->
+            itemsIndexed(state.filteredCrops, key = { _, crop -> crop.cropName }) { idx, crop ->
                 CompactCropProtocolRow(
                     crop = crop,
                     lang = lang,
                     onClick = { onOpenCrop(crop) },
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem().let {
+                        if (idx == 0) it.agroTourTarget("tour_my_crop") else it
+                    },
                 )
             }
         }

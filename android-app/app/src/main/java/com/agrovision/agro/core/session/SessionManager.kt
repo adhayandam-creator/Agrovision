@@ -182,7 +182,9 @@ class SessionManager(private val context: Context) {
             }
             if (!language.isNullOrBlank()) prefs[Keys.PREFERRED_LANGUAGE] = AppLanguage.fromCode(language).code
             if (!layout.isNullOrBlank()) prefs[Keys.LAYOUT_DENSITY] = LayoutDensity.fromWire(layout).wire
-            if (tutorialCompleted != null) prefs[Keys.TUTORIAL_COMPLETED] = tutorialCompleted
+            if (tutorialCompleted != null && (prefs[Keys.TUTORIAL_COMPLETED] != true || tutorialCompleted)) {
+                prefs[Keys.TUTORIAL_COMPLETED] = tutorialCompleted
+            }
             if (version != null) prefs[Keys.PREFERENCES_VERSION] = version
         }
     }

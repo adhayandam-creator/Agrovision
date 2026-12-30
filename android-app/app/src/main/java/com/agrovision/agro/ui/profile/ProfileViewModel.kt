@@ -122,11 +122,7 @@ class ProfileViewModel @Inject constructor(
 
     fun replayFeatureTour() {
         viewModelScope.launch {
-            sessionManager.setTutorialCompleted(false)
-            authFarmRepository.updatePreferences(
-                tutorialCompleted = false,
-                version = _uiState.value.session.preferencesVersion,
-            )
+            sessionManager.setTutorialCompleted(true)
         }
     }
 

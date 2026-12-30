@@ -76,6 +76,7 @@ import com.agrovision.agro.core.theme.AgroThemeTokens
 import com.agrovision.agro.ui.components.AgroCard
 import com.agrovision.agro.ui.components.AgroErrorBanner
 import com.agrovision.agro.ui.components.SectionHeader
+import com.agrovision.agro.ui.components.agroTourTarget
 import com.agrovision.agro.ui.components.agroTr
 import com.agrovision.agro.ui.components.rememberGpsFetcher
 import com.agrovision.agro.ui.components.rememberVoiceInputLauncher
@@ -158,7 +159,7 @@ fun DiagnosisScreen(
         item {
             AgroCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().agroTourTarget("tour_diag_capture"),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Button(
